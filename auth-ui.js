@@ -22,8 +22,9 @@
       if (screen) screen.remove();
       screen = document.createElement('div');
       screen.className = 'auth-screen';
-      screen.innerHTML = `<div class="auth-box"><img src="icons/icon-192.png" alt="" class="auth-logo"><h1>廚房專用表格系統</h1><div class="auth-body"><p class="auth-msg">連線中…</p></div></div>`;
+      screen.innerHTML = `<div class="auth-box"><img src="icons/icon-192.png" alt="" class="auth-logo"><h1>${esc(A.brand())}</h1><div class="auth-body"><p class="auth-msg">連線中…</p></div></div>`;
       document.body.append(screen);
+      document.title = A.brand();
       const body = $('.auth-body', screen);
       let mode = '', updNames = null;
       // 登入畫面開著時，每 8 秒、切回來時看人員名單有沒有變（管理者新增、停用人員馬上出現／消失）
@@ -32,6 +33,7 @@
         let st;
         try { st = await A.call('status'); } catch (e) { return; }
         if (!st || !st.ok || !screen) return;
+        if (st.brand && A.applyBrand(st.brand)) { const h = $('h1', screen); if (h) h.textContent = A.brand(); document.title = A.brand(); }
         if (mode === 'error') load();
         else if (mode === 'setup' && st.setup) { login(st.names || []); toast('管理者已經建立好了，請選擇你的名字'); }
         else if (mode === 'login' && updNames) updNames(st.names || []);
@@ -55,6 +57,7 @@
           body.innerHTML = `<p class="auth-err">${esc(e.message)}</p><button class="auth-btn" data-x="retry">重新連線</button>`;
           $('[data-x=retry]', body).onclick = load; return;
         }
+        if (st.ok && st.brand && A.applyBrand(st.brand)) { const h = $('h1', screen); if (h) h.textContent = A.brand(); document.title = A.brand(); }
         if (!st.ok) { mode = 'error'; body.innerHTML = `<p class="auth-err">${esc(st.error || '讀取失敗')}</p><button class="auth-btn" data-x="retry">重新連線</button>`; $('[data-x=retry]', body).onclick = load; return; }
         if (!st.setup) setup(); else login(st.names || []);
       }
@@ -185,6 +188,7 @@
       <div class="am-list">
         ${me.role === 'admin' ? '<button data-a="admin">👥 人員與權限管理</button>' : ''}
         ${me.role === 'admin' ? '<button data-a="cloud">☁️ Google 雲端同步設定</button>' : ''}
+        ${me.role === 'admin' ? '<button data-a="brand">🏷️ 修改軟體名稱</button>' : ''}
         <button data-a="pin">🔑 修改我的 PIN</button>
         <button data-a="out" class="danger">⏻ 登出（換人使用）</button>
       </div><div class="row"><button class="sec" data-x="close">關閉</button></div>`);
@@ -194,6 +198,7 @@
       if (a.dataset.a === 'admin') openAdmin();
       if (a.dataset.a === 'cloud') window.KitchenCloud.open();
       if (a.dataset.a === 'pin') changePin();
+      if (a.dataset.a === 'brand') changeBrand();
       if (a.dataset.a === 'out') {
         if (!confirm('登出這台裝置？')) return;
         A.call('logout', { token: s.token }).catch(() => {});
@@ -201,6 +206,27 @@
         await showLogin(); onChange();
       }
     });
+  }
+  // 管理者：修改軟體名稱（首頁標題、登入畫面、瀏覽器分頁、電腦版視窗標題；所有裝置都會換）
+  function changeBrand() {
+    const s = A.get();
+    const bg = modal(`<h3>🏷️ 修改軟體名稱</h3><form>
+      <label>軟體名稱（最多 30 個字）</label><input name="n" maxlength="30" value="${esc(A.brand())}" autocomplete="off">
+      <p style="font-size:13px;opacity:.75;margin:8px 0 4px;line-height:1.5">會顯示在首頁最上面、登入畫面、瀏覽器分頁和電腦版視窗標題，所有人的手機、電腦都會換成新名稱。留空白＝恢復「${esc(A.DEF_BRAND)}」。</p>
+      <p class="auth-err" hidden></p>
+      <div class="row"><button type="button" class="sec" data-x="close">取消</button><button class="pri">儲存</button></div></form>`);
+    const f = $('form', bg), err = $('.auth-err', bg);
+    f.n.focus(); f.n.select();
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const name = f.n.value.replace(/\s+/g, ' ').trim();
+      if (name === A.DEF_BRAND && A.brand() === A.DEF_BRAND) { bg.remove(); return; }
+      try {
+        const r = await A.call('brand_set', { token: s.token, name: name === A.DEF_BRAND ? '' : name });
+        if (r.ok) { bg.remove(); A.applyBrand(r.brand); toast(`軟體名稱已改成「${A.brand()}」`, 3500); }
+        else { err.textContent = r.error; err.hidden = false; }
+      } catch (x) { err.textContent = x.message; err.hidden = false; }
+    };
   }
   function changePin() {
     const s = A.get();

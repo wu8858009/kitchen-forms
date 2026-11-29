@@ -1,7 +1,7 @@
 /* 廚房專用表格系統 — 首頁儀表板：冰箱溫度、備料交接、菜品銷售、員工餐四個系統的入口與今日重點 */
 (() => {
   'use strict';
-  const VERSION = '1.14.0';
+  const VERSION = '1.15.0';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const Q = DESK ? '?desktop=1' : '';
   const $ = (s, r = document) => r.querySelector(s);
@@ -438,7 +438,9 @@
   try { const n = sessionStorage.getItem('kitchenforms-notice'); if (n) { sessionStorage.removeItem('kitchenforms-notice'); setTimeout(() => toast(n, 4500), 600); } } catch (e) { /* */ }
 
   // ------------------------------------------------------------------ 畫面
-  let last = null, snap = '', cardsHtml = '', footHtml = '', changedAt = null, heroCache = '';
+  let last = null, snap = '', cardsHtml = '', footHtml = '', changedAt = null, heroCache = '', lastTitle = '';
+  // 軟體名稱改了（管理者改的、別台裝置改的）就馬上換
+  window.addEventListener('kf-brand', () => render());
   // ------------------------------------------------------------------ 背景同步
   // 有權限、有開雲端同步的系統，放在看不到的小框架裡執行：它們會自己跟雲端同步（冰箱、菜品每 15 秒，備料每 10 秒），
   // 存到這台裝置；首頁每 10 秒看資料有沒有變，有變就更新數字。別台（例如管理者）改了資料，不用重新打開就會出現。
@@ -569,6 +571,7 @@
     if ($('#today').textContent !== todayT) $('#today').textContent = todayT;
     if (AUTH.on) { await AUI.ensure(); if (force) AUI.refresh(); }
     paintWho();
+    AUTH.loadBrand(); // 一分鐘最多問一次（電腦版、還沒登入也會更新名稱）
     let d;
     try { d = await loadLocal(); } catch (e) { d = {}; }
     last = d;
@@ -576,7 +579,11 @@
     const ms = DESK ? mealSummary(d.meal, now) : meal.s;
     const mi = DESK ? (d.mealInfo || {}) : { error: meal.error, loading: !meal.s && (meal.loading || (!meal.fetched && !!mealConf().pw)), at: meal.at, pw: !!mealConf().pw };
     const shop = (fs && fs.shop) || (ds && ds.shop) || '';
-    const shopT = shop ? `${shop}・廚房表格` : '廚房專用表格系統';
+    // 管理者改過軟體名稱就用它；沒改過照舊（有店名時顯示「店名・廚房表格」）
+    const bn = AUTH.brand(), custom = bn !== AUTH.DEF_BRAND;
+    const shopT = custom ? bn : shop ? `${shop}・廚房表格` : bn;
+    if (document.title !== bn) document.title = bn;
+    if (DESK && bn !== lastTitle) { lastTitle = bn; api().then((a) => a && a.set_title && a.set_title(bn)).catch(() => {}); }
     if ($('#shop').textContent !== shopT) $('#shop').textContent = shopT;
     // 只顯示這個人有權限的系統
     const cards = [['fridge', () => fridgeCard(fs)], ['prep', () => prepCard(ps)], ['dish', () => dishCard(ds)], ['meal', () => mealCard(ms, mi)], ['sop', () => sopCard(ss)], ['equip', () => equipCard(es)], ['energy', () => energyCard()], ['taxid', () => taxidCard(ts)], ['mileage', () => mileageCard(mis)]].filter(([m]) => AUTH.can(m));
@@ -591,7 +598,7 @@
     // 只有內容真的變了才重畫（沒改資料就不會閃一下）
     if (html !== cardsHtml || !$('#cards .card, #cards .no-perm')) { $('#cards').innerHTML = html; cardsHtml = html; changedAt = now; }
     if (!changedAt) changedAt = now;
-    const footT = `廚房專用表格系統 v${VERSION}${DESK ? '（桌面版）' : ''}・資料更新於 ${pad(changedAt.getHours())}:${pad(changedAt.getMinutes())}`
+    const footT = `${esc(bn)} v${VERSION}${DESK ? '（桌面版）' : ''}・資料更新於 ${pad(changedAt.getHours())}:${pad(changedAt.getMinutes())}`
       + (DESK ? '<br>冰箱、菜品的資料與原本的單獨程式共用同一份（%APPDATA%），雲端同步設定也沿用；員工餐的資料在 Google 試算表，跟電腦版同一份。'
         : '<br>冰箱、菜品的資料存在這台裝置，並可各自在設定頁連線 Google 雲端同步；員工餐的資料在 Google 試算表，跟電腦版同一份。');
     if (footHtml !== footT) { $('#foot').innerHTML = footT; footHtml = footT; }
