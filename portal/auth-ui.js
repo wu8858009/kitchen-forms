@@ -276,7 +276,7 @@
     const iv = setInterval(async () => {
       if (adm !== me) return clearInterval(iv);
       if (document.hidden) return;
-      const typing = () => { const a = document.activeElement; return (a && adm && adm.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) || [...adm.querySelectorAll('form.add input[name=n], form.add input[name=p]')].some((i) => i.value); };
+      const typing = () => { const a = document.activeElement; return (a && adm && adm.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) || !!document.querySelector('.modal-bg'); };
       if (typing()) return;
       try {
         const r = await A.call('list', { token: A.get().token });
@@ -330,20 +330,35 @@
     const me = A.get().me.name;
     const b = $('.adm-b', adm);
     b.innerHTML = `<p class="adm-tip">勾選每個人能開哪些系統。管理者可以開全部、也能管理人員。改了會馬上存到 Google 試算表，對方的手機下次打開首頁時就會更新。</p>
+      <div class="adm-addbar"><button type="button" class="add-btn" data-x="addp">＋ 新增人員</button></div>
       <div class="adm-list">${people.map((p) => `<div class="pp${p.off ? ' off' : ''}" data-p="${esc(p.name)}">
         <div class="pp-h"><b>${esc(p.name)}</b>${p.name === me ? '<span class="me-tag">我</span>' : ''}${p.off ? '<span class="off-tag">已停用</span>' : ''}
           <div class="seg"><button data-a="role" data-v="staff" class="${p.role === 'staff' ? 'on' : ''}">員工</button><button data-a="role" data-v="admin" class="${p.role === 'admin' ? 'on' : ''}">管理者</button></div></div>
         <div class="pp-perm">${permBoxes(p, p.role === 'admin')}</div>${enBlock(p)}
         <div class="pp-f"><button data-a="ren">✎ 改名</button><button data-a="pin">🔑 重設 PIN</button>
           <button data-a="off">${p.off ? '▶ 恢復使用' : '⏸ 停用'}</button><button data-a="del" class="danger">✕ 刪除</button></div></div>`).join('')}</div>
-      <form class="pp add"><div class="pp-h"><b>＋ 新增人員</b></div>
-        <div class="add-g"><label>名字<input name="n" maxlength="20" autocomplete="off" placeholder="例：小明"></label>
-          <label>PIN（4～8 位數字）<input name="p" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label></div>
-        <div class="pp-perm">${permBoxes({ perms: { fridge: true, prep: true, dish: false, meal: false, sop: true } }, false)}</div>
-        <label class="sw adm-role"><input type="checkbox" name="admin"><span>設為管理者（可以開全部系統、管理人員）</span></label>
-        <div class="pp-f"><button class="pri">新增</button></div></form>
       ${sheetUrl ? `<p class="adm-tip">也可以直接在 <a href="${esc(sheetUrl)}" target="_blank" rel="noopener">Google 試算表</a> 修改權限（填「是」或留空）。刪掉「登入裝置」分頁的某一列，那台裝置就會被登出。</p>` : ''}`;
-    $('form.add', b).onsubmit = addPerson;
+    $('[data-x=addp]', b).onclick = openAddPerson;
+  }
+  // 新增人員（彈跳視窗）
+  function openAddPerson() {
+    const bg = modal(`<h3>＋ 新增人員</h3><form class="add">
+      <div class="add-g"><label>名字<input name="n" maxlength="20" autocomplete="off" placeholder="例：小明"></label>
+        <label>PIN（4～8 位數字）<input name="p" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password"></label></div>
+      <label style="margin-top:12px">可以開的系統</label>
+      <div class="pp-perm">${permBoxes({ perms: { fridge: true, prep: true, dish: false, meal: false, sop: true } }, false)}</div>
+      <label class="sw adm-role"><input type="checkbox" name="admin"><span>設為管理者（可以開全部系統、管理人員）</span></label>
+      <div class="row"><button type="button" class="sec" data-x="close">取消</button><button class="pri">新增</button></div></form>`);
+    bg.querySelector('.modal').classList.add('wide');
+    const f = $('form', bg);
+    // 勾選時外框變色；勾「管理者」時各系統一律可以開（灰掉）
+    f.addEventListener('change', (e) => {
+      const t = e.target, sw = t.closest('.sw');
+      if (sw) sw.classList.toggle('on', t.checked);
+      if (t.name === 'admin') f.querySelectorAll('[data-m]').forEach((c) => { c.disabled = t.checked; c.closest('.sw').classList.toggle('dis', t.checked); });
+    });
+    f.onsubmit = async (e) => { if (await addPerson(e)) bg.remove(); };
+    f.n.focus();
   }
   async function save(p, extra) {
     const body = Object.assign({ old: p.name, name: p.name, role: p.role, perms: p.perms, en: p.en, off: p.off }, extra || {});
@@ -403,17 +418,18 @@
   async function addPerson(e) {
     e.preventDefault();
     const f = e.target, n = f.n.value.trim(), pin = f.p.value.trim();
-    if (!n) return toast('請輸入名字');
-    if (!/^\d{4,8}$/.test(pin)) return toast('PIN 要 4～8 位數字');
+    if (!n) { toast('請輸入名字'); f.n.focus(); return false; }
+    if (!/^\d{4,8}$/.test(pin)) { toast('PIN 要 4～8 位數字'); f.p.focus(); return false; }
     const perms = {};
-    f.querySelectorAll('[data-m]').forEach((c) => { perms[c.dataset.m] = c.checked; });
+    f.querySelectorAll('[data-m]').forEach((c) => { perms[c.dataset.m] = f.admin.checked || c.checked; });
     f.querySelector('.pri').disabled = true;
     try {
       const r = await A.call('save', { token: A.get().token, p: { name: n, pin, role: f.admin.checked ? 'admin' : 'staff', perms } });
-      if (!r.ok) { toast(r.error, 4000); f.querySelector('.pri').disabled = false; return; }
+      if (!r.ok) { toast(r.error, 4000); f.querySelector('.pri').disabled = false; return false; }
       toast(`已新增「${n}」`);
-    } catch (x) { toast(x.message, 4000); f.querySelector('.pri').disabled = false; return; }
+    } catch (x) { toast(x.message, 4000); f.querySelector('.pri').disabled = false; return false; }
     loadAdmin();
+    return true;
   }
 
   window.KitchenAuthUI = { ensure, refresh, openMenu, openAdmin, showLogin, set onChange(f) { onChange = f; } };

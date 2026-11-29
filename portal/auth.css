@@ -183,3 +183,16 @@
 .modal form .bn-row, .bn-row { display: grid; grid-template-columns: 28px 1fr; align-items: center; gap: 6px; margin: 0; }
 .bn-row span { font-size: 18px; text-align: center; }
 .bn-row input { margin: 0; }
+
+/* 新增人員：名單上方的按鈕＋彈跳視窗（彈跳視窗要蓋在「人員與權限」畫面上面） */
+.modal-bg { z-index: 75; }
+.modal.wide { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
+.adm-addbar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.add-btn { font: inherit; font-size: 15px; font-weight: 700; border: 0; border-radius: 10px; padding: 10px 18px; background: var(--ok); color: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
+.add-btn:hover { filter: brightness(1.08); }
+.modal form.add .add-g { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.modal form.add .add-g label { margin: 0; }
+.modal form.add .add-g input { margin-top: 4px; }
+.modal form.add .pp-perm { margin: 4px 0 10px; }
+.modal form.add label.sw { display: flex; margin: 0; }
+@media (max-width: 480px) { .modal form.add .add-g { grid-template-columns: 1fr; } }
