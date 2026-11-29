@@ -1,7 +1,7 @@
 /* 廚房專用表格系統 — 人員權限（首頁和每個系統頁面共用）
  * 人員、PIN、權限存在 Google 試算表「廚房專用表格系統 人員權限」，由 Apps Script 驗證 PIN。
  * 這台裝置只存登入後拿到的 Token 和自己的權限（localStorage 'kitchenforms-auth'），一直保持登入直到登出。
- * 桌面版（?desktop=1）不檢查權限。 */
+ * 桌面版（?desktop=1）也一樣要登入、檢查權限；只是不套用管理者分發的雲端密碼（桌面版各系統沿用自己原本的雲端設定）。 */
 (() => {
   'use strict';
   // Apps Script 網址；空白＝還沒啟用權限管理（大家都能開所有系統）
@@ -18,7 +18,7 @@
   const clear = () => { try { localStorage.removeItem(LS); } catch (e) { /* */ } };
   const isAdmin = () => { const s = get(); return !!(s && s.me && s.me.role === 'admin'); };
   function can(mod) {
-    if (!url || DESK) return true;
+    if (!url) return true;
     const s = get();
     if (!s || !s.token || !s.me) return false;
     return s.me.role === 'admin' || !!(s.me.perms || {})[mod];
@@ -26,7 +26,7 @@
   function dev() {
     const u = navigator.userAgent;
     const os = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Macintosh/.test(u) ? 'Mac' : '其他';
-    const app = window.matchMedia && matchMedia('(display-mode: standalone)').matches || navigator.standalone ? '主畫面 App' : '瀏覽器';
+    const app = DESK ? '桌面版' : window.matchMedia && matchMedia('(display-mode: standalone)').matches || navigator.standalone ? '主畫面 App' : '瀏覽器';
     return `${os}・${app}`;
   }
   // 呼叫雲端；連不上時丟出錯誤（訊息是中文）
@@ -107,7 +107,7 @@
   const subs = [];
   let busy = false, timer = 0;
   async function check() {
-    if (!url || DESK || busy) return;
+    if (!url || busy) return;
     const s = get();
     if (!s || !s.token) return;
     busy = true;
@@ -118,7 +118,7 @@
       if (r.ok) {
         const changed = JSON.stringify(r.me) !== JSON.stringify(cur.me);
         cur.me = r.me; cur.at = Date.now(); set(cur);
-        const cch = applyCloud(r.cloud);
+        const cch = DESK ? false : applyCloud(r.cloud);
         if (r.brand) applyBrand(r.brand);
         if (changed) subs.forEach((f) => f('perm'));
         else if (cch) subs.forEach((f) => f('cloud'));
@@ -130,7 +130,7 @@
   }
   function watch(f) {
     subs.push(f);
-    if (timer || !url || DESK) return;
+    if (timer || !url) return;
     timer = setInterval(() => { if (!document.hidden) check(); }, 20000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
     window.addEventListener('online', check);
@@ -189,5 +189,5 @@
   })();
   window.KitchenUpdate = Update;
 
-  window.KitchenAuth = { get on() { return !!url && !DESK; }, url, MODS, get, set, clear, can, isAdmin, call, dev, check, watch, applyCloud, brand, cardName, applyBrand, loadBrand, watchBrand, DEF_BRAND };
+  window.KitchenAuth = { get on() { return !!url; }, url, MODS, get, set, clear, can, isAdmin, call, dev, check, watch, applyCloud, brand, cardName, applyBrand, loadBrand, watchBrand, DEF_BRAND };
 })();
