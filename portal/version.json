@@ -1,3 +1,8 @@
 {
-  "version": "1.19.0"
+  "version": "1.19.0",
+  "notes": "電腦版加入自動更新；桌面版登入；管理者可修改軟體與系統名稱並即時推送",
+  "date": "2026-11-29",
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.19.0/KitchenForms-1.19.0.exe",
+  "sha256": "10d3594fd3a5f694f9fe58b72bc773cdd8cbc07baac09e0c0b87a4ea23ccf539",
+  "size": 22398329
 }
