@@ -254,6 +254,15 @@ class Api:
         name = Path(filename).with_suffix(".jpg" if jpg else ".png").name
         return self.export_file(data_url.split(",", 1)[1], name)
 
+    def set_title(self, title):
+        """首頁：管理者改了軟體名稱，視窗標題跟著換"""
+        t = str(title or "").strip()[:40] or APP_TITLE
+        try:
+            _window.set_title(t)
+        except Exception:  # noqa: BLE001 - 舊版 pywebview
+            return False
+        return True
+
     def set_ime(self, mode):
         """SOP：輸入框取得焦點時切換輸入法：'zh' 中文、'en' 英數"""
         return _set_ime(mode == "zh")
@@ -689,6 +698,9 @@ def _selftest(out_path):
             result[f"{mod}_back"] = wait("document.querySelector('#cards .card') ? 1 : 0")
             time.sleep(0.5)
         time.sleep(0.3)
+        js("window.pywebview.api.set_title('KF標題測試')")  # 管理者改軟體名稱時，視窗標題跟著換
+        time.sleep(0.8)
+        result["title_set"] = _window.title == "KF標題測試"
         result["kpis"] = js("[...document.querySelectorAll('.kpi')].map(e => e.innerText.replace(/\\n/g, ' '))")
         result["window"] = [_window.x, _window.y, _window.width, _window.height]
         fs = json.loads(result["fridge_summary"] or "null") or {}
@@ -699,7 +711,7 @@ def _selftest(out_path):
                             and result["dish_loaded"] and ds.get("t", {}).get("q", 0) >= 3
                             and result["sop_recipes"] and result["sop_saved"] and result["sop_home_btn"] and result["back_home_4"]
                             and result["equip_desktop"] and result["equip_saved"] and result["equip_home_btn"] and result["back_home_5"]
-                            and all(result[f"{m}_{k}"] for m in ("taxid", "mileage") for k in ("loaded", "saved", "home_btn", "back")))
+                            and all(result[f"{m}_{k}"] for m in ("taxid", "mileage") for k in ("loaded", "saved", "home_btn", "back")) and result["title_set"])
     except Exception as e:  # noqa: BLE001
         result["error"] = repr(e)
     Path(out_path).write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")

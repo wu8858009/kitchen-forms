@@ -40,6 +40,25 @@
       throw new Error(e && e.name === 'AbortError' ? '雲端回應太慢，請再試一次' : '連不上雲端，請確認網路');
     } finally { clearTimeout(t); }
   }
+  // ------------------------------------------------------------------ 軟體名稱（管理者在帳號選單修改，所有裝置同一個）
+  const DEF_BRAND = '廚房專用表格系統', LS_BRAND = 'kitchenforms-brand';
+  const brand = () => { try { return (JSON.parse(localStorage.getItem(LS_BRAND)) || {}).name || DEF_BRAND; } catch (e) { return DEF_BRAND; } };
+  function applyBrand(b) {
+    if (!b || typeof b !== 'object') return false;
+    const old = brand();
+    try { localStorage.setItem(LS_BRAND, JSON.stringify({ name: String(b.name || ''), at: b.at || 0 })); } catch (e) { /* */ }
+    if (brand() === old) return false;
+    subs.forEach((f) => f('brand'));
+    window.dispatchEvent(new Event('kf-brand'));
+    return true;
+  }
+  // 沒登入（電腦版、登入畫面）也讀得到：用不需要登入的 status
+  let brandAt = 0;
+  async function loadBrand() {
+    if (!url || Date.now() - brandAt < 60000) return;
+    brandAt = Date.now();
+    try { const r = await call('status'); if (r && r.ok) applyBrand(r.brand || {}); } catch (e) { /* 沒網路：沿用上次的名稱 */ }
+  }
   // ------------------------------------------------------------------ 管理者分發的雲端連線
   // 冰箱、菜品、SOP：寫進 'kitchenforms-cloud'，打開（或首頁背景執行）那個系統時用它自己的連線流程連上
   // 員工餐：直接寫進 'kitchenforms-meal'（首頁和員工餐都讀這個）
@@ -84,6 +103,7 @@
         const changed = JSON.stringify(r.me) !== JSON.stringify(cur.me);
         cur.me = r.me; cur.at = Date.now(); set(cur);
         const cch = applyCloud(r.cloud);
+        if (r.brand) applyBrand(r.brand);
         if (changed) subs.forEach((f) => f('perm'));
         else if (cch) subs.forEach((f) => f('cloud'));
       } else if (r.code === 'auth') {
@@ -153,5 +173,5 @@
   })();
   window.KitchenUpdate = Update;
 
-  window.KitchenAuth = { get on() { return !!url && !DESK; }, url, MODS, get, set, clear, can, isAdmin, call, dev, check, watch, applyCloud };
+  window.KitchenAuth = { get on() { return !!url && !DESK; }, url, MODS, get, set, clear, can, isAdmin, call, dev, check, watch, applyCloud, brand, applyBrand, loadBrand, DEF_BRAND };
 })();

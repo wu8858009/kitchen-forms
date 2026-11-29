@@ -216,7 +216,7 @@
     @media print{.kn-home{display:none!important}}`;
   document.head.appendChild(st);
   const a = document.createElement('a');
-  a.className = 'kn-home'; a.href = home; a.title = '回到廚房專用表格系統首頁';
+  a.className = 'kn-home'; a.href = home; a.title = '回到' + (window.KitchenAuth && window.KitchenAuth.brand ? window.KitchenAuth.brand() : '廚房專用表格系統') + '首頁';
   a.innerHTML = '<span>⌂</span>首頁';
   async function goHome(e) {
     e.preventDefault();

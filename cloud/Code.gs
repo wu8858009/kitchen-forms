@@ -35,7 +35,7 @@ function doPost(e) {
     const a = q.action;
     if (a === 'status') return out_(status_());
     // 只讀的請求不用排隊（每台裝置會定時問，排隊會互相卡住、變慢甚至逾時）
-    if (a === 'me') return out_(withMe_(q, (me) => ({ ok: true, me: pub_(me), cloud: cloudFor_(me) })));
+    if (a === 'me') return out_(withMe_(q, (me) => ({ ok: true, me: pub_(me), cloud: cloudFor_(me), brand: brandGet_() })));
     if (a === 'prep_rev') return out_(withMe_(q, (me) => (me.role === 'admin' || me.perms.prep ? { ok: true, rev: Number(PropertiesService.getScriptProperties().getProperty('PREP_REV') || 0) } : { ok: false, code: 'perm', error: '你沒有備料交接日誌的權限' })));
     if (a === 'list') return out_(withAdmin_(q, () => ({ ok: true, people: people_().map(pub_), sheet: SpreadsheetApp.getActive().getUrl() })));
     if (a === 'energy_ticket') return out_(withMe_(q, (me) => energyTicket_(me)));
@@ -46,6 +46,7 @@ function doPost(e) {
       if (a === 'login') return out_(login_(q));
       if (a === 'me') return out_(withMe_(q, (me) => ({ ok: true, me: pub_(me), cloud: cloudFor_(me) })));
       if (a === 'cloud_set') return out_(withAdmin_(q, (me) => cloudSet_(me, q)));
+      if (a === 'brand_set') return out_(withAdmin_(q, (me) => brandSet_(me, q)));
       if (a === 'logout') { delTokens_((r) => r[0] === q.token); return out_({ ok: true }); }
       if (a === 'pin') return out_(withMe_(q, (me) => changePin_(me, q)));
       if (a === 'list') return out_(withAdmin_(q, () => ({ ok: true, people: people_().map(pub_), sheet: SpreadsheetApp.getActive().getUrl() })));
@@ -65,7 +66,16 @@ function authorize() { sheet_(SH_PEOPLE, HEAD); sheet_(SH_DEV, DEV_HEAD); Logger
 // ------------------------------------------------------------------ 動作
 function status_() {
   const ps = people_().filter((p) => !p.off);
-  return { ok: true, setup: ps.length > 0, names: ps.map((p) => p.name) };
+  return { ok: true, setup: ps.length > 0, names: ps.map((p) => p.name), brand: brandGet_() };
+}
+// 軟體名稱（管理者可以改；空白＝預設名稱）。登入前的畫面也要顯示，所以 status 就會回傳
+function brandGet_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('BRAND') || '{}'); } catch (e) { return {}; } }
+function brandSet_(me, q) {
+  const name = String(q.name == null ? '' : q.name).replace(/\s+/g, ' ').trim();
+  if (name.length > 30) return { ok: false, error: '名稱最多 30 個字' };
+  const b = { name, at: Date.now(), by: me.name };
+  PropertiesService.getScriptProperties().setProperty('BRAND', JSON.stringify(b));
+  return { ok: true, brand: b };
 }
 function setup_(q) {
   if (people_().length) return { ok: false, error: '已經設定過管理者了，請用自己的名字登入' };

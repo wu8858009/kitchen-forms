@@ -26,7 +26,7 @@ RAW = {"taxid", "mileage"}
 # 只複製網頁需要的檔案（沒列的系統整個資料夾都複製）
 ONLY = {"equip": ["index.html", "manifest.webmanifest", "sw.js", "css", "js", "icons"], "energy": ["index.html", "manifest.json", "icons"]}
 # auth.js：人員權限（沒有權限的人由 kitchen-nav.js 送回首頁）
-NAV_TAG = '<script src="../auth.js?v=12"></script>\n<script src="../kitchen-nav.js?v=19"></script>'
+NAV_TAG = '<script src="../auth.js?v=13"></script>\n<script src="../kitchen-nav.js?v=20"></script>'
 # 統一暗色配色：在 <html> 標上 kf-dark kf-<系統>，再載入共用主題（要在各系統自己的樣式之後才蓋得過去）；
 # 設備管家、冰箱、菜品另外固定用它們自己的暗色模式（data-theme=dark）
 THEME_TAG = (
