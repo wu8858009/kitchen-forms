@@ -587,7 +587,12 @@ def _selftest(out_path):
     result = {"ok": False}
     js = _window.evaluate_js
 
+    def step(name):  # 自我測試進度（卡住時看得出停在哪一步）
+        with open(str(out_path) + ".log", "a", encoding="utf-8") as fh:
+            fh.write(f"{time.strftime('%H:%M:%S')} {name}" + chr(10))
+
     def wait(expr, timeout=20):
+        step(f"wait {expr[:60]}")
         v = None
         for _ in range(int(timeout / 0.2)):
             try:
@@ -601,11 +606,15 @@ def _selftest(out_path):
 
     try:
         _window.events.loaded.wait(30)
+        result["login_screen"] = bool(wait("document.querySelector('.auth-screen h1') ? 1 : 0"))
+        # 測試其他功能時不啟用權限（延後重新載入，讓這段程式先回傳，不然會一直等不到結果）
+        js("localStorage.setItem('kitchenforms-auth-url', ''); setTimeout(() => location.reload(), 300); 1")
+        time.sleep(3)
         result["home_cards"] = wait("document.querySelectorAll('.card').length")
         time.sleep(1)
         result["home_meal_before"] = js("JSON.stringify(window.__kitchen.summary.meal)")
         # 冰箱：從首頁按「開啟」，輸入一筆溫度，按「首頁」回來
-        js("document.querySelector('.card.fridge .btn').click()")
+        js("setTimeout(() => document.querySelector('.card.fridge .btn').click(), 50); 1")
         result["fridge_loaded"] = wait("window.__fridge && window.__fridge.db ? window.__fridge.db.fridges.length : 0")
         time.sleep(1.5)
         result["fridge_home_btn"] = js("!!document.querySelector('.kn-home')")
@@ -626,23 +635,23 @@ def _selftest(out_path):
             if fpdfs:
                 break
         result["fridge_pdf"] = [[p.name, p.stat().st_size, p.read_bytes().count(b"/Type /Page\n")] for p in fpdfs]
-        js("document.querySelector('.kn-home').click()")
+        js("setTimeout(() => document.querySelector('.kn-home').click(), 50); 1")
         result["back_home_1"] = wait("window.__kitchen && window.__kitchen.summary && window.__kitchen.summary.fridge ? 1 : 0")
         result["fridge_summary"] = js("JSON.stringify(window.__kitchen.summary.fridge)")
         saved = json.loads(_data_file("fridge").read_text(encoding="utf-8"))
         result["fridge_saved_today"] = bool(saved["recs"].get(dt.date.today().isoformat()))
         # 菜品：開啟、按三次 ＋、回首頁
-        js("document.querySelector('.card.dish .btn').click()")
+        js("setTimeout(() => document.querySelector('.card.dish .btn').click(), 50); 1")
         result["dish_loaded"] = wait("window.__dish && window.__dish.db ? window.__dish.db.dishes.length : 0")
         time.sleep(1)
         result["dish_before"] = js("document.querySelector('#daykpi') && document.querySelector('#daykpi').innerText")
         js("for (let i = 0; i < 3; i++) document.querySelector('.row [data-act=inc]').click()")
         time.sleep(0.4)
-        js("document.querySelector('.kn-home').click()")
+        js("setTimeout(() => document.querySelector('.kn-home').click(), 50); 1")
         result["back_home_2"] = wait("window.__kitchen && window.__kitchen.summary && window.__kitchen.summary.dish ? 1 : 0")
         result["dish_summary"] = js("JSON.stringify(window.__kitchen.summary.dish)")
         # 備料交接：開啟、填兩項＋簽名、存 PDF、回首頁
-        js("document.querySelector('.card.prep .btn').click()")
+        js("setTimeout(() => document.querySelector('.card.prep .btn').click(), 50); 1")
         result["prep_items"] = wait("window.__prep && window.__prep.db ? window.__prep.db.items.length : 0")
         time.sleep(0.8)
         js("""(() => { const q = document.querySelectorAll('.it input.q'); q[0].value = '10'; q[0].dispatchEvent(new Event('input', {bubbles: true}));
@@ -659,43 +668,43 @@ def _selftest(out_path):
                 break
         result["prep_pdf"] = [[p.name, p.stat().st_size, p.read_bytes().count(b"/Type /Page\n")] for p in pdfs]
         result["prep_saved"] = bool(json.loads(_data_file("prep").read_text(encoding="utf-8"))["logs"].get(dt.date.today().isoformat()))
-        js("document.querySelector('.kn-home').click()")
+        js("setTimeout(() => document.querySelector('.kn-home').click(), 50); 1")
         result["back_home_3"] = wait("window.__kitchen && window.__kitchen.summary && window.__kitchen.summary.prep ? 1 : 0")
         result["prep_summary"] = js("JSON.stringify(window.__kitchen.summary.prep)")
         result["meal_summary"] = js("JSON.stringify(window.__kitchen.summary.meal)")
         result["open_meal"] = js("window.pywebview.api.open_meal()")
         # 廚房 SOP：開啟、讀到範例食譜、存檔到 %APPDATA%\KitchenSOP、回首頁
-        js("document.querySelector('.card.sop .btn').click()")
+        js("setTimeout(() => document.querySelector('.card.sop .btn').click(), 50); 1")
         result["sop_recipes"] = wait("window.__kitchen && window.__kitchen.db && window.__kitchen.db.recipes ? window.__kitchen.db.recipes.length : 0")
         result["sop_home_btn"] = bool(js("!!document.querySelector('.kn-home')"))
         js("window.__kitchen.persist(true)")
         time.sleep(1.0)
         sf = _data_file("sop")
         result["sop_saved"] = sf.exists() and len(json.loads(sf.read_text(encoding="utf-8")).get("recipes", [])) == result["sop_recipes"]
-        js("document.querySelector('.kn-home').click()")
+        js("setTimeout(() => document.querySelector('.kn-home').click(), 50); 1")
         result["back_home_4"] = wait("window.__kitchen && window.__kitchen.summary && window.__kitchen.summary.sop ? 1 : 0")
         result["sop_summary"] = js("JSON.stringify(window.__kitchen.summary.sop)")
         # 設備管家：開啟、桌面資料介面接上（%APPDATA%\\ShebeiGuanjia）、存檔、回首頁
-        js("document.querySelector('.card.equip .btn').click()")
+        js("setTimeout(() => document.querySelector('.card.equip .btn').click(), 50); 1")
         result["equip_desktop"] = wait("window.SG && SG.desktop && SG.db && SG.db.loaded ? SG.desktop.dataPath : ''")
         js("SG.db.data.settings = SG.db.data.settings || {}; SG.db.data.settings.__kf_test = {id: '__kf_test', updatedAt: Date.now()}; SG.db.saveNow()")
         time.sleep(1.0)
         ef = _data_file("equip")
         result["equip_saved"] = ef.exists() and "__kf_test" in ef.read_text(encoding="utf-8")
         result["equip_home_btn"] = bool(js("!!document.querySelector('.kn-home')"))
-        js("document.querySelector('.kn-home').click()")
+        js("setTimeout(() => document.querySelector('.kn-home').click(), 50); 1")
         result["back_home_5"] = wait("window.__kitchen && window.__kitchen.summary && 'equip' in window.__kitchen.summary ? 1 : 0")
         # 統編紀錄系統、公里及油資紀錄系統：原封不動放進來，資料跟原本的程式同一份
         for mod, glob in (("taxid", "__taxid"), ("mileage", "__mf")):
             # 直接前往（首頁拿到最新名稱時會重畫卡片，點到被換掉的按鈕就不會跳頁）
-            js(f"location.href = document.querySelector('.card.{mod} .btn').href")
+            js(f"setTimeout(() => {{ location.href = document.querySelector('.card.{mod} .btn').href; }}, 50); 1")
             result[f"{mod}_loaded"] = wait(f"window.{glob} && window.{glob}.db ? 1 : 0")
             result[f"{mod}_path"] = wait("window.pywebview && window.pywebview.api ? window.pywebview.api.data_path() : ''")
             js(f"window.{glob}.flush()")
             time.sleep(1.0)
             result[f"{mod}_saved"] = _data_file(mod).exists()
             result[f"{mod}_home_btn"] = bool(js("!!document.querySelector('.kn-home')"))
-            js("document.querySelector('.kn-home').click()")
+            js("setTimeout(() => document.querySelector('.kn-home').click(), 50); 1")
             result[f"{mod}_back"] = wait("document.querySelector('#cards .card') ? 1 : 0")
             time.sleep(0.5)
         time.sleep(0.3)
@@ -707,7 +716,7 @@ def _selftest(out_path):
         fs = json.loads(result["fridge_summary"] or "null") or {}
         ds = json.loads(result["dish_summary"] or "null") or {}
         ps = json.loads(result.get("prep_summary") or "null") or {}
-        result["ok"] = bool(result["home_cards"] == 9 and ps.get("done", 0) >= 2 and ps.get("sign") and result["prep_pdf"] and result["prep_saved"] and result["fridge_loaded"] and result["fridge_home_btn"]
+        result["ok"] = bool(result["login_screen"] and result["home_cards"] == 9 and ps.get("done", 0) >= 2 and ps.get("sign") and result["prep_pdf"] and result["prep_saved"] and result["fridge_loaded"] and result["fridge_home_btn"]
                             and result["fridge_saved_today"] and fs.get("done", 0) >= 1 and result["fridge_pdf"] and result["fridge_sheet_vi"]
                             and result["dish_loaded"] and ds.get("t", {}).get("q", 0) >= 3
                             and result["sop_recipes"] and result["sop_saved"] and result["sop_home_btn"] and result["back_home_4"]
