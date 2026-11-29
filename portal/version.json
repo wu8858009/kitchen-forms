@@ -1,8 +1,8 @@
 {
-  "version": "1.19.0",
-  "notes": "電腦版加入自動更新；桌面版登入；管理者可修改軟體與系統名稱並即時推送",
+  "version": "1.20.0",
+  "notes": "首頁在背景同步所有系統，別台裝置改了資料自動更新（電腦版也會）",
   "date": "2026-11-29",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.19.0/KitchenForms-1.19.0.exe",
-  "sha256": "10d3594fd3a5f694f9fe58b72bc773cdd8cbc07baac09e0c0b87a4ea23ccf539",
-  "size": 22398329
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.20.0/KitchenForms-1.20.0.exe",
+  "sha256": "de81b3f335820910befdc7a52809d4fc36a1a27dc76d90fba9e262ae92e96d38",
+  "size": 22401833
 }
