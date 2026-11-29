@@ -1,8 +1,8 @@
 {
-  "version": "1.20.0",
-  "notes": "首頁在背景同步所有系統，別台裝置改了資料自動更新（電腦版也會）",
+  "version": "1.21.0",
+  "notes": "人員與權限：新增人員改成按鈕＋彈跳視窗",
   "date": "2026-11-29",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.20.0/KitchenForms-1.20.0.exe",
-  "sha256": "de81b3f335820910befdc7a52809d4fc36a1a27dc76d90fba9e262ae92e96d38",
-  "size": 22401833
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.21.0/KitchenForms-1.21.0.exe",
+  "sha256": "1cb6e5b059f4351675b9c781fc6339b1d0a6fea98f21013a0cbae74c047a979e",
+  "size": 22398127
 }
