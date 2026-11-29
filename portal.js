@@ -1,7 +1,7 @@
 /* 廚房專用表格系統 — 首頁儀表板：冰箱溫度、備料交接、菜品銷售、員工餐四個系統的入口與今日重點 */
 (() => {
   'use strict';
-  const VERSION = '1.16.0';
+  const VERSION = '1.17.0';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const Q = DESK ? '?desktop=1' : '';
   const $ = (s, r = document) => r.querySelector(s);
@@ -443,7 +443,11 @@
   // ------------------------------------------------------------------ 畫面
   let last = null, snap = '', cardsHtml = '', footHtml = '', changedAt = null, heroCache = '', lastTitle = '';
   // 軟體名稱改了（管理者改的、別台裝置改的）就馬上換
-  window.addEventListener('kf-brand', () => render());
+  window.addEventListener('kf-brand', (e) => {
+    render();
+    if (e.detail && !e.detail.self && !e.detail.first) toast(`管理者已更新名稱：${AUTH.brand()}`, 3500); // 別台裝置改的
+  });
+  AUTH.watchBrand();
   // ------------------------------------------------------------------ 背景同步
   // 有權限、有開雲端同步的系統，放在看不到的小框架裡執行：它們會自己跟雲端同步（冰箱、菜品每 15 秒，備料每 10 秒），
   // 存到這台裝置；首頁每 10 秒看資料有沒有變，有變就更新數字。別台（例如管理者）改了資料，不用重新打開就會出現。
@@ -574,7 +578,6 @@
     if ($('#today').textContent !== todayT) $('#today').textContent = todayT;
     if (AUTH.on) { await AUI.ensure(); if (force) AUI.refresh(); }
     paintWho();
-    AUTH.loadBrand(); // 一分鐘最多問一次（電腦版、還沒登入也會更新名稱）
     let d;
     try { d = await loadLocal(); } catch (e) { d = {}; }
     last = d;
