@@ -34,6 +34,8 @@ function doPost(e) {
   try {
     const a = q.action;
     if (a === 'status') return out_(status_());
+    // 軟體與系統名稱：首頁每幾秒問一次（只讀一個屬性，很快，不用排隊）
+    if (a === 'brand') return out_({ ok: true, brand: brandGet_() });
     // 只讀的請求不用排隊（每台裝置會定時問，排隊會互相卡住、變慢甚至逾時）
     if (a === 'me') return out_(withMe_(q, (me) => ({ ok: true, me: pub_(me), cloud: cloudFor_(me), brand: brandGet_() })));
     if (a === 'prep_rev') return out_(withMe_(q, (me) => (me.role === 'admin' || me.perms.prep ? { ok: true, rev: Number(PropertiesService.getScriptProperties().getProperty('PREP_REV') || 0) } : { ok: false, code: 'perm', error: '你沒有備料交接日誌的權限' })));

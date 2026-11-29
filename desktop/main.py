@@ -687,7 +687,8 @@ def _selftest(out_path):
         result["back_home_5"] = wait("window.__kitchen && window.__kitchen.summary && 'equip' in window.__kitchen.summary ? 1 : 0")
         # 統編紀錄系統、公里及油資紀錄系統：原封不動放進來，資料跟原本的程式同一份
         for mod, glob in (("taxid", "__taxid"), ("mileage", "__mf")):
-            js(f"document.querySelector('.card.{mod} .btn').click()")
+            # 直接前往（首頁拿到最新名稱時會重畫卡片，點到被換掉的按鈕就不會跳頁）
+            js(f"location.href = document.querySelector('.card.{mod} .btn').href")
             result[f"{mod}_loaded"] = wait(f"window.{glob} && window.{glob}.db ? 1 : 0")
             result[f"{mod}_path"] = wait("window.pywebview && window.pywebview.api ? window.pywebview.api.data_path() : ''")
             js(f"window.{glob}.flush()")

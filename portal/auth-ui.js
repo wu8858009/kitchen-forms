@@ -231,7 +231,7 @@
       if (mods.length) { q.cards = {}; mods.forEach((m) => { const v = clean(f['c_' + m].value); if (v && v !== defs[m]) q.cards[m] = v; }); }
       try {
         const r = await A.call('brand_set', q);
-        if (r.ok) { bg.remove(); A.applyBrand(r.brand); toast('名稱已儲存，所有裝置都會換成新名稱', 3500); }
+        if (r.ok) { bg.remove(); A.applyBrand(r.brand, true); toast('✓ 已推送：所有人的手機、電腦幾秒內就會換成新名稱', 4000); }
         else { err.textContent = r.error; err.hidden = false; }
       } catch (x) { err.textContent = x.message; err.hidden = false; }
     };

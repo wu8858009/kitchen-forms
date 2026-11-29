@@ -46,21 +46,34 @@
   const brand = () => brandRaw().name || DEF_BRAND;
   // 各系統卡片的名稱（管理者改過的；沒改過用預設 def）
   const cardName = (m, def) => ((brandRaw().cards || {})[m] || def);
-  function applyBrand(b) {
+  function applyBrand(b, self) {
     if (!b || typeof b !== 'object') return false;
-    const key = (x) => JSON.stringify([x.name || '', x.cards || {}]), old = key(brandRaw());
+    const key = (x) => JSON.stringify([x.name || '', x.cards || {}]), old = key(brandRaw()), first = !brandRaw().at; // first：這台裝置第一次拿到名稱
     try { localStorage.setItem(LS_BRAND, JSON.stringify({ name: String(b.name || ''), cards: b.cards && typeof b.cards === 'object' ? b.cards : {}, at: b.at || 0 })); } catch (e) { /* */ }
     if (key(brandRaw()) === old) return false;
     subs.forEach((f) => f('brand'));
-    window.dispatchEvent(new Event('kf-brand'));
+    window.dispatchEvent(new CustomEvent('kf-brand', { detail: { self: !!self, first } }));
     return true;
   }
   // 沒登入（電腦版、登入畫面）也讀得到：用不需要登入的 status
-  let brandAt = 0;
-  async function loadBrand() {
-    if (!url || Date.now() - brandAt < 60000) return;
-    brandAt = Date.now();
-    try { const r = await call('status'); if (r && r.ok) applyBrand(r.brand || {}); } catch (e) { /* 沒網路：沿用上次的名稱 */ }
+  // 管理者改了名稱，其他裝置幾秒內就換：首頁開著時每 6 秒問一次，切回 App、恢復網路時馬上問
+  let brandAt = 0, brandBusy = false, brandTimer = 0;
+  async function loadBrand(force) {
+    if (!url || brandBusy || (!force && Date.now() - brandAt < 5000)) return;
+    brandAt = Date.now(); brandBusy = true;
+    try {
+      let r = await call('brand');
+      if (r && !r.ok && /不認得/.test(r.error || '')) r = await call('status'); // 後端還是舊版
+      if (r && r.ok) applyBrand(r.brand || {});
+    } catch (e) { /* 沒網路：沿用上次的名稱 */ } finally { brandBusy = false; }
+  }
+  function watchBrand() {
+    if (brandTimer || !url) return;
+    brandTimer = setInterval(() => { if (!document.hidden) loadBrand(); }, 6000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) loadBrand(true); });
+    window.addEventListener('online', () => loadBrand(true));
+    window.addEventListener('pageshow', (e) => { if (e.persisted) loadBrand(true); });
+    loadBrand(true);
   }
   // ------------------------------------------------------------------ 管理者分發的雲端連線
   // 冰箱、菜品、SOP：寫進 'kitchenforms-cloud'，打開（或首頁背景執行）那個系統時用它自己的連線流程連上
@@ -176,5 +189,5 @@
   })();
   window.KitchenUpdate = Update;
 
-  window.KitchenAuth = { get on() { return !!url && !DESK; }, url, MODS, get, set, clear, can, isAdmin, call, dev, check, watch, applyCloud, brand, cardName, applyBrand, loadBrand, DEF_BRAND };
+  window.KitchenAuth = { get on() { return !!url && !DESK; }, url, MODS, get, set, clear, can, isAdmin, call, dev, check, watch, applyCloud, brand, cardName, applyBrand, loadBrand, watchBrand, DEF_BRAND };
 })();
