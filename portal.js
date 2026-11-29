@@ -1,7 +1,7 @@
 /* 廚房專用表格系統 — 首頁儀表板：冰箱溫度、備料交接、菜品銷售、員工餐四個系統的入口與今日重點 */
 (() => {
   'use strict';
-  const VERSION = '1.19.0';
+  const VERSION = '1.20.0';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const Q = DESK ? '?desktop=1' : '';
   const $ = (s, r = document) => r.querySelector(s);
@@ -454,7 +454,7 @@
   const BG = {};
   let bgStarted = false;
   function bgFrames(d) {
-    if (DESK || !location.protocol.startsWith('http')) return;
+    if (!location.protocol.startsWith('http')) return; // 電腦版也在背景同步（資料寫進這台電腦的資料檔）
     const s = AUTH.get();
     let cc = {}; try { cc = JSON.parse(localStorage.getItem('kitchenforms-cloud')) || {}; } catch (e) { cc = {}; }
     const has = (m) => !!(cc[m] && cc[m].url && !cc[m].off);
@@ -464,6 +464,8 @@
       prep: AUTH.can('prep') && !!AUTH.url && !!(s && s.token),
       sop: AUTH.can('sop') && (!!(d.sop && d.sop.cloud) || has('sop')),
       equip: AUTH.can('equip') && (has('equip') || (() => { try { const g = JSON.parse(localStorage.getItem('sg_sync')); return !!(g && g.enabled); } catch (e) { return false; } })()),
+      taxid: AUTH.can('taxid') && !!(d.taxid && d.taxid.cloud && d.taxid.cloud.on),
+      mileage: AUTH.can('mileage') && !!(d.mileage && d.mileage.cloud && d.mileage.cloud.on),
     };
     // 一次只載入一個，前一個載入完 2 秒後再載下一個（同時載入好幾個系統，手機會變慢）
     let delay = bgStarted ? 0 : 2500;
@@ -473,7 +475,7 @@
         setTimeout(() => {
           if (BG[m] !== 'pending') return;
           const f = document.createElement('iframe');
-          f.src = `${m}/index.html?bg=1`; f.className = 'bg-sync'; f.tabIndex = -1;
+          f.src = `${m}/index.html?${DESK ? 'desktop=1&' : ''}bg=1`; f.className = 'bg-sync'; f.tabIndex = -1;
           f.setAttribute('aria-hidden', 'true'); f.title = '背景同步';
           document.body.append(f); BG[m] = f;
         }, delay);
@@ -557,7 +559,7 @@
     } catch (e) { /* */ }
     if (AUTH.can('meal')) fetchMeal();
   }
-  setInterval(watchLocal, DESK ? 10 * 1000 : 3 * 1000);
+  setInterval(watchLocal, DESK ? 6 * 1000 : 3 * 1000);
   // 背景的系統每 5 秒問一次雲端有沒有新資料（只問版本，很快）
   setInterval(() => {
     if (document.hidden) return;
@@ -568,6 +570,8 @@
         if (m === 'fridge' && w.__fridge && w.__fridge.Cloud) w.__fridge.Cloud.tick();
         if (m === 'dish' && w.__dish && w.__dish.Cloud) w.__dish.Cloud.tick();
         if (m === 'prep' && w.__prep && w.__prep.poll) w.__prep.poll();
+        if (m === 'taxid' && w.__taxid && w.__taxid.Cloud) w.__taxid.Cloud.tick();
+        if (m === 'mileage' && w.__mf && w.__mf.Cloud) w.__mf.Cloud.tick();
       } catch (e) { /* 框架還在載入 */ }
     }
   }, 10000);
