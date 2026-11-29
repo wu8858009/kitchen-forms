@@ -1,7 +1,7 @@
 /* 廚房專用表格系統 — 首頁儀表板：冰箱溫度、備料交接、菜品銷售、員工餐四個系統的入口與今日重點 */
 (() => {
   'use strict';
-  const VERSION = '1.15.0';
+  const VERSION = '1.16.0';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const Q = DESK ? '?desktop=1' : '';
   const $ = (s, r = document) => r.querySelector(s);
@@ -417,7 +417,10 @@
       `<a class="btn" href="energy/index.html${Q}" data-mod="energy">開啟</a>`);
   }
 
+  // 預設名稱給「修改軟體與系統名稱」視窗用；管理者改過就顯示改過的名稱
+  const CARD_DEF = window.KitchenCardDefaults = { fridge: '冰箱溫度記錄表', prep: '備料交接日誌', dish: '菜品銷售紀錄', meal: '員工餐金額總計', sop: '廚房 SOP 食譜', equip: '設備管家', energy: '碧潭水電瓦斯抄表', taxid: '統編紀錄系統', mileage: '公里及油資紀錄系統' };
   function card(cls, ic, title, sub, body, foot) {
+    title = esc(AUTH.cardName(cls, CARD_DEF[cls] || title));
     return `<article class="card ${cls}" data-mod="${cls}"><div class="card-h"><div class="ic">${ic}</div><h2>${title}<small>${sub}</small></h2><button class="drag" type="button" aria-label="拖曳調整順序" title="按住拖曳，調整卡片順序">⠿</button></div>
       <div class="card-b">${body}</div><div class="card-f">${foot}</div></article>`;
   }
