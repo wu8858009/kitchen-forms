@@ -188,7 +188,7 @@
       <div class="am-list">
         ${me.role === 'admin' ? '<button data-a="admin">👥 人員與權限管理</button>' : ''}
         ${me.role === 'admin' ? '<button data-a="cloud">☁️ Google 雲端同步設定</button>' : ''}
-        ${me.role === 'admin' ? '<button data-a="brand">🏷️ 修改軟體名稱</button>' : ''}
+        ${me.role === 'admin' ? '<button data-a="brand">🏷️ 修改軟體與系統名稱</button>' : ''}
         <button data-a="pin">🔑 修改我的 PIN</button>
         <button data-a="out" class="danger">⏻ 登出（換人使用）</button>
       </div><div class="row"><button class="sec" data-x="close">關閉</button></div>`);
@@ -210,8 +210,14 @@
   // 管理者：修改軟體名稱（首頁標題、登入畫面、瀏覽器分頁、電腦版視窗標題；所有裝置都會換）
   function changeBrand() {
     const s = A.get();
-    const bg = modal(`<h3>🏷️ 修改軟體名稱</h3><form>
+    // 預設的卡片名稱由首頁（portal.js）提供；首頁以外的頁面沒有卡片，就只改軟體名稱
+    const defs = window.KitchenCardDefaults || {};
+    const mods = Object.keys(A.MODS).filter((m) => defs[m]);
+    const cardRows = mods.map((m) => `<label class="bn-row"><span>${ICON[m] || ''}</span><input name="c_${m}" maxlength="20" placeholder="${esc(defs[m])}" value="${esc(A.cardName(m, ''))}" autocomplete="off"></label>`).join('');
+    const bg = modal(`<h3>🏷️ 修改軟體與系統名稱</h3><form>
       <label>軟體名稱（最多 30 個字）</label><input name="n" maxlength="30" value="${esc(A.brand())}" autocomplete="off">
+      ${mods.length ? `<label style="margin-top:12px">各系統卡片名稱（最多 20 個字，留空白＝灰字的預設名稱）</label>
+      <div class="bn-list" style="max-height:42vh;overflow:auto;display:grid;gap:6px;margin:4px 0">${cardRows}</div>` : ''}
       <p style="font-size:13px;opacity:.75;margin:8px 0 4px;line-height:1.5">會顯示在首頁最上面、登入畫面、瀏覽器分頁和電腦版視窗標題，所有人的手機、電腦都會換成新名稱。留空白＝恢復「${esc(A.DEF_BRAND)}」。</p>
       <p class="auth-err" hidden></p>
       <div class="row"><button type="button" class="sec" data-x="close">取消</button><button class="pri">儲存</button></div></form>`);
@@ -219,11 +225,13 @@
     f.n.focus(); f.n.select();
     f.onsubmit = async (e) => {
       e.preventDefault();
-      const name = f.n.value.replace(/\s+/g, ' ').trim();
-      if (name === A.DEF_BRAND && A.brand() === A.DEF_BRAND) { bg.remove(); return; }
+      const clean = (v) => String(v || '').replace(/\s+/g, ' ').trim();
+      const name = clean(f.n.value);
+      const q = { token: s.token, name: name === A.DEF_BRAND ? '' : name };
+      if (mods.length) { q.cards = {}; mods.forEach((m) => { const v = clean(f['c_' + m].value); if (v && v !== defs[m]) q.cards[m] = v; }); }
       try {
-        const r = await A.call('brand_set', { token: s.token, name: name === A.DEF_BRAND ? '' : name });
-        if (r.ok) { bg.remove(); A.applyBrand(r.brand); toast(`軟體名稱已改成「${A.brand()}」`, 3500); }
+        const r = await A.call('brand_set', q);
+        if (r.ok) { bg.remove(); A.applyBrand(r.brand); toast('名稱已儲存，所有裝置都會換成新名稱', 3500); }
         else { err.textContent = r.error; err.hidden = false; }
       } catch (x) { err.textContent = x.message; err.hidden = false; }
     };

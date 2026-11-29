@@ -42,12 +42,15 @@
   }
   // ------------------------------------------------------------------ 軟體名稱（管理者在帳號選單修改，所有裝置同一個）
   const DEF_BRAND = '廚房專用表格系統', LS_BRAND = 'kitchenforms-brand';
-  const brand = () => { try { return (JSON.parse(localStorage.getItem(LS_BRAND)) || {}).name || DEF_BRAND; } catch (e) { return DEF_BRAND; } };
+  const brandRaw = () => { try { return JSON.parse(localStorage.getItem(LS_BRAND)) || {}; } catch (e) { return {}; } };
+  const brand = () => brandRaw().name || DEF_BRAND;
+  // 各系統卡片的名稱（管理者改過的；沒改過用預設 def）
+  const cardName = (m, def) => ((brandRaw().cards || {})[m] || def);
   function applyBrand(b) {
     if (!b || typeof b !== 'object') return false;
-    const old = brand();
-    try { localStorage.setItem(LS_BRAND, JSON.stringify({ name: String(b.name || ''), at: b.at || 0 })); } catch (e) { /* */ }
-    if (brand() === old) return false;
+    const key = (x) => JSON.stringify([x.name || '', x.cards || {}]), old = key(brandRaw());
+    try { localStorage.setItem(LS_BRAND, JSON.stringify({ name: String(b.name || ''), cards: b.cards && typeof b.cards === 'object' ? b.cards : {}, at: b.at || 0 })); } catch (e) { /* */ }
+    if (key(brandRaw()) === old) return false;
     subs.forEach((f) => f('brand'));
     window.dispatchEvent(new Event('kf-brand'));
     return true;
@@ -173,5 +176,5 @@
   })();
   window.KitchenUpdate = Update;
 
-  window.KitchenAuth = { get on() { return !!url && !DESK; }, url, MODS, get, set, clear, can, isAdmin, call, dev, check, watch, applyCloud, brand, applyBrand, loadBrand, DEF_BRAND };
+  window.KitchenAuth = { get on() { return !!url && !DESK; }, url, MODS, get, set, clear, can, isAdmin, call, dev, check, watch, applyCloud, brand, cardName, applyBrand, loadBrand, DEF_BRAND };
 })();

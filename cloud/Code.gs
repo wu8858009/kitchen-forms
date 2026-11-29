@@ -71,9 +71,20 @@ function status_() {
 // 軟體名稱（管理者可以改；空白＝預設名稱）。登入前的畫面也要顯示，所以 status 就會回傳
 function brandGet_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('BRAND') || '{}'); } catch (e) { return {}; } }
 function brandSet_(me, q) {
-  const name = String(q.name == null ? '' : q.name).replace(/\s+/g, ' ').trim();
-  if (name.length > 30) return { ok: false, error: '名稱最多 30 個字' };
-  const b = { name, at: Date.now(), by: me.name };
+  const old = brandGet_(), clean = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+  const name = q.name === undefined ? (old.name || '') : clean(q.name);
+  if (name.length > 30) return { ok: false, error: '軟體名稱最多 30 個字' };
+  // 各系統卡片的名稱：{ 系統代號: 名稱 }，空白＝預設名稱；沒送就維持原本的
+  let cards = old.cards || {};
+  if (q.cards && typeof q.cards === 'object') {
+    cards = {};
+    for (const m of MODS) {
+      const v = clean(q.cards[m]);
+      if (v.length > 20) return { ok: false, error: '系統名稱最多 20 個字' };
+      if (v) cards[m] = v;
+    }
+  }
+  const b = { name, cards, at: Date.now(), by: me.name };
   PropertiesService.getScriptProperties().setProperty('BRAND', JSON.stringify(b));
   return { ok: true, brand: b };
 }

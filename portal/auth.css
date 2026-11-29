@@ -178,3 +178,8 @@
 .pp-en .chip.on { background: rgba(217, 153, 0, .22); border-color: #d99900; color: #fde68a; }
 .pp-en .chip.stale { border-style: dashed; border-color: #f87171; color: #fca5a5; }
 .pp-en .en-note.bad { color: #fca5a5; }
+
+/* 修改系統名稱：每列圖示＋輸入框 */
+.modal form .bn-row, .bn-row { display: grid; grid-template-columns: 28px 1fr; align-items: center; gap: 6px; margin: 0; }
+.bn-row span { font-size: 18px; text-align: center; }
+.bn-row input { margin: 0; }
