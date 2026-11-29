@@ -27,6 +27,18 @@ RAW = {"taxid", "mileage"}
 ONLY = {"equip": ["index.html", "manifest.webmanifest", "sw.js", "css", "js", "icons"], "energy": ["index.html", "manifest.json", "icons"]}
 # auth.js：人員權限（沒有權限的人由 kitchen-nav.js 送回首頁）
 NAV_TAG = '<script src="../auth.js?v=17"></script>\n<script src="../kitchen-nav.js?v=20"></script>'
+# 電腦版首頁的背景同步框架（iframe）裡沒有 pywebview：借用首頁的，並告訴電腦版程式是哪一個系統的資料
+# （要放在 <head> 最前面，比各系統自己的程式先執行）
+DESK_SHIM = (
+    '<script>(function(){try{if(window.top===window||!/[?&]desktop/.test(location.search)||window.pywebview)return;'
+    'var m=(location.pathname.match(/\\/(fridge|prep|dish|sop|taxid|mileage)\\//)||[])[1];if(!m)return;'
+    'var P=function(){return parent.pywebview&&parent.pywebview.api;};'
+    'var A={load:function(){return P().load_mod(m);},save:function(t){return P().save_mod(m,t);},data_path:function(){return P().data_path_mod(m);}};'
+    'var api=new Proxy(A,{get:function(t,k){if(k in t)return t[k];var p=P();return p&&p[k]?function(){return p[k].apply(p,arguments);}:undefined;}});'
+    'var set=function(){if(P()&&!window.pywebview){window.pywebview={api:api};window.dispatchEvent(new Event("pywebviewready"));return true;}};'
+    'if(!set()){var n=0,iv=setInterval(function(){if(set()||++n>100)clearInterval(iv);},50);}}catch(e){}})();</script>'
+)
+SHIM_MODS = {"fridge", "prep", "dish", "sop", "taxid", "mileage"}
 # 統一暗色配色：在 <html> 標上 kf-dark kf-<系統>，再載入共用主題（要在各系統自己的樣式之後才蓋得過去）；
 # 設備管家、冰箱、菜品另外固定用它們自己的暗色模式（data-theme=dark）
 THEME_TAG = (
@@ -83,6 +95,8 @@ def build(out: Path = ROOT / "site") -> Path:
             if a not in html:
                 sys.exit("找不到水電瓦斯抄表的 LS_CLOUD_TOKEN")
             html = html.replace(a, 'const LS_CLOUD_TOKEN = "kitchenforms_energy_token";', 1)
+        if name in SHIM_MODS and DESK_SHIM not in html:
+            html = html.replace("<head>", f"<head>\n{DESK_SHIM}", 1)
         if NAV_TAG not in html:
             # 放在「最後一個」</body> 前面（有的系統程式碼的文字裡也有 </body>，例如報表範本）
             i = html.rfind("</body>")

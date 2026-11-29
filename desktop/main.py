@@ -385,6 +385,12 @@ class Api:
     def save(self, text):
         try:
             mod = self._mod()
+        except Exception as e:  # noqa: BLE001
+            return f"{type(e).__name__}: {e}"
+        return self._save(mod, text)
+
+    def _save(self, mod, text):
+        try:
             json.loads(text)  # 不寫入損壞的內容
             folder = MODULES[mod][0]
             folder.mkdir(parents=True, exist_ok=True)
@@ -399,6 +405,21 @@ class Api:
 
     def data_path(self):
         return str(_data_file(self._mod()))
+
+    # ---- 首頁背景同步框架用：網址是首頁，所以由框架直接告訴我們是哪一個系統
+    def load_mod(self, mod):
+        if mod not in MODULES:
+            return ""
+        f = _data_file(mod)
+        return f.read_text(encoding="utf-8") if f.exists() else ""
+
+    def save_mod(self, mod, text):
+        if mod not in MODULES:
+            return "不明的系統"
+        return self._save(mod, text)
+
+    def data_path_mod(self, mod):
+        return str(_data_file(mod)) if mod in MODULES else ""
 
     def open_url(self, url):
         """用預設瀏覽器開啟 Google 試算表；SOP 的標籤列印交給瀏覽器（WebView2 不能連藍牙／USB 印表機）"""
@@ -895,6 +916,14 @@ def _selftest(out_path):
             result[f"{mod}_back"] = wait("document.querySelector('#cards .card') ? 1 : 0")
             time.sleep(0.5)
         time.sleep(0.3)
+        # 首頁的背景同步框架：框架裡借用首頁的桌面介面，讀寫正確的資料檔
+        js("""(() => { const f = document.createElement('iframe'); f.id = 'bgtest'; f.src = 'taxid/index.html?desktop=1&bg=1'; document.body.append(f); })(); 1""")
+        result["bg_frame_loaded"] = wait("(() => { const w = document.getElementById('bgtest').contentWindow; return w.__taxid && w.__taxid.db ? 1 : 0; })()")
+        js("document.getElementById('bgtest').contentWindow.__taxid.db.items.push({id: 'bgt1', no: '22099131', name: '背景框架測試', tags: [], at: Date.now()}); document.getElementById('bgtest').contentWindow.__taxid.flush(); 1")
+        time.sleep(1.5)
+        tf = _data_file("taxid")
+        result["bg_frame_saved"] = tf.exists() and "背景框架測試" in tf.read_text(encoding="utf-8")
+        js("document.getElementById('bgtest').remove(); 1")
         js("window.pywebview.api.set_title('KF標題測試')")  # 管理者改軟體名稱時，視窗標題跟著換
         time.sleep(0.8)
         result["title_set"] = _window.title == "KF標題測試"
@@ -908,7 +937,7 @@ def _selftest(out_path):
                             and result["dish_loaded"] and ds.get("t", {}).get("q", 0) >= 3
                             and result["sop_recipes"] and result["sop_saved"] and result["sop_home_btn"] and result["back_home_4"]
                             and result["equip_desktop"] and result["equip_saved"] and result["equip_home_btn"] and result["back_home_5"]
-                            and all(result[f"{m}_{k}"] for m in ("taxid", "mileage") for k in ("loaded", "saved", "home_btn", "back")) and result["title_set"])
+                            and all(result[f"{m}_{k}"] for m in ("taxid", "mileage") for k in ("loaded", "saved", "home_btn", "back")) and result["title_set"] and result["bg_frame_loaded"] and result["bg_frame_saved"])
     except Exception as e:  # noqa: BLE001
         result["error"] = repr(e)
     Path(out_path).write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
