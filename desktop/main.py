@@ -4,7 +4,9 @@
 冰箱、菜品的資料與原本的單獨程式共用：%APPDATA%\\FridgeTemp、%APPDATA%\\DishSales。
 """
 import base64
+import hashlib
 import ctypes
+import re
 import datetime as dt
 import functools
 import json
@@ -62,6 +64,11 @@ FILE_TYPES = {
     ".csv": "CSV 檔 (*.csv)",
 }
 GCIS = "https://data.gcis.nat.gov.tw/od/data/api/5F64D864-61CB-4D0D-8AD9-492047CC1EA6"  # 統編紀錄系統的備援查詢
+# 自動更新：網頁版的 version.json 寫著最新版號、exe 下載網址（GitHub Release）與 SHA-256
+UPDATE_URL = os.environ.get("KITCHEN_UPDATE_URL") or "https://wu8858009.github.io/kitchen-forms/version.json"
+RELEASE_PREFIX = "https://github.com/wu8858009/kitchen-forms/releases/download/"
+UPDATE_TEST = bool(os.environ.get("KITCHEN_UPDATE_URL"))  # 測試用：允許本機網址、原始碼執行
+_update = {"ready": None}
 MEAL_CANDIDATES = [
     EXE_DIR / MEAL_EXE_NAME,
     Path(r"E:\程式碼APP製作\VS CODE\員工餐金額總計\dist") / MEAL_EXE_NAME,
@@ -191,6 +198,175 @@ def _clean_env():
     return env
 
 
+# ------------------------------------------------------------------ 自動更新
+def _update_dir():
+    return OWN_DIR / "update"
+
+
+def _log(msg):
+    try:
+        OWN_DIR.mkdir(parents=True, exist_ok=True)
+        f = OWN_DIR / "update.log"
+        if f.exists() and f.stat().st_size > 200_000:
+            f.write_text("", encoding="utf-8")
+        with f.open("a", encoding="utf-8") as fh:
+            fh.write(f"{dt.datetime.now():%Y-%m-%d %H:%M:%S} [{os.getpid()}] {msg}\n")
+    except OSError:
+        pass
+
+
+def current_version():
+    """這個 exe 是哪一版（打包時 site\\version.json 只寫了版本號）"""
+    try:
+        return str(json.loads((SITE_DIR / "version.json").read_text(encoding="utf-8"))["version"])
+    except Exception:  # noqa: BLE001
+        return "0"
+
+
+def _vt(v):
+    n = [int(x) for x in re.findall(r"\d+", str(v))][:4]
+    return tuple(n + [0] * (4 - len(n)))
+
+
+def _ssl_ctx():
+    ctx = ssl.create_default_context()
+    ctx.verify_flags &= ~getattr(ssl, "VERIFY_X509_STRICT", 0)
+    return ctx
+
+
+def _sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _check_update():
+    """查詢最新版；有新版就下載到 %APPDATA%\\KitchenForms\\update 並驗證 SHA-256，完成後通知畫面"""
+    if not getattr(sys, "frozen", False) and not UPDATE_TEST:
+        return  # 原始碼執行時不自動更新
+    req = urllib.request.Request(f"{UPDATE_URL}?t={int(time.time())}", headers={"User-Agent": "KitchenForms-Updater", "Cache-Control": "no-cache"})
+    with urllib.request.urlopen(req, timeout=15, context=_ssl_ctx()) as r:
+        info = json.loads(r.read().decode("utf-8"))
+    v, cur = str(info.get("version", "")), current_version()
+    if _vt(v) <= _vt(cur):
+        return
+    url, sha, size = str(info.get("exe") or ""), str(info.get("sha256") or "").lower(), int(info.get("size") or 0)
+    if not sha or not (url.startswith(RELEASE_PREFIX) or (UPDATE_TEST and url.startswith("http://127.0.0.1:"))):
+        _log(f"新版 v{v} 的下載資訊不完整或網址不在允許範圍，略過")
+        return
+    ud = _update_dir()
+    ud.mkdir(parents=True, exist_ok=True)
+    dest = ud / f"KitchenForms-{v}.exe"
+    if not (dest.exists() and _sha256(dest) == sha):
+        _log(f"下載新版 v{v}：{url}")
+        tmp = dest.with_suffix(".part")
+        h, got = hashlib.sha256(), 0
+        req = urllib.request.Request(url, headers={"User-Agent": "KitchenForms-Updater"})
+        with urllib.request.urlopen(req, timeout=120, context=_ssl_ctx()) as r, tmp.open("wb") as f:
+            for chunk in iter(lambda: r.read(1 << 16), b""):
+                f.write(chunk)
+                h.update(chunk)
+                got += len(chunk)
+        if h.hexdigest() != sha or (size and got != size):
+            tmp.unlink(missing_ok=True)
+            _log(f"新版 v{v} 驗證失敗（SHA-256 或大小不符），已刪除")
+            return
+        os.replace(tmp, dest)
+    for old in ud.glob("KitchenForms-*.exe"):  # 清掉更舊的下載
+        if old != dest:
+            old.unlink(missing_ok=True)
+    _update["ready"] = {"version": v, "path": str(dest), "notes": str(info.get("notes") or "")}
+    _log(f"新版 v{v} 已下載並驗證，等待重新啟動")
+    _notify_update()
+
+
+def _notify_update():
+    u = _update["ready"]
+    if u and _window:
+        _window.evaluate_js(f"window.__kfUpdate && window.__kfUpdate({json.dumps(u['version'])}, {json.dumps(u['notes'])}, {int(os.environ.get('KITCHEN_UPDATE_COUNTDOWN', 30))})")
+
+
+def _update_loop():
+    """啟動後 8 秒檢查一次，之後每 10 分鐘；已下載但按「稍後」的話每 10 分鐘再提醒"""
+    _window.events.loaded.wait(60)
+    marker = _update_dir() / "updated.json"
+    try:  # 剛更新完：顯示提示
+        m = json.loads(marker.read_text(encoding="utf-8"))
+        marker.unlink(missing_ok=True)
+        if m.get("to") == current_version():
+            _log(f"已更新：v{m.get('from')} → v{m.get('to')}")
+            time.sleep(2)
+            _window.evaluate_js(f"window.__kfUpdated && window.__kfUpdated({json.dumps(m.get('to'))})")
+    except (OSError, ValueError):
+        pass
+    time.sleep(float(os.environ.get("KITCHEN_UPDATE_DELAY", 8)))
+    every = float(os.environ.get("KITCHEN_UPDATE_EVERY", 600))
+    while True:
+        if _update["ready"]:
+            _notify_update()
+            time.sleep(every)
+            continue
+        try:
+            _check_update()
+        except Exception as e:  # noqa: BLE001 - 沒網路等，下次再試
+            _log(f"檢查更新失敗：{type(e).__name__}: {e}")
+        if not _update["ready"]:
+            time.sleep(every)
+
+
+def _ps_quote(s):
+    return "'" + str(s).replace("'", "''") + "'"
+
+
+def _apply_update():
+    """畫面存好資料後呼叫：交給 PowerShell 等本程式結束 → 備份舊 exe → 換成新版 → 重新啟動"""
+    u = _update["ready"]
+    if not u:
+        return "沒有可安裝的新版"
+    target = os.environ.get("KITCHEN_UPDATE_TARGET") or (sys.executable if getattr(sys, "frozen", False) else "")
+    if not target:
+        return "原始碼執行中，請改用打包好的 exe"
+    ud = _update_dir()
+    (ud / "updated.json").write_text(json.dumps({"from": current_version(), "to": u["version"]}), encoding="utf-8")
+    script = f"""
+$src = {_ps_quote(u['path'])}; $dst = {_ps_quote(target)}; $log = {_ps_quote(OWN_DIR / 'update.log')}; $bak = {_ps_quote(ud / 'previous.exe')}
+function L($m) {{ Add-Content -LiteralPath $log -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' [updater] ' + $m) -Encoding UTF8 }}
+$ok = $false
+for ($i = 0; $i -lt 120; $i++) {{
+  try {{
+    Copy-Item -LiteralPath $dst -Destination $bak -Force -ErrorAction SilentlyContinue
+    Copy-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop
+    $ok = $true; break
+  }} catch {{ Start-Sleep -Milliseconds 500 }}
+}}
+if ($ok) {{ L ('replaced ' + $dst); Start-Process -FilePath $dst -WorkingDirectory (Split-Path -LiteralPath $dst) }}
+else {{ L 'cannot overwrite, starting from update folder'; Start-Process -FilePath $src }}
+"""
+    enc = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
+    cmd = ["powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-EncodedCommand", enc]
+    # PowerShell 要用隱藏主控台（CREATE_NO_WINDOW），不能用 DETACHED_PROCESS；加 CREATE_BREAKAWAY_FROM_JOB 避免跟著本程式一起結束。
+    # PyInstaller onefile 的環境變數要清掉，否則新 exe 會以為自己是舊程式的子程序而卡住
+    env = {k: v for k, v in os.environ.items() if not (k.startswith("_PYI") or k.startswith("_MEI") or k == "_MEIPASS2")}
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    io = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, env=env)
+    base = 0x08000000 | 0x00000200  # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
+    try:
+        subprocess.Popen(cmd, creationflags=base | 0x01000000, **io)
+    except OSError:
+        subprocess.Popen(cmd, creationflags=base, **io)
+    _log(f"開始更新到 v{u['version']}，關閉程式")
+    # 放掉單一執行的鎖，新版才開得起來
+    for h in _mutexes:
+        try:
+            ctypes.windll.kernel32.CloseHandle(h)
+        except Exception:  # noqa: BLE001
+            pass
+    threading.Timer(0.4, _window.destroy).start()
+    return True
+
+
 class Api:
     """給網頁呼叫的介面（window.pywebview.api.*）；冰箱、菜品頁面依目前網址決定讀寫哪一份資料"""
 
@@ -253,6 +429,17 @@ class Api:
         jpg = data_url.startswith("data:image/jpeg")
         name = Path(filename).with_suffix(".jpg" if jpg else ".png").name
         return self.export_file(data_url.split(",", 1)[1], name)
+
+    def apply_update(self):
+        """畫面倒數結束（資料已存好）後呼叫：換成新版並重新啟動"""
+        try:
+            return _apply_update()
+        except Exception as e:  # noqa: BLE001
+            _log(f"更新失敗：{e!r}")
+            return f"{type(e).__name__}: {e}"
+
+    def version(self):
+        return current_version()
 
     def set_title(self, title):
         """首頁：管理者改了軟體名稱，視窗標題跟著換"""
@@ -750,10 +937,11 @@ def main():
     )
     selftest = os.environ.get("KITCHEN_SELFTEST")
     kwargs = dict(private_mode=False, storage_path=str(OWN_DIR / "webview"), gui="edgechromium")
+    _log(f"啟動 v{current_version()}　{sys.executable if getattr(sys, 'frozen', False) else 'source'}")
     if selftest:
         webview.start(_selftest, (selftest,), **kwargs)
     else:
-        webview.start(**kwargs)
+        webview.start(lambda: threading.Thread(target=_update_loop, daemon=True).start(), **kwargs)
 
 
 if __name__ == "__main__":

@@ -142,6 +142,14 @@
   // ------------------------------------------------------------------ 自動更新（首頁和每個系統頁面共用）
   // 畫面開著時每分鐘、切回 App 時，看網站上這一頁用的程式檔有沒有換新版本（?v= 變了）；
   // 有的話等你沒在打字時，先存好資料再自動重新載入，不用關掉 App 重開。
+  function note(msg, ms) {
+    const e = document.createElement('div');
+    e.textContent = msg;
+    e.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translateX(-50%);z-index:99999;background:#0f172a;color:#fff;padding:10px 18px;border-radius:999px;font:600 14px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.3)';
+    document.body.append(e);
+    if (ms) setTimeout(() => e.remove(), ms);
+  }
+  let beforeReload = null; // 各系統頁面：更新前先存好資料（kitchen-nav.js 透過 KitchenUpdate.start 設定）
   const Update = (() => {
     const assets = (html) => new Set([...html.matchAll(/(?:src|href)="([^"]*\?v=[^"]*)"/g)].map((m) => m[1]));
     const mine = () => new Set([...document.querySelectorAll('script[src], link[href]')].map((e) => e.getAttribute('src') || e.getAttribute('href')).filter((x) => x && x.includes('?v=')));
@@ -150,13 +158,7 @@
       if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true;
       return !!document.querySelector('.modal-bg, .adm, .auth-screen, dialog[open], #modal .modal');
     };
-    let running = false, last = 0, beforeReload = null;
-    function note(msg) {
-      const e = document.createElement('div');
-      e.textContent = msg;
-      e.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translateX(-50%);z-index:99999;background:#0f172a;color:#fff;padding:10px 18px;border-radius:999px;font:600 14px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.3)';
-      document.body.append(e);
-    }
+    let running = false, last = 0;
     async function check(force) {
       if (DESK || !/^https?:$/.test(location.protocol) || running) return;
       if (!force && Date.now() - last < 50000) return;
@@ -188,6 +190,47 @@
     return { start, check };
   })();
   window.KitchenUpdate = Update;
+  // ------------------------------------------------------------------ 電腦版 exe 自動更新（exe 下載並驗證好新版後呼叫）
+  // 倒數幾秒後先存好資料，再由 exe 換成新版並重新啟動；正在打字、開著視窗時會等你用完
+  let updBox = null;
+  window.__kfUpdate = (ver, notes, secs) => {
+    if (updBox) return;
+    const typing = () => { const a = document.activeElement; return !!(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable) && !a.closest('.auth-screen')); };
+    const modalOpen = () => !!document.querySelector('.modal-bg, .adm, dialog[open], #modal .modal');
+    let left = Math.max(5, +secs || 30), snooze = false;
+    updBox = document.createElement('div');
+    updBox.style.cssText = 'position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99999;background:#0f172a;color:#fff;border:1px solid #334155;padding:12px 14px;border-radius:14px;font:14px system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:92vw';
+    updBox.innerHTML = '<span style="font-size:20px">⬆️</span><span style="flex:1;min-width:200px"><b>新版 v' + String(ver).replace(/[<>&]/g, '') + ' 已下載</b><br><small class="t"></small></span>'
+      + '<button data-u="now" style="background:#2563eb;color:#fff;border:0;border-radius:9px;padding:8px 12px;font-weight:700;cursor:pointer">立即更新</button>'
+      + '<button data-u="later" style="background:transparent;color:#cbd5e1;border:1px solid #475569;border-radius:9px;padding:8px 12px;cursor:pointer">稍後</button>';
+    document.body.append(updBox);
+    const t = updBox.querySelector('.t');
+    const go = async () => {
+      clearInterval(iv);
+      t.textContent = '正在儲存資料並更新…';
+      updBox.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      try { if (beforeReload) await Promise.race([beforeReload(), new Promise((r) => setTimeout(r, 3000))]); } catch (e) { /* 照樣更新 */ }
+      try { window.dispatchEvent(new Event('pagehide')); } catch (e) { /* */ }
+      await new Promise((r) => setTimeout(r, 500));
+      let r = 'no api';
+      try { r = await window.pywebview.api.apply_update(); } catch (e) { r = String(e); }
+      if (r !== true) { t.textContent = '更新失敗：' + r; updBox.querySelectorAll('button').forEach((b) => { b.disabled = false; }); }
+    };
+    const iv = setInterval(() => {
+      if (snooze) return;
+      if (typing() || modalOpen() || document.hidden) { t.textContent = '等你用完目前的畫面後自動更新（資料會先存好）'; return; }
+      left--;
+      t.textContent = left + ' 秒後自動重新啟動，資料會先存好';
+      if (left <= 0) go();
+    }, 1000);
+    t.textContent = left + ' 秒後自動重新啟動，資料會先存好';
+    updBox.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-u]'); if (!b) return;
+      if (b.dataset.u === 'now') go();
+      else { snooze = true; clearInterval(iv); updBox.remove(); updBox = null; } // 稍後：exe 10 分鐘後再提醒
+    });
+  };
+  window.__kfUpdated = (ver) => note('✓ 已自動更新到 v' + String(ver).replace(/[<>&]/g, ''), 6000);
 
   window.KitchenAuth = { get on() { return !!url; }, url, MODS, get, set, clear, can, isAdmin, call, dev, check, watch, applyCloud, brand, cardName, applyBrand, loadBrand, watchBrand, DEF_BRAND };
 })();
