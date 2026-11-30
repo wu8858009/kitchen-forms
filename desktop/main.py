@@ -906,7 +906,7 @@ def _selftest(out_path):
         # 統編紀錄系統、公里及油資紀錄系統：原封不動放進來，資料跟原本的程式同一份
         for mod, glob in (("taxid", "__taxid"), ("mileage", "__mf")):
             # 直接前往（首頁拿到最新名稱時會重畫卡片，點到被換掉的按鈕就不會跳頁）
-            js(f"setTimeout(() => {{ location.href = document.querySelector('.card.{mod} .btn').href; }}, 50); 1")
+            js(f"setTimeout(() => {{ location.href = '{mod}/index.html?desktop=1'; }}, 50); 1")  # 直接前往（不等卡片畫好）
             result[f"{mod}_loaded"] = wait(f"window.{glob} && window.{glob}.db ? 1 : 0")
             result[f"{mod}_path"] = wait("window.pywebview && window.pywebview.api ? window.pywebview.api.data_path() : ''")
             js(f"window.{glob}.flush()")

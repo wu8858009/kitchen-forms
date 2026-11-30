@@ -2,7 +2,7 @@
  * 資料存在「廚房專用表格系統 人員權限」試算表的「薪資班表」分頁，用首頁登入的帳號同步（pay_sync）。 */
 (() => {
   'use strict';
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const K = window.KPay;
   const { pad, ymd, pd, num } = K;
@@ -189,12 +189,15 @@
   window.addEventListener('hashchange', () => { $('#app').scrollTop = 0; route(); });
 
   // ------------------------------------------------------------------ 排班表（管理者）
+  const LV_CLS = { 休: 'off', 特休: 'al', 事假: 'lv', 病假: 'lv', 補休: 'cpl' };
+  const LV_TIP = { 休: '排休', 特休: '扣特休時數', 事假: '月薪扣全日薪、全勤沒了', 病假: '月薪扣半日薪、全勤沒了', 補休: '用加班補休' };
   function cellHtml(e) {
     if (!e) return '<div class="plus">＋</div>';
-    if (e.off) return `<div class="cell ${e.off === '假' ? 'lv' : 'off'}">${e.off === '假' ? '請假' : '休'}${e.note ? `<br><small>${esc(e.note)}</small>` : ''}</div>`;
+    const off = K.offOf(e);
+    if (off) return `<div class="cell ${LV_CLS[off] || 'off'}">${off}${e.note ? `<br><small>${esc(e.note)}</small>` : ''}</div>`;
     const t = K.times(kv(), e); if (!t) return '<div class="plus">＋</div>';
     const s = e.sh ? kv()['sh:' + e.sh] : null;
-    return `<div class="cell" style="--c:${esc((s && s.color) || '#8b5cf6')}"><b>${esc(t.name || '自訂')}</b><small>${t.st}–${t.en}・${hrs(K.hours(kv(), e))}h</small>${num(e.bonus) ? `<div class="bn">＋$${money(e.bonus)}</div>` : ''}${e.note ? `<div><small>${esc(e.note)}</small></div>` : ''}</div>`;
+    return `<div class="cell" style="--c:${esc((s && s.color) || '#8b5cf6')}"><b>${esc(t.name || '自訂')}${e.comp ? ' <span class="cp">加班換補休</span>' : ''}</b><small>${t.st}–${t.en}・${hrs(K.hours(kv(), e))}h</small>${num(e.bonus) ? `<div class="bn">＋$${money(e.bonus)}</div>` : ''}${e.note ? `<div><small>${esc(e.note)}</small></div>` : ''}</div>`;
   }
   function viewWeek(el) {
     const days = [...Array(7)].map((_, i) => addD(view.week, i)), td = today(), E = K.emps(kv()), S = K.shifts(kv());
@@ -238,23 +241,24 @@
       <label>班別</label>
       <div class="pick">${S.map((s) => `<button type="button" data-sh="${esc(s.id)}" class="${e.sh === s.id && !e.off ? 'on' : ''}" style="--c:${esc(s.color || '#8b5cf6')}"><b>${esc(s.name)}</b><small>${esc(s.st)}–${esc(s.en)}${num(s.brk) ? `・休 ${num(s.brk)} 分` : ''}</small></button>`).join('')}
         <button type="button" data-sh="" class="${!e.sh && !e.off && (e.st || e.en) ? 'on' : ''}" style="--c:#64748b"><b>自訂時間</b><small>自己填上下班</small></button>
-        <button type="button" data-off="休" class="${e.off === '休' ? 'on' : ''}" style="--c:#64748b"><b>休</b><small>排休</small></button>
-        <button type="button" data-off="假" class="${e.off === '假' ? 'on' : ''}" style="--c:#f59e0b"><b>請假</b><small>不算工時</small></button></div>
+        ${K.LEAVES.map((l) => `<button type="button" data-off="${l}" class="${K.offOf(e) === l ? 'on' : ''}" style="--c:${({ 休: '#64748b', 特休: '#22c55e', 事假: '#f59e0b', 病假: '#f59e0b', 補休: '#06b6d4' })[l]}"><b>${l}</b><small>${LV_TIP[l]}</small></button>`).join('')}</div>
       <div class="trio" style="margin-top:10px"><div><label>上班</label><input type="time" name="st" value="${esc(e.st || '')}"></div><div><label>下班</label><input type="time" name="en" value="${esc(e.en || '')}"></div><div><label>休息（分鐘）</label><input type="number" name="brk" min="0" step="5" value="${esc(e.brk ?? '')}" placeholder="照班別"></div></div>
       <p class="muted" style="font-size:12px;margin:6px 0 10px">選班別時，上下班空白就照班別的時間；有填就以這裡為準（例如提早下班）。</p>
       <div class="trio"><div><label>當天加給（元）</label><input type="number" name="bonus" min="0" step="1" value="${esc(e.bonus ?? '')}" placeholder="例：國定假日"></div><div style="grid-column:span 2"><label>備註</label><input name="note" maxlength="40" value="${esc(e.note || '')}"></div></div>
+      <label class="sw" style="margin-top:10px;color:var(--ink-2)"><input type="checkbox" name="comp"${e.comp ? ' checked' : ''}> 這天的加班換補休（不發加班費，時數記到「加班補休」）</label>
       <div class="hint muted" id="hh" style="margin-top:8px;font-size:13px"></div>
       <div class="row"><button type="button" class="btn danger" data-x="clear">清除這格</button><span class="sp"></span><button type="button" class="btn" data-x="close">取消</button><button type="button" class="btn pri" data-x="ok">儲存</button></div>`);
     const m = $('.modal', bg), val = (n) => $(`[name=${n}]`, m).value.trim();
     let sel = { sh: e.off ? null : (e.sh ?? (e.st ? '' : null)), off: e.off || '' };
     const preview = () => {
       const x2 = cur(); const h = K.hours(kv(), x2);
-      $('#hh', m).textContent = x2 && x2.off ? (x2.off === '假' ? '請假：不算工時' : '休假：不算工時') : h ? `工時 ${hrs(h)} 小時${h > 8 ? `（超過 8 小時：加班 ${hrs(Math.min(h - 8, 2))}h × 1.34${h > 10 ? `、${hrs(h - 10)}h × 1.67` : ''}）` : ''}` : '請選班別或填上下班時間';
+      $('#hh', m).textContent = x2 && x2.off ? `${x2.off}：${LV_TIP[x2.off]}，不算工時` : h ? `工時 ${hrs(h)} 小時${h > 8 ? (x2.comp ? `（加班 ${hrs(h - 8)} 小時換補休）` : `（超過 8 小時：加班 ${hrs(Math.min(h - 8, 2))}h × 1.34${h > 10 ? `、${hrs(h - 10)}h × 1.67` : ''}）`) : ''}` : '請選班別或填上下班時間';
     };
     function cur() {
-      if (sel.off) return { off: sel.off, note: val('note'), bonus: num(val('bonus')) || undefined };
+      if (sel.off) return { off: sel.off, note: val('note'), bonus: num(val('bonus')) || undefined, sh: sel.off === '特休' && sel.leaveSh ? sel.leaveSh : undefined };
       const o = { note: val('note') };
       if (sel.sh) o.sh = sel.sh;
+      if ($('[name=comp]', m).checked) o.comp = true;
       if (val('st')) o.st = val('st'); if (val('en')) o.en = val('en');
       if (val('brk') !== '') o.brk = num(val('brk'));
       if (num(val('bonus'))) o.bonus = num(val('bonus'));
@@ -276,6 +280,7 @@
         put(k, o); bg.close(); route();
       }
     });
+    m.addEventListener('change', (ev) => { if (ev.target.name === 'comp') preview(); });
     m.addEventListener('input', (ev) => { if (/^(st|en)$/.test(ev.target.name) && !sel.sh && !sel.off) { sel = { sh: '', off: '' }; } if (/^(st|en)$/.test(ev.target.name) && sel.off) { sel = { sh: '', off: '' }; $$('.pick button', m).forEach((x) => x.classList.toggle('on', x.dataset.sh === '')); } preview(); });
     preview();
   }
@@ -284,21 +289,23 @@
   function viewPay(el) {
     const ym = view.ym, E = K.emps(kv(), true).filter((e) => !e.off || hasMonth(e.name, ym));
     const R = E.map((e) => K.month(kv(), e.name, ym));
-    const tot = R.reduce((a, r) => ({ hrs: a.hrs + r.hrs, gross: a.gross + r.gross + r.bonus + r.plus, ded: a.ded + r.ins + r.minus, net: a.net + r.net }), { hrs: 0, gross: 0, ded: 0, net: 0 });
+    const tot = R.reduce((a, r) => ({ hrs: a.hrs + r.hrs, gross: a.gross + r.gross, ded: a.ded + r.dedSum, net: a.net + r.net, co: a.co + r.info.penCo }), { hrs: 0, gross: 0, ded: 0, net: 0, co: 0 });
     const [y, m] = ym.split('-');
     el.innerHTML = `<div class="wrap">
       <div class="bar"><h2>💰 薪資</h2><button class="btn" data-a="m" data-v="-1">◀</button><b>${y} 年 ${+m} 月</b><button class="btn" data-a="m" data-v="1">▶</button>
         <span class="sp"></span><button class="btn" data-a="csv">⬇ 匯出 Excel（CSV）</button><button class="btn" data-a="print">🖨 列印</button></div>
       <div class="kpis"><div class="kpi"><div class="l">員工</div><div class="v">${R.length}<small> 人</small></div></div>
-        <div class="kpi"><div class="l">總工時</div><div class="v">${hrs(tot.hrs)}<small> 小時</small></div></div>
         <div class="kpi"><div class="l">應發合計</div><div class="v">$${money(tot.gross)}</div></div>
-        <div class="kpi"><div class="l">實發合計</div><div class="v net">$${money(tot.net)}</div></div></div>
-      ${R.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>員工</th><th>計薪</th><th class="n">上班天數</th><th class="n">工時</th><th class="n">加班 1.34</th><th class="n">加班 1.67</th><th class="n">薪資</th><th class="n">加給／加項</th><th class="n">勞健保</th><th class="n">其他扣款</th><th class="n">實發</th></tr></thead>
-        <tbody>${R.map((r) => `<tr class="click" data-n="${esc(r.name)}"><td><b>${esc(r.name)}</b>${r.emp.off ? ' <span class="chip">停用</span>' : ''}</td><td>${r.emp.type === 'month' ? `月薪 $${money(r.emp.base)}` : `時薪 $${money(r.emp.rate)}`}</td>
-          <td class="n">${r.days}${r.leave ? `<small class="muted">（假 ${r.leave}）</small>` : ''}</td><td class="n">${hrs(r.hrs)}</td><td class="n">${r.ot1 ? hrs(r.ot1) : '—'}</td><td class="n">${r.ot2 ? hrs(r.ot2) : '—'}</td>
-          <td class="n">${money(r.gross)}</td><td class="n">${r.bonus + r.plus ? money(r.bonus + r.plus) : '—'}</td><td class="n">${r.ins ? money(r.ins) : '—'}</td><td class="n">${r.minus ? money(r.minus) : '—'}</td><td class="n net">${money(r.net)}</td></tr>`).join('')}</tbody>
-        <tfoot><tr><td colspan="3">合計</td><td class="n">${hrs(tot.hrs)}</td><td></td><td></td><td class="n" colspan="2">應發 ${money(tot.gross)}</td><td class="n" colspan="2">扣 ${money(tot.ded)}</td><td class="n net">${money(tot.net)}</td></tr></tfoot></table></div>
-        <p class="muted" style="font-size:13px">點一位員工看薪資單、填這個月的加項／扣款。工時以排班表計算；超過 8 小時的部分${K.rules(kv()).ot ? '依勞基法算加班費（前 2 小時 × 1.34，之後 × 1.67）' : '不另算加班費（可在設定開啟）'}。</p>`
+        <div class="kpi"><div class="l">應扣合計</div><div class="v">$${money(tot.ded)}</div></div>
+        <div class="kpi"><div class="l">實發合計</div><div class="v net">$${money(tot.net)}</div></div>
+        <div class="kpi"><div class="l">公司提繳勞退</div><div class="v">$${money(tot.co)}</div></div></div>
+      ${R.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>員工</th><th>計薪</th><th class="n">上班天數</th><th class="n">工時</th><th class="n">加班（前／後／補休）</th><th class="n">請假</th><th class="n">應發</th><th class="n">應扣</th><th class="n">實發</th><th class="n">特休未休</th></tr></thead>
+        <tbody>${R.map((r) => `<tr class="click" data-n="${esc(r.name)}"><td><b>${esc(r.name)}</b>${r.emp.no ? ` <small class="muted">${esc(r.emp.no)}</small>` : ''}${r.emp.off ? ' <span class="chip">停用</span>' : ''}</td><td>${r.emp.type === 'month' ? `月薪 $${money(r.emp.base)}` : `時薪 $${money(r.emp.rate)}`}</td>
+          <td class="n">${r.days}</td><td class="n">${hrs(r.hrs)}</td><td class="n">${r.info.otTotal ? `${hrs(r.ot1)}／${hrs(r.ot2)}／${hrs(r.comp)}` : '—'}</td>
+          <td class="n">${['特休', '事假', '病假', '補休'].filter((l) => r.lv[l]).map((l) => `${l}${r.lv[l]}`).join(' ') || '—'}</td>
+          <td class="n">${money(r.gross)}</td><td class="n">${r.dedSum ? money(r.dedSum) : '—'}</td><td class="n net">${money(r.net)}</td><td class="n">${r.info.an ? `${hrs(r.info.alLeft)} 時` : '—'}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><td colspan="3">合計</td><td class="n">${hrs(tot.hrs)}</td><td></td><td></td><td class="n">${money(tot.gross)}</td><td class="n">${money(tot.ded)}</td><td class="n net">${money(tot.net)}</td><td></td></tr></tfoot></table></div>
+        <p class="muted" style="font-size:13px">點一位員工看薪資通知單、填這個月的全勤、未休代金、加項／扣款。勞保、健保、勞退依投保薪資自動找級距；加班費${K.rules(kv()).ot ? '依勞基法計算（一天超過 8 小時：前 2 小時 × 1.34，之後 × 1.67）' : '不另外計算（可在設定開啟）'}。</p>`
         : '<div class="box empty">還沒有員工。請先到「⚙️ 設定」加入員工。</div>'}
     </div>`;
     el.onclick = (ev) => {
@@ -310,45 +317,72 @@
     };
   }
   const hasMonth = (name, ym) => Object.keys(kv()).some((k) => k.startsWith(`sc:${ym}-`) && k.endsWith(':' + name));
+  const ymdS = (s) => String(s || '').replace(/-/g, '');
+  function payDate(ym) {
+    const R = K.rules(kv()), day = Math.min(28, Math.max(1, Math.round(num(R.payDay)) || 10)), nx = addM(ym, 1);
+    return `${nx.replace('-', '/')}/${pad(day)}`;
+  }
+  // 薪資通知單（照公司的版面：應發項目兩欄、應扣項目、明細）
   function slipHtml(r) {
-    const R = K.rules(kv());
-    return `<div class="slip">
-      <div class="sum"><div>計薪方式</div><div>${r.emp.type === 'month' ? `月薪 $${money(r.emp.base)}（換算時薪 $${r.rate}）` : `時薪 $${money(r.emp.rate)}`}</div>
-        <div>上班天數</div><div>${r.days} 天${r.leave ? `（請假 ${r.leave} 天）` : ''}</div>
-        <div>總工時</div><div>${hrs(r.hrs)} 小時（正常 ${hrs(r.reg)}${R.ot ? `、加班 1.34 × ${hrs(r.ot1)}、1.67 × ${hrs(r.ot2)}` : ''}）</div>
-        <div>薪資</div><div>$${money(r.gross)}</div>
-        ${r.bonus ? `<div>當天加給</div><div>＋$${money(r.bonus)}</div>` : ''}
-        ${r.plus ? `<div>加項</div><div>＋$${money(r.plus)}</div>` : ''}
-        ${r.ins ? `<div>勞健保自付</div><div>−$${money(r.ins)}</div>` : ''}
-        ${r.minus ? `<div>其他扣款</div><div>−$${money(r.minus)}</div>` : ''}
-        <div class="tot">實發</div><div class="tot net">$${money(r.net)}</div></div>
-      ${r.note ? `<p class="muted">備註：${esc(r.note)}</p>` : ''}
-      <h4>每日明細</h4>
-      ${r.rows.length ? `<div class="tbl-wrap"><table class="t"><thead><tr><th>日期</th><th>班別</th><th>時間</th><th class="n">工時</th><th class="n">加班</th><th class="n">金額</th></tr></thead><tbody>
-        ${r.rows.map((x) => { const d = pd(x.d); return `<tr><td>${d.getMonth() + 1}/${d.getDate()}（${WD[d.getDay()]}）</td><td>${x.off ? (x.off === '假' ? '請假' : '休') : esc((x.t && x.t.name) || '自訂')}</td><td>${x.t ? `${x.t.st}–${x.t.en}${x.t.brk ? `（休 ${x.t.brk} 分）` : ''}` : '—'}</td><td class="n">${x.h ? hrs(x.h) : '—'}</td><td class="n">${x.ot1 || x.ot2 ? hrs((x.ot1 || 0) + (x.ot2 || 0)) : '—'}</td><td class="n">${x.pay ? money(x.pay) : '—'}</td></tr>`; }).join('')}
-      </tbody></table></div>` : '<p class="muted">這個月沒有排班。</p>'}</div>`;
+    const R = K.rules(kv()), I = r.info, [y, m] = r.ym.split('-');
+    const earnL = r.earn.filter((_, i) => i % 2 === 0), earnR = r.earn.filter((_, i) => i % 2 === 1);
+    const cell = (x) => (x ? `<span>${esc(x.k)}${x.note ? `<small class="muted">（${esc(x.note)}）</small>` : ''}</span><b>${money(x.v)}</b>` : '');
+    const rowsN = Math.max(earnL.length, r.ded.length + 4, 10);
+    const info = [];
+    if (I.an) info.push(['特休期間', ''], [`${ymdS(I.an.from)}-${ymdS(I.an.to)}`, ''], ['　可休／已休（時）', `${hrs(I.alHours)}/${hrs(I.alUsed)}`], ['　未休（時）', hrs(I.alLeft)]);
+    info.push(['加班費明細 ---------', ''], ['　總加班（時）', hrs(I.otTotal)], ['　平日前加班（時）', hrs(I.ot1)], ['　平日後加班（時）', hrs(I.ot2)], ['　加班補休（時）', hrs(I.comp)], ['　加班費時薪', hrs(I.otRate)]);
+    const dedR = r.ded.map((x) => [x.k, money(x.v)]);
+    if (I.penG) dedR.push(['保險明細 -------------', ''], ['　投保薪資（勞／健／退）', `${money(I.labG)}／${money(I.nhiG)}／${money(I.penG)}`], ['　公司提撥率（%）', hrs(I.penRate)], ['　公司退休金', money(I.penCo)]);
+    let body = '';
+    for (let i = 0; i < Math.max(rowsN, info.length, dedR.length); i++) {
+      const d = dedR[i], f = info[i];
+      body += `<tr><td class="c2">${cell(earnL[i])}</td><td class="c2">${cell(earnR[i])}</td><td class="c2">${d ? `<span>${esc(d[0])}</span><b>${esc(d[1])}</b>` : ''}</td><td class="c2">${f ? `<span>${esc(f[0])}</span><b>${esc(f[1])}</b>` : ''}</td></tr>`;
+    }
+    return `<div class="payslip">
+      <h2>${y}${m} 薪資通知單</h2>
+      <div class="ps-head"><div>公司：${esc(R.company || '（請到設定填公司名稱）')}</div><div>發薪日期：${payDate(r.ym)}</div>
+        <div>部門：${esc(r.emp.dept || R.dept || '')}</div><div>員工編號：<b>${r.emp.no ? esc(r.emp.no) + '-' : ''}${esc(r.name)}</b></div></div>
+      <table class="ps"><thead><tr><th colspan="2">應發項目</th><th>應扣項目</th><th>明細</th></tr></thead><tbody>${body}</tbody>
+        <tfoot><tr><td></td><td class="c2"><span>應發小計</span><b>${money(r.gross)}</b></td><td class="c2"><span>應扣小計</span><b>${money(r.dedSum)}</b></td><td class="c2"><span>實發金額</span><b>${money(r.net)}</b></td></tr></tfoot></table>
+      ${r.note ? `<p class="muted" style="margin:6px 0 0">備註：${esc(r.note)}</p>` : ''}
+    </div>`;
+  }
+  function dailyHtml(r) {
+    return r.rows.length ? `<h4 style="margin:14px 0 6px">每日明細</h4><div class="tbl-wrap"><table class="t"><thead><tr><th>日期</th><th>班別</th><th>時間</th><th class="n">工時</th><th class="n">加班</th></tr></thead><tbody>
+      ${r.rows.map((x) => { const d = pd(x.d); return `<tr><td>${d.getMonth() + 1}/${d.getDate()}（${WD[d.getDay()]}）</td><td>${x.off ? esc(x.off) : esc((x.t && x.t.name) || '自訂')}</td><td>${x.t ? `${x.t.st}–${x.t.en}${x.t.brk ? `（休 ${x.t.brk} 分）` : ''}` : '—'}</td><td class="n">${x.h ? hrs(x.h) : '—'}</td><td class="n">${x.ot1 || x.ot2 ? hrs((x.ot1 || 0) + (x.ot2 || 0)) + (x.comp ? '（補休）' : '') : '—'}</td></tr>`; }).join('')}
+    </tbody></table></div>` : '';
   }
   function slip(name, ym) {
-    const r = K.month(kv(), name, ym), [y, m] = ym.split('-'), k = `adj:${ym}:${name}`, a = kv()[k] || {};
-    const bg = modal(`<h3>${esc(name)} 的薪資單</h3><div class="sub">${y} 年 ${+m} 月</div>
-      <div id="slipb">${slipHtml(r)}</div>
-      ${isAdmin() ? `<div class="no-print"><h4 style="margin:14px 0 4px">這個月的加項／扣款</h4>
-        <div class="trio"><div><label>加項（獎金等）</label><input type="number" name="plus" step="1" value="${esc(a.plus ?? '')}"></div><div><label>其他扣款</label><input type="number" name="minus" step="1" value="${esc(a.minus ?? '')}"></div><div><label>備註</label><input name="note" maxlength="40" value="${esc(a.note || '')}"></div></div></div>` : ''}
-      <div class="row no-print"><button type="button" class="btn" data-x="print">🖨 列印薪資單</button><span class="sp"></span><button type="button" class="btn" data-x="close">關閉</button>${isAdmin() ? '<button type="button" class="btn pri" data-x="ok">儲存</button>' : ''}</div>`, true);
+    const r = K.month(kv(), name, ym), k = `adj:${ym}:${name}`, a = kv()[k] || {};
+    const bg = modal(`<div id="slipb">${slipHtml(r)}</div>
+      ${isAdmin() ? `<div class="no-print"><h4 style="margin:14px 0 4px">這個月的調整</h4>
+        <div class="trio"><div><label>全勤獎金</label><select name="full"><option value="auto"${!a.full || a.full === 'auto' ? ' selected' : ''}>自動（沒請事假、病假就發）</option><option value="yes"${a.full === 'yes' ? ' selected' : ''}>發</option><option value="no"${a.full === 'no' ? ' selected' : ''}>不發</option></select></div>
+          <div><label>免稅未休代金</label><input type="number" name="leavePay" min="0" step="1" value="${esc(a.leavePay ?? '')}"></div>
+          <div><label>其他加項（獎金等）</label><input type="number" name="plus" step="1" value="${esc(a.plus ?? '')}"></div>
+          <div><label>其他扣款</label><input type="number" name="minus" step="1" value="${esc(a.minus ?? '')}"></div>
+          <div style="grid-column:span 2"><label>備註</label><input name="note" maxlength="60" value="${esc(a.note || '')}"></div></div></div>` : ''}
+      <div class="no-print">${dailyHtml(r)}</div>
+      <div class="row no-print"><button type="button" class="btn" data-x="print">🖨 列印薪資通知單</button><span class="sp"></span><button type="button" class="btn" data-x="close">關閉</button>${isAdmin() ? '<button type="button" class="btn pri" data-x="ok">儲存</button>' : ''}</div>`, true);
     const md = $('.modal', bg);
     md.addEventListener('click', (ev) => {
       if (ev.target.closest('[data-x=print]')) { document.body.classList.add('slip-print'); window.print(); setTimeout(() => document.body.classList.remove('slip-print'), 500); }
       if (ev.target.closest('[data-x=ok]')) {
         const v = (n) => $(`[name=${n}]`, md).value.trim(), o = {};
-        if (num(v('plus'))) o.plus = num(v('plus')); if (num(v('minus'))) o.minus = num(v('minus')); if (v('note')) o.note = v('note');
+        if (v('full') !== 'auto') o.full = v('full');
+        ['leavePay', 'plus', 'minus'].forEach((n) => { if (num(v(n))) o[n] = num(v(n)); });
+        if (v('note')) o.note = v('note');
         put(k, Object.keys(o).length ? o : null); bg.close(); route(); toast('已儲存');
       }
     });
   }
   async function exportCsv(R) {
-    const head = ['員工', '計薪', '時薪', '月薪', '上班天數', '請假天數', '總工時', '正常工時', '加班1.34', '加班1.67', '薪資', '當天加給', '加項', '勞健保', '其他扣款', '實發', '備註'];
-    const lines = [head].concat(R.map((r) => [r.name, r.emp.type === 'month' ? '月薪' : '時薪', r.emp.type === 'month' ? '' : r.emp.rate, r.emp.type === 'month' ? r.emp.base : '', r.days, r.leave, r.hrs, r.reg, r.ot1, r.ot2, r.gross, r.bonus, r.plus, r.ins, r.minus, r.net, r.note]));
-    const csv = '﻿' + lines.map((l) => l.map((c) => { const s = String(c ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n');
+    const items = [...new Set(R.flatMap((r) => r.earn.map((x) => x.k.replace(/（.*$/, ''))))], deds = [...new Set(R.flatMap((r) => r.ded.map((x) => x.k.replace(/（.*$/, ''))))];
+    const head = ['員工編號', '員工', '部門', '計薪', '上班天數', '總工時', '平日前加班', '平日後加班', '加班補休', '加班費時薪', ...items, '應發小計', ...deds, '應扣小計', '實發金額', '投保薪資(勞保)', '投保薪資(健保)', '勞退提繳工資', '公司退休金', '特休可休(時)', '特休已休(時)', '特休未休(時)', '備註'];
+    const val = (arr, k) => { const x = arr.find((y) => y.k.replace(/（.*$/, '') === k); return x ? x.v : ''; };
+    const lines = [head].concat(R.map((r) => [r.emp.no || '', r.name, r.emp.dept || K.rules(kv()).dept || '', r.emp.type === 'month' ? '月薪' : '時薪', r.days, r.hrs, r.ot1, r.ot2, r.comp, r.info.otRate,
+      ...items.map((k) => val(r.earn, k)), r.gross, ...deds.map((k) => val(r.ded, k)), r.dedSum, r.net, r.info.labG || '', r.info.nhiG || '', r.info.penG || '', r.info.penCo || '',
+      r.info.an ? r.info.alHours : '', r.info.an ? r.info.alUsed : '', r.info.an ? r.info.alLeft : '', r.note]));
+    const csv = '\ufeff' + lines.map((l) => l.map((c) => { const s = String(c ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n');
     const name = `薪資_${view.ym}.csv`;
     if (DESK) {
       const bytes = new TextEncoder().encode(csv); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
@@ -359,46 +393,54 @@
 
   // ------------------------------------------------------------------ 設定（管理者）
   function viewSettings(el) {
-    const R = K.rules(kv()), S = K.shifts(kv()), E = K.emps(kv(), true);
+    const R = K.rules(kv()), S = K.shifts(kv()), E = K.emps(kv(), true), td = today();
+    const T = (kv()['cf:main'] || {}).tables || {};
     el.innerHTML = `<div class="wrap"><div class="bar"><h2>⚙️ 設定</h2></div><div class="grid2">
-      <div class="box"><h3>👥 員工薪資</h3>
-        ${E.map((e) => `<div class="row-ed" data-emp="${esc(e.name)}"><span class="nm">${esc(e.name)}</span>
-          <select name="type"><option value="hour"${e.type !== 'month' ? ' selected' : ''}>時薪</option><option value="month"${e.type === 'month' ? ' selected' : ''}>月薪</option></select>
-          <input type="number" name="amt" min="0" step="1" class="w2" value="${esc(e.type === 'month' ? e.base ?? '' : e.rate ?? '')}" placeholder="${e.type === 'month' ? '月薪' : '時薪'}">
-          <input type="number" name="ins" min="0" step="1" value="${esc(e.ins ?? '')}" placeholder="勞健保" title="每月勞健保自付額">
-          <label class="sw" title="停用後不出現在排班表"><input type="checkbox" name="off"${e.off ? ' checked' : ''}>停用</label>
-          <button class="btn danger" data-a="delemp">✕</button></div>`).join('') || '<p class="muted">還沒有員工。</p>'}
-        <div class="bar" style="margin:10px 0 0"><button class="btn pri" data-a="addemp">＋ 加入員工</button></div>
-        <p class="muted" style="font-size:12px;margin:8px 0 0">金額：時薪填每小時多少，月薪填每月底薪。勞健保：每月自付額（從實發扣除）。</p></div>
+      <div class="box"><h3>👥 員工</h3>
+        ${E.map((e) => { const an = K.annual(K.empOf(kv(), e.name), td); return `<div class="row-ed" data-emp="${esc(e.name)}"><span class="nm">${esc(e.name)}${e.no ? `<small class="muted"> ${esc(e.no)}</small>` : ''}</span>
+          <span class="muted" style="flex:1;font-size:13px">${e.type === 'month' ? `月薪 本薪 $${money(e.base)}${num(e.allow) ? `＋加給 ${money(e.allow)}` : ''}${num(e.full) ? `＋全勤 ${money(e.full)}` : ''}${num(e.meal) ? `＋伙食 ${money(e.meal)}` : ''}` : `時薪 $${money(e.rate)}`}${an ? `・特休 ${an.days} 天` : ''}${e.off ? '・<b>停用</b>' : ''}</span>
+          <button class="btn" data-a="edemp">✎ 編輯</button></div>`; }).join('') || '<p class="muted">還沒有員工。</p>'}
+        <div class="bar" style="margin:10px 0 0"><button class="btn pri" data-a="addemp">＋ 加入員工</button></div></div>
       <div class="box"><h3>🕘 班別</h3>
         ${S.map((s) => `<div class="row-ed" data-sh="${esc(s.id)}"><input type="color" name="color" value="${esc(s.color || '#8b5cf6')}"><input name="name" class="w2" maxlength="10" value="${esc(s.name)}" placeholder="名稱">
           <input type="time" name="st" value="${esc(s.st)}"><span>–</span><input type="time" name="en" value="${esc(s.en)}">
           <input type="number" name="brk" min="0" step="5" value="${esc(s.brk ?? 0)}" title="休息分鐘" style="width:70px"><span class="muted">分休息</span>
           <button class="btn danger" data-a="delsh">✕</button></div>`).join('') || '<p class="muted">還沒有班別。</p>'}
         <div class="bar" style="margin:10px 0 0"><button class="btn pri" data-a="addsh">＋ 新增班別</button></div></div>
-      <div class="box"><h3>📐 計算規則</h3>
-        <label class="sw"><input type="checkbox" name="ot"${R.ot ? ' checked' : ''}> 超過 8 小時依勞基法算加班費（前 2 小時 × 1.34，之後 × 1.67，以一天計）</label>
-        <div class="row-ed"><span>月薪換算時薪：月薪 ÷</span><input type="number" name="div" min="1" step="1" value="${esc(R.div)}"><span class="muted">（勞基法用 240）</span></div>
-        <p class="muted" style="font-size:12px">員工打開「薪資與班表」只會看到自己的班表和薪資；其他人的資料雲端不會傳給他。</p></div>
+      <div class="box" data-cf><h3>🏢 公司資料（薪資通知單）</h3>
+        <div class="row-ed"><span>公司</span><input name="company" style="flex:1;width:auto" value="${esc(R.company)}" placeholder="例：水灣企業股份有限公司新店分公司"></div>
+        <div class="row-ed"><span>部門（預設）</span><input name="dept" style="flex:1;width:auto" value="${esc(R.dept)}" placeholder="例：碧水堂1號店"></div>
+        <div class="row-ed"><span>發薪日：次月</span><input type="number" name="payDay" min="1" max="28" value="${esc(R.payDay)}" style="width:70px"><span>日</span></div></div>
+      <div class="box" data-cf><h3>📐 計算規則</h3>
+        <label class="sw"><input type="checkbox" name="ot"${R.ot ? ' checked' : ''}> 加班費依勞基法（一天超過 8 小時：前 2 小時 × 1.34，之後 × 1.67）</label>
+        <div class="row-ed"><span>加班費時薪＝(本薪＋其他加給＋全勤＋伙食) ÷</span><input type="number" name="div" min="1" step="1" value="${esc(R.div)}" style="width:80px"></div>
+        <div class="row-ed"><span>勞保費率</span><input type="number" name="labRate" step="0.01" value="${esc(R.labRate)}" style="width:80px"><span>%（普通事故 11.5＋就保 1）× 員工負擔</span><input type="number" name="labShare" step="1" value="${esc(R.labShare)}" style="width:70px"><span>%</span></div>
+        <div class="row-ed"><span>健保費率</span><input type="number" name="nhiRate" step="0.01" value="${esc(R.nhiRate)}" style="width:80px"><span>% × 員工負擔</span><input type="number" name="nhiShare" step="1" value="${esc(R.nhiShare)}" style="width:70px"><span>%</span></div>
+        <div class="row-ed"><span>勞退公司提繳</span><input type="number" name="penRate" step="0.5" value="${esc(R.penRate)}" style="width:80px"><span>%</span></div></div>
+      <div class="box" data-cf><h3>📊 投保級距表（115 年）</h3>
+        <p class="muted" style="font-size:12px;margin:0 0 8px">用投保薪資自動找級距（第一個 ≥ 投保薪資的級距）。政府調整級距時改這裡，留空白＝用內建的 115 年表。一般員工勞保、健保最低 ${money(K.MIN_WAGE)}；勾「部分工時」的員工勞保可用較低級距。</p>
+        <label class="muted" style="font-size:13px">勞保投保薪資</label><textarea name="t_lab" rows="2" style="width:100%" placeholder="${K.TABLES.lab.join(',')}">${esc(T.lab || '')}</textarea>
+        <label class="muted" style="font-size:13px">健保投保金額</label><textarea name="t_nhi" rows="2" style="width:100%" placeholder="${K.TABLES.nhi.join(',')}">${esc(T.nhi || '')}</textarea>
+        <label class="muted" style="font-size:13px">勞退月提繳工資</label><textarea name="t_pen" rows="2" style="width:100%" placeholder="${K.TABLES.pen.join(',')}">${esc(T.pen || '')}</textarea></div>
       <div class="box"><h3>☁️ 同步</h3><p class="muted" style="margin:0 0 8px">${esc(syncLabel() || '請到首頁登入後同步')}</p><button class="btn" data-a="sync">立即同步</button>
         <p class="muted" style="font-size:12px">薪資與班表 v${VERSION}${DESK ? '（桌面版）' : ''}</p></div>
     </div></div>`;
     el.onchange = (ev) => {
-      const t = ev.target, re = t.closest('[data-emp]'), rs = t.closest('[data-sh]');
-      if (re) {
-        const k = 'emp:' + re.dataset.emp, e = { ...(kv()[k] || {}) }, f = (n) => $(`[name=${n}]`, re);
-        e.type = f('type').value;
-        if (t.name === 'type') { f('amt').value = e.type === 'month' ? e.base ?? '' : e.rate ?? ''; f('amt').placeholder = e.type === 'month' ? '月薪' : '時薪'; }
-        else if (e.type === 'month') e.base = num(f('amt').value); else e.rate = num(f('amt').value);
-        e.ins = num(f('ins').value); e.off = f('off').checked;
-        put(k, e); return;
-      }
+      const t = ev.target, rs = t.closest('[data-sh]');
       if (rs) {
         const k = 'sh:' + rs.dataset.sh, s = { ...(kv()[k] || {}) }, f = (n) => $(`[name=${n}]`, rs);
         s.name = f('name').value.trim() || '未命名'; s.st = f('st').value; s.en = f('en').value; s.brk = num(f('brk').value); s.color = f('color').value;
         put(k, s); return;
       }
-      if (t.name === 'ot' || t.name === 'div') { put('cf:main', { ot: $('[name=ot]', el).checked, div: num($('[name=div]', el).value) || 240 }); }
+      if (t.closest('[data-cf]')) {
+        const c = { ...(kv()['cf:main'] || {}) }, f = (n) => $(`[name=${n}]`, el);
+        c.company = f('company').value.trim(); c.dept = f('dept').value.trim(); c.payDay = num(f('payDay').value) || 10;
+        c.ot = f('ot').checked; c.div = num(f('div').value) || 240;
+        ['labRate', 'labShare', 'nhiRate', 'nhiShare', 'penRate'].forEach((n) => { c[n] = num(f(n).value); });
+        const tb = {}; ['lab', 'nhi', 'pen'].forEach((n) => { const v = f('t_' + n).value.trim(); if (v) tb[n] = v; });
+        c.tables = tb;
+        put('cf:main', c);
+      }
     };
     el.onclick = async (ev) => {
       const b = ev.target.closest('[data-a]'); if (!b) return;
@@ -406,36 +448,68 @@
       if (a === 'sync') return syncNow(true);
       if (a === 'addsh') { const n = S.length; put('sh:' + uid(), { name: ['早班', '晚班', '全天班', '中班'][n] || '新班別', st: ['10:00', '16:00', '10:00', '12:00'][n] || '09:00', en: ['15:00', '22:00', '22:00', '20:00'][n] || '17:00', brk: [0, 0, 60, 30][n] ?? 0, color: COLORS[n % COLORS.length], ord: n }); return route(); }
       if (a === 'delsh') { const id = b.closest('[data-sh]').dataset.sh; if (!confirm('刪除這個班別？已排這個班別的格子會變成「自訂」，時間會遺失。')) return; put('sh:' + id, null); return route(); }
-      if (a === 'delemp') {
-        const n = b.closest('[data-emp]').dataset.emp;
-        if (!confirm(`刪除「${n}」的薪資設定？（他的排班紀錄還會保留；只想讓他不出現在排班表可以改勾「停用」）`)) return;
-        put('emp:' + n, null); return route();
-      }
-      if (a === 'addemp') return addEmp();
+      if (a === 'edemp') return editEmp(b.closest('[data-emp]').dataset.emp);
+      if (a === 'addemp') return editEmp(null);
     };
   }
-  async function addEmp() {
+  // 員工資料（新增或編輯）
+  async function editEmp(name) {
+    const isNew = !name, e = isNew ? { type: 'month' } : { ...(kv()['emp:' + name] || {}) };
     let names = [];
-    try { const A = AUTH(), s = A && A.get(); if (s && s.token) { const r = await A.call('list', { token: s.token }); if (r.ok) names = r.people.filter((p) => !p.off).map((p) => p.name); } } catch (e) { /* 沒網路：只能手動輸入 */ }
-    const have = new Set(K.emps(kv(), true).map((e) => e.name)), opts = names.filter((n) => !have.has(n));
-    const bg = modal(`<h3>＋ 加入員工</h3><div class="sub">名字要跟首頁「人員與權限」裡的一樣，員工登入後才看得到自己的班表和薪資。</div>
-      ${opts.length ? `<label>從人員名單選</label><div class="pick">${opts.map((n) => `<button type="button" data-n="${esc(n)}"><b>${esc(n)}</b></button>`).join('')}</div>` : ''}
-      <label>或輸入名字</label><input name="n" maxlength="20" autocomplete="off">
-      <div class="trio"><div><label>計薪</label><select name="type"><option value="hour">時薪</option><option value="month">月薪</option></select></div><div><label>金額</label><input type="number" name="amt" min="0" step="1" placeholder="例：196"></div><div><label>勞健保自付</label><input type="number" name="ins" min="0" step="1"></div></div>
-      <div class="row"><button type="button" class="btn" data-x="close">取消</button><button type="button" class="btn pri" data-x="ok">加入</button></div>`);
-    const m = $('.modal', bg);
+    if (isNew) try { const A = AUTH(), s = A && A.get(); if (s && s.token) { const r = await A.call('list', { token: s.token }); if (r.ok) names = r.people.filter((p) => !p.off).map((p) => p.name); } } catch (x) { /* 沒網路：只能手動輸入 */ }
+    const have = new Set(K.emps(kv(), true).map((x) => x.name)), opts = names.filter((n) => !have.has(n));
+    const v = (k) => esc(e[k] ?? '');
+    const bg = modal(`<h3>${isNew ? '＋ 加入員工' : '✎ ' + esc(name)}</h3><div class="sub">${isNew ? '名字要跟首頁「人員與權限」裡的一樣，員工登入後才看得到自己的班表和薪資。' : '改完按儲存。'}</div>
+      ${isNew && opts.length ? `<label>從人員名單選</label><div class="pick">${opts.map((n) => `<button type="button" data-n="${esc(n)}"><b>${esc(n)}</b></button>`).join('')}</div>` : ''}
+      ${isNew ? '<label>名字</label><input name="n" maxlength="20" autocomplete="off">' : ''}
+      <div class="trio"><div><label>員工編號</label><input name="no" value="${v('no')}" placeholder="例：wf010170"></div><div><label>部門</label><input name="dept" value="${v('dept')}" placeholder="空白＝公司預設"></div><div><label>到職日（算特休）</label><input type="date" name="hire" value="${v('hire')}"></div></div>
+      <div class="trio"><div><label>計薪</label><select name="type"><option value="month"${e.type === 'month' ? ' selected' : ''}>月薪</option><option value="hour"${e.type !== 'month' ? ' selected' : ''}>時薪</option></select></div>
+        <div class="m-only"><label>本薪</label><input type="number" name="base" min="0" value="${v('base')}"></div><div class="h-only"><label>時薪</label><input type="number" name="rate" min="0" value="${v('rate')}" placeholder="例：196"></div>
+        <div><label>其他加給（每月）</label><input type="number" name="allow" min="0" value="${v('allow')}"></div></div>
+      <div class="trio"><div><label>全勤獎金</label><input type="number" name="full" min="0" value="${v('full')}"></div><div><label>伙食補助</label><input type="number" name="meal" min="0" value="${v('meal')}"></div><div><label>勞退自提（%）</label><input type="number" name="penSelf" min="0" max="6" step="1" value="${v('penSelf')}"></div></div>
+      <h4 style="margin:14px 0 2px">勞健保</h4>
+      <div class="trio"><div><label>投保薪資（空白＝自動）</label><input type="number" name="insWage" min="0" value="${v('insWage')}" placeholder="自動"></div><div><label>健保眷屬人數</label><input type="number" name="deps" min="0" max="3" value="${v('deps')}" placeholder="0"></div>
+        <div><label>勞健保（手動金額）</label><input type="number" name="ins" min="0" value="${v('ins')}" placeholder="勾下面才用"></div></div>
+      <label class="sw" style="margin-top:8px;color:var(--ink-2)"><input type="checkbox" name="pt"${e.pt ? ' checked' : ''}> 部分工時（勞保可用 11,100 起的較低級距）</label>
+      <label class="sw" style="margin-top:6px;color:var(--ink-2)"><input type="checkbox" name="manual"${e.insAuto === false ? ' checked' : ''}> 勞健保不自動算，用上面填的手動金額</label>
+      <label class="sw" style="margin-top:6px;color:var(--ink-2)"><input type="checkbox" name="noIns"${e.noIns ? ' checked' : ''}> 不在本公司投保（不扣勞健保）</label>
+      <label class="sw" style="margin-top:6px;color:var(--ink-2)"><input type="checkbox" name="off"${e.off ? ' checked' : ''}> 停用（不出現在排班表）</label>
+      <div class="hint muted" id="eh" style="margin-top:10px;font-size:13px"></div>
+      <div class="row">${isNew ? '' : '<button type="button" class="btn danger" data-x="del">刪除</button>'}<span class="sp"></span><button type="button" class="btn" data-x="close">取消</button><button type="button" class="btn pri" data-x="ok">${isNew ? '加入' : '儲存'}</button></div>`, true);
+    const m = $('.modal', bg), f = (n) => $(`[name=${n}]`, m);
+    const collect = () => {
+      const o = { ...e, type: f('type').value };
+      ['no', 'dept', 'hire'].forEach((k) => { const x = f(k).value.trim(); if (x) o[k] = x; else delete o[k]; });
+      ['base', 'rate', 'allow', 'full', 'meal', 'penSelf', 'insWage', 'deps', 'ins'].forEach((k) => { const x = num(f(k).value); if (x) o[k] = x; else delete o[k]; });
+      o.pt = f('pt').checked; o.noIns = f('noIns').checked; o.off = f('off').checked;
+      if (f('manual').checked) o.insAuto = false; else delete o.insAuto;
+      return o;
+    };
+    const preview = () => {
+      const month = f('type').value === 'month';
+      $$('.m-only', m).forEach((x) => { x.hidden = !month; }); $$('.h-only', m).forEach((x) => { x.hidden = month; });
+      const o = collect(), tmp = { ...kv(), ['emp:__p']: o }, r = K.month(tmp, '__p', ymOf(today())), I = r.info, an = K.annual(o, today());
+      $('#eh', m).innerHTML = (month ? `每月固定 $${money(num(o.base) + num(o.allow) + num(o.full) + num(o.meal))}・加班費時薪 $${hrs(K.hourRate(tmp, o))}<br>` : '')
+        + (o.insAuto === false ? `勞健保：手動 $${money(o.ins)}` : o.noIns ? '不扣勞健保' : I.labG ? `投保級距：勞保 ${money(I.labG)}、健保 ${money(I.nhiG)}、勞退 ${money(I.penG)} → 勞保費 ${money(r.ded.find((x) => x.k === '勞保費').v)}、健保費 ${money(r.ded.find((x) => x.k === '健保費').v)}、公司提繳 ${money(I.penCo)}` : '這個月還沒有收入，排班後才會算勞健保')
+        + (an ? `<br>特休：${an.from}～${an.to} 可休 ${an.days} 天（年資 ${an.years} 年）` : '');
+    };
+    m.addEventListener('input', preview); m.addEventListener('change', preview);
     m.addEventListener('click', (ev) => {
       const p = ev.target.closest('[data-n]');
-      if (p) { $$('[data-n]', m).forEach((x) => x.classList.toggle('on', x === p)); $('[name=n]', m).value = p.dataset.n; return; }
+      if (p) { $$('[data-n]', m).forEach((x) => x.classList.toggle('on', x === p)); f('n').value = p.dataset.n; return; }
+      if (ev.target.closest('[data-x=del]')) {
+        if (!confirm(`刪除「${name}」的員工資料？（排班紀錄會保留；只是不想讓他出現在排班表可以勾「停用」）`)) return;
+        put('emp:' + name, null); bg.close(); route(); return;
+      }
       if (ev.target.closest('[data-x=ok]')) {
-        const n = $('[name=n]', m).value.trim().slice(0, 20);
+        const n = isNew ? f('n').value.trim().slice(0, 20) : name;
         if (!n) return toast('請選或輸入名字');
-        if (have.has(n)) return toast('已經有這位員工了');
-        const type = $('[name=type]', m).value, amt = num($('[name=amt]', m).value);
-        put('emp:' + n, { type, [type === 'month' ? 'base' : 'rate']: amt, ins: num($('[name=ins]', m).value), ord: have.size });
-        bg.close(); route(); toast(`已加入「${n}」`);
+        if (isNew && have.has(n)) return toast('已經有這位員工了');
+        const o = collect(); if (isNew) o.ord = have.size;
+        put('emp:' + n, o); bg.close(); route(); toast(isNew ? `已加入「${n}」` : '已儲存');
       }
     });
+    preview();
   }
 
   // ------------------------------------------------------------------ 員工：我的班表、我的薪資
@@ -459,7 +533,7 @@
     const me = meName(), ym = view.ym, [y, m] = ym.split('-'), r = K.month(kv(), me, ym);
     el.innerHTML = `<div class="wrap" style="max-width:760px">
       <div class="bar"><h2>💰 ${esc(me)} 的薪資</h2><button class="btn" data-a="m" data-v="-1">◀</button><b>${y} 年 ${+m} 月</b><button class="btn" data-a="m" data-v="1">▶</button><span class="sp"></span><button class="btn" data-a="print">🖨 列印</button></div>
-      ${kv()['emp:' + me] ? `<div class="box">${slipHtml(r)}</div><p class="muted" style="font-size:12px">依排班表計算的預估金額，實際以公司發放為準。</p>` : '<div class="box empty">管理者還沒有設定你的薪資。</div>'}
+      ${kv()['emp:' + me] ? `<div class="box">${slipHtml(r)}${dailyHtml(r)}</div><p class="muted" style="font-size:12px">依排班表計算的預估金額，實際以公司發放為準。</p>` : '<div class="box empty">管理者還沒有設定你的薪資。</div>'}
     </div>`;
     el.onclick = (ev) => { const b = ev.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'm') { view.ym = addM(view.ym, +b.dataset.v); route(); } if (b.dataset.a === 'print') window.print(); };
   }
