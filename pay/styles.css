@@ -101,7 +101,7 @@ table.t tfoot td { font-weight: 800; background: #0b1427; }
 /* 彈跳視窗 */
 .modal-bg { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); display: grid; place-items: center; z-index: 50; padding: 14px; }
 .modal { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; width: min(460px, 100%); max-height: calc(100dvh - 28px); overflow: auto; box-shadow: 0 20px 50px rgba(0, 0, 0, .5); }
-.modal.wide { width: min(760px, 100%); }
+.modal.wide { width: min(1000px, 100%); }
 .modal h3 { margin: 0 0 4px; }
 .modal .sub { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
 .modal label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
@@ -153,3 +153,34 @@ table.t tfoot td { font-weight: 800; background: #0b1427; }
   .net { color: #000; }
   body.slip-print #app { display: none; }
 }
+
+/* 假別、加班換補休 */
+.cell.al { border-left-color: #22c55e; background: rgba(34, 197, 94, .14); color: #86efac; text-align: center; font-weight: 700; }
+.cell.cpl { border-left-color: #06b6d4; background: rgba(6, 182, 212, .14); color: #67e8f9; text-align: center; font-weight: 700; }
+.cell .cp { font-size: 10px; font-weight: 600; color: #67e8f9; }
+[hidden] { display: none !important; }
+
+/* 薪資通知單（照公司版面） */
+.payslip { color: var(--ink); }
+.payslip h2 { text-align: center; margin: 0 0 8px; font-size: 22px; letter-spacing: .05em; }
+.ps-head { display: grid; grid-template-columns: 1fr auto; gap: 2px 20px; font-size: 14px; margin-bottom: 6px; }
+.ps-head div:nth-child(even) { text-align: left; min-width: 220px; }
+table.ps { width: 100%; border-collapse: collapse; font-size: 14px; table-layout: fixed; }
+table.ps th { border: 1px solid var(--ink-2); padding: 4px 6px; font-weight: 600; background: #0b1427; }
+table.ps td { border-left: 1px solid var(--ink-2); border-right: 1px solid var(--ink-2); padding: 2px 8px; height: 26px; }
+table.ps tbody tr:last-child td { border-bottom: 1px solid var(--ink-2); }
+table.ps tfoot td { border: 1px solid var(--ink-2); padding: 5px 8px; font-weight: 700; }
+td.c2 { white-space: nowrap; }
+td.c2 span { float: left; }
+td.c2 b { float: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+table.ps tfoot td.c2 b { font-weight: 800; }
+@media (max-width: 760px) { table.ps { font-size: 12px; } td.c2 { white-space: normal; } td.c2 span, td.c2 b { float: none; display: block; } td.c2 b { text-align: right; } }
+@media print {
+  .payslip, .payslip * { color: #000 !important; }
+  table.ps th { background: #fff; border-color: #000; }
+  table.ps td, table.ps tfoot td { border-color: #000; }
+  .ps-head { font-size: 13px; }
+}
+/* 視窗裡的勾選框：框和文字同一行 */
+.modal label.sw { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 14px; }
+.modal input[type=checkbox] { width: 18px; height: 18px; flex: none; margin: 0; }
