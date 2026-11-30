@@ -1,8 +1,8 @@
 {
-  "version": "1.21.0",
-  "notes": "人員與權限：新增人員改成按鈕＋彈跳視窗",
-  "date": "2026-11-29",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.21.0/KitchenForms-1.21.0.exe",
-  "sha256": "1cb6e5b059f4351675b9c781fc6339b1d0a6fea98f21013a0cbae74c047a979e",
-  "size": 22398127
+  "version": "1.22.0",
+  "notes": "帳號選單不再顯示各系統權限標籤",
+  "date": "2026-11-30",
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.22.0/KitchenForms-1.22.0.exe",
+  "sha256": "06a3602b7c65070e3c62e149c7796eb513b8e6d08ba943dc56c7039c9cdc5b09",
+  "size": 22402230
 }
