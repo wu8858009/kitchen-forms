@@ -184,7 +184,6 @@
     const s = A.get(); if (!s || !s.me) return;
     const me = s.me;
     const bg = modal(`<h3>👤 ${esc(me.name)}<span class="role-tag ${me.role}">${ROLE[me.role]}</span></h3>
-      <p class="am-perm">${Object.keys(A.MODS).map((m) => `<span class="${me.perms[m] ? 'y' : 'n'}">${ICON[m]} ${SHORT[m]}</span>`).join('')}</p>
       <div class="am-list">
         ${me.role === 'admin' ? '<button data-a="admin">👥 人員與權限管理</button>' : ''}
         ${me.role === 'admin' ? '<button data-a="cloud">☁️ Google 雲端同步設定</button>' : ''}
