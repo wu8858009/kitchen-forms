@@ -43,8 +43,14 @@ def main() -> None:
         sys.exit(f"v{ver} 已經發布過了：請先把 portal/portal.js 的 VERSION 加一（index.html 的 ?v= 也要加一）")
     # 打包進 exe 的 version.json 只需要版本號（exe 用它判斷自己是哪一版）
     vfile.write_text(json.dumps({"version": ver}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    run(sys.executable, "build.py")
-    exe = ROOT / "dist" / f"{NAME}.exe"
+    # 打包到 build\release（dist 裡的 exe 可能正開著、被鎖住）；之後再試著複製回 dist
+    out = ROOT / "build" / "release"
+    run(sys.executable, "build.py", str(out))
+    exe = out / f"{NAME}.exe"
+    try:
+        shutil.copy2(exe, ROOT / "dist" / f"{NAME}.exe")
+    except OSError:
+        print("dist 裡的 exe 正在使用中，沒有覆蓋（它會自己自動更新到新版）")
     if "--build-only" in sys.argv:
         vfile.write_text(json.dumps(old or {"version": ver}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"\n只打包：{exe}")

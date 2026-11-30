@@ -49,6 +49,7 @@ function doPost(e) {
       if (a === 'me') return out_(withMe_(q, (me) => ({ ok: true, me: pub_(me), cloud: cloudFor_(me) })));
       if (a === 'cloud_set') return out_(withAdmin_(q, (me) => cloudSet_(me, q)));
       if (a === 'brand_set') return out_(withAdmin_(q, (me) => brandSet_(me, q)));
+      if (a === 'owner_set') return out_(withAdmin_(q, (me) => ownerSet_(me, q)));
       if (a === 'logout') { delTokens_((r) => r[0] === q.token); return out_({ ok: true }); }
       if (a === 'pin') return out_(withMe_(q, (me) => changePin_(me, q)));
       if (a === 'list') return out_(withAdmin_(q, () => ({ ok: true, people: people_().map(pub_), sheet: SpreadsheetApp.getActive().getUrl() })));
@@ -137,6 +138,9 @@ function save_(me, x, token) {
     p = { name, role: 'staff', perms: allPerms_(false), en: { lv: 'Edit', g: [] }, off: false, h: '', at: 0 };
     ps.push(p);
   }
+  const owner = ownerName_(ps);
+  // 其他管理者（含最高權限）只有最高權限可以改；一般管理者可以管理員工，也可以把員工設為管理者
+  if (!isNew && p.role === 'admin' && p.name !== me.name && me.name !== owner) return { ok: false, error: '只有最高權限（' + owner + '）可以管理其他管理者' };
   const before = { name: p.name, role: p.role, off: p.off };
   if (x.role === 'admin' || x.role === 'staff') p.role = x.role;
   if (x.perms) MODS.forEach((m) => { if (m in x.perms) p.perms[m] = !!x.perms[m]; });
@@ -145,7 +149,7 @@ function save_(me, x, token) {
     const cur = p.en || { lv: 'Edit', g: [] };
     p.en = { lv: EN_LVN[x.en.lv] ? x.en.lv : cur.lv, g: Array.isArray(x.en.g) ? x.en.g.map((g) => String(g).replace(/[、,，\n]/g, ' ').trim().slice(0, 40)).filter(Boolean).slice(0, 50) : cur.g };
   }
-  if (p.name === me.name && (p.role !== 'admin' || p.off)) return { ok: false, error: '不能把自己改成員工或停用（請另一位管理者來改）' };
+  if (p.name === me.name && (p.role !== 'admin' || p.off)) return { ok: false, error: me.name === owner ? '最高權限不能改成員工或停用（請先轉移最高權限）' : '不能把自己改成員工或停用（請最高權限來改）' };
   if (!ps.some((y) => y.role === 'admin' && !y.off)) return { ok: false, error: '至少要留一位管理者' };
   const rename = p.name !== name;
   p.name = name;
@@ -153,14 +157,17 @@ function save_(me, x, token) {
   p.at = Date.now();
   writePeople_(ps);
   if (!isNew && rename) renameTokens_(before.name, name);
+  if (!isNew && rename && before.name === owner) PropertiesService.getScriptProperties().setProperty('OWNER', name); // 最高權限改名
   // 停用、重設 PIN：那個人的裝置都要重新登入（自己正在用的這台除外）
   if (!isNew && (p.off || x.pin)) delTokens_((r) => r[1] === name && r[0] !== token);
   return { ok: true, p: pub_(p) };
 }
 function del_(me, name) {
   if (name === me.name) return { ok: false, error: '不能刪除自己' };
-  const ps = people_(), rest = ps.filter((p) => p.name !== name);
+  const ps = people_(), rest = ps.filter((p) => p.name !== name), t = ps.find((p) => p.name === name), owner = ownerName_(ps);
   if (rest.length === ps.length) return { ok: true };
+  if (name === owner) return { ok: false, error: '不能刪除最高權限（請先轉移最高權限）' };
+  if (t && t.role === 'admin' && me.name !== owner) return { ok: false, error: '只有最高權限（' + owner + '）可以刪除管理者' };
   if (!rest.some((p) => p.role === 'admin' && !p.off)) return { ok: false, error: '至少要留一位管理者' };
   writePeople_(rest);
   delTokens_((r) => r[1] === name);
@@ -326,7 +333,25 @@ function sheet_(name, head) {
 }
 
 // ------------------------------------------------------------------ 小工具
-function pub_(p) { return { name: p.name, role: p.role, perms: p.role === 'admin' ? allPerms_(true) : Object.assign({}, p.perms), en: enOf_(p), off: !!p.off }; }
+function ownerName_(ps) {
+  ps = ps || people_();
+  const props = PropertiesService.getScriptProperties(), o = props.getProperty('OWNER');
+  if (o && ps.some((p) => p.name === o && p.role === 'admin')) return o;
+  const a = ps.find((p) => p.role === 'admin' && !p.off) || ps.find((p) => p.role === 'admin');
+  if (a) props.setProperty('OWNER', a.name);
+  return a ? a.name : '';
+}
+// 轉移最高權限（只有最高權限本人可以，轉給一位沒停用的管理者）
+function ownerSet_(me, q) {
+  const ps = people_(), owner = ownerName_(ps);
+  if (me.name !== owner) return { ok: false, error: '只有最高權限（' + owner + '）可以轉移最高權限' };
+  const t = ps.find((p) => p.name === String(q.name || ''));
+  if (!t || t.role !== 'admin' || t.off) return { ok: false, error: '只能轉移給沒有停用的管理者' };
+  PropertiesService.getScriptProperties().setProperty('OWNER', t.name);
+  cacheDel_('kf_people');
+  return { ok: true, owner: t.name };
+}
+function pub_(p) { return { owner: p.name === ownerName_(), name: p.name, role: p.role, perms: p.role === 'admin' ? allPerms_(true) : Object.assign({}, p.perms), en: enOf_(p), off: !!p.off }; }
 function allPerms_(v) { const o = {}; MODS.forEach((m) => { o[m] = v; }); return o; }
 function yes_(v) { const s = String(v).trim(); return v === true || s === '是' || s === 'TRUE' || s === 'V' || s === 'v' || s === '✓' || s === '1'; }
 function pinOk_(s) { return /^\d{4,8}$/.test(s); }
