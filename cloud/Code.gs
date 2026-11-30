@@ -15,8 +15,8 @@
 
 const SH_PEOPLE = '人員權限';
 const SH_DEV = '登入裝置';
-const MODS = ['fridge', 'prep', 'dish', 'meal', 'sop', 'equip', 'energy', 'taxid', 'mileage'];
-const HEAD = ['姓名', '角色', '冰箱溫度', '備料交接', '菜品銷售', '員工餐', '廚房SOP', '設備管家', '水電瓦斯', '統編紀錄', '公里油資', '水電瓦斯權限', '水電瓦斯區域', '停用', 'PIN雜湊', '更新時間'];
+const MODS = ['fridge', 'prep', 'dish', 'meal', 'sop', 'equip', 'energy', 'taxid', 'mileage', 'pay'];
+const HEAD = ['姓名', '角色', '冰箱溫度', '備料交接', '菜品銷售', '員工餐', '廚房SOP', '設備管家', '水電瓦斯', '統編紀錄', '公里油資', '薪資班表', '水電瓦斯權限', '水電瓦斯區域', '停用', 'PIN雜湊', '更新時間'];
 // 水電瓦斯抄表每個人能看什麼：權限（查看／編輯／完整）＋區域（用「、」分開，空白＝全部區域）
 const EN_LV = { '查看': 'View', '編輯': 'Edit', '完整': 'Full' }, EN_LVN = { View: '查看', Edit: '編輯', Full: '完整' };
 function enRead_(lv, g) { return { lv: EN_LV[String(lv == null ? '' : lv).trim()] || 'Edit', g: String(g == null ? '' : g).split(/[、,，\n]+/).map((x) => x.trim()).filter(Boolean) }; }
@@ -24,6 +24,7 @@ function enOf_(p) { return p.role === 'admin' ? { lv: 'Full', g: [] } : (p.en ||
 const DEV_HEAD = ['Token', '姓名', '登入時間', '裝置', '最後使用'];
 const SH_PREP = '備料資料';
 const PREP_HEAD = ['鍵', '值', '版本', '更新者', '更新時間'];
+const SH_PAY = '薪資班表'; // 薪資與班表：欄位同備料資料
 const ROLE_N = { admin: '管理者', staff: '員工' };
 const MAX_FAIL = 5, LOCK_MS = 5 * 60 * 1000;
 
@@ -41,6 +42,7 @@ function doPost(e) {
     if (a === 'prep_rev') return out_(withMe_(q, (me) => (me.role === 'admin' || me.perms.prep ? { ok: true, rev: Number(PropertiesService.getScriptProperties().getProperty('PREP_REV') || 0) } : { ok: false, code: 'perm', error: '你沒有備料交接日誌的權限' })));
     if (a === 'list') return out_(withAdmin_(q, () => ({ ok: true, people: people_().map(pub_), sheet: SpreadsheetApp.getActive().getUrl() })));
     if (a === 'energy_ticket') return out_(withMe_(q, (me) => energyTicket_(me)));
+    if (a === 'pay_rev') return out_(withMe_(q, (me) => (me.role === 'admin' || me.perms.pay ? { ok: true, rev: Number(PropertiesService.getScriptProperties().getProperty('PAY_REV') || 0) } : { ok: false, code: 'perm', error: '你沒有薪資與班表的權限' })));
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
     try {
@@ -56,6 +58,7 @@ function doPost(e) {
       if (a === 'save') return out_(withAdmin_(q, (me) => save_(me, q.p || {}, q.token)));
       if (a === 'del') return out_(withAdmin_(q, (me) => del_(me, String(q.name || ''))));
       if (a === 'prep_sync') return out_(withMe_(q, (me) => prepSync_(me, q)));
+      if (a === 'pay_sync') return out_(withMe_(q, (me) => paySync_(me, q)));
       // 只問目前版本（很快），有變才做完整同步
       if (a === 'prep_rev') return out_(withMe_(q, (me) => (me.role === 'admin' || me.perms.prep ? { ok: true, rev: Number(PropertiesService.getScriptProperties().getProperty('PREP_REV') || 0) } : { ok: false, code: 'perm', error: '你沒有備料交接日誌的權限' })));
       return out_({ ok: false, error: '不認得的動作：' + a });
@@ -157,6 +160,7 @@ function save_(me, x, token) {
   p.at = Date.now();
   writePeople_(ps);
   if (!isNew && rename) renameTokens_(before.name, name);
+  if (!isNew && rename) renamePayKeys_(before.name, name, me.name);
   if (!isNew && rename && before.name === owner) PropertiesService.getScriptProperties().setProperty('OWNER', name); // 最高權限改名
   // 停用、重設 PIN：那個人的裝置都要重新登入（自己正在用的這台除外）
   if (!isNew && (p.off || x.pin)) delTokens_((r) => r[1] === name && r[0] !== token);
@@ -201,6 +205,66 @@ function prepSync_(me, q) {
   const since = Number(q.since) || 0, out = {};
   rows.forEach((r) => { if (Number(r[2]) > since) out[String(r[0])] = String(r[1]) === '' ? null : String(r[1]); });
   return { ok: true, rev, rows: out };
+}
+
+// ------------------------------------------------------------------ 薪資與班表
+// 鍵：cf:main 規則、sh:<id> 班別、emp:<名字> 薪資設定、sc:<日期>:<名字> 排班、adj:<年-月>:<名字> 當月加減項
+// 只有管理者可以修改；員工只拿得到規則、班別，和自己的薪資設定、排班、加減項（別人的不會傳給他）
+function payVisible_(me, k) {
+  if (me.role === 'admin') return true;
+  const p = String(k).split(':');
+  if (p[0] === 'cf' || p[0] === 'sh') return true;
+  if (p[0] === 'emp') return p.slice(1).join(':') === me.name;
+  if (p[0] === 'sc' || p[0] === 'adj') return p.slice(2).join(':') === me.name;
+  return false;
+}
+function paySync_(me, q) {
+  if (me.role !== 'admin' && !me.perms.pay) return { ok: false, code: 'perm', error: '你沒有薪資與班表的權限' };
+  const ch = q.changes || {}, keys = Object.keys(ch);
+  if (keys.length && me.role !== 'admin') return { ok: false, code: 'perm', error: '只有管理者可以修改班表和薪資' };
+  const sh = sheet_(SH_PAY, PREP_HEAD), n = sh.getLastRow() - 1;
+  const rows = n > 0 ? sh.getRange(2, 1, n, PREP_HEAD.length).getValues() : [];
+  const idx = {};
+  rows.forEach((r, i) => { idx[String(r[0])] = i; });
+  const props = PropertiesService.getScriptProperties();
+  let rev = Number(props.getProperty('PAY_REV') || 0);
+  if (keys.length) {
+    rev++;
+    const now = fmt_(new Date()), add = [], upd = [];
+    keys.forEach((k) => {
+      const v = ch[k] == null ? '' : String(ch[k]);
+      const row = [k, v, rev, me.name, now];
+      if (k in idx) { rows[idx[k]] = row; upd.push(idx[k]); } else { add.push(row); rows.push(row); idx[k] = rows.length - 1; }
+    });
+    if (upd.length > 20) sh.getRange(2, 1, n, PREP_HEAD.length).setNumberFormat('@').setValues(rows.slice(0, n));
+    else upd.forEach((i) => sh.getRange(i + 2, 1, 1, PREP_HEAD.length).setNumberFormat('@').setValues([rows[i]]));
+    if (add.length) sh.getRange(n + 2, 1, add.length, PREP_HEAD.length).setNumberFormat('@').setValues(add);
+    props.setProperty('PAY_REV', String(rev));
+  }
+  const since = Number(q.since) || 0, out = {};
+  rows.forEach((r) => { const k = String(r[0]); if (Number(r[2]) > since && payVisible_(me, k)) out[k] = String(r[1]) === '' ? null : String(r[1]); });
+  return { ok: true, rev, rows: out };
+}
+// 人員改名：他的薪資設定、排班、加減項跟著換名字
+function renamePayKeys_(from, to, by) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(SH_PAY);
+  if (!sh || sh.getLastRow() < 2) return;
+  const n = sh.getLastRow() - 1, rows = sh.getRange(2, 1, n, PREP_HEAD.length).getValues();
+  const props = PropertiesService.getScriptProperties(), rev = Number(props.getProperty('PAY_REV') || 0) + 1, now = fmt_(new Date());
+  const add = [];
+  let hit = false;
+  rows.forEach((r) => {
+    const k = String(r[0]), p = k.split(':');
+    const own = (p[0] === 'emp' && p.slice(1).join(':') === from) || ((p[0] === 'sc' || p[0] === 'adj') && p.slice(2).join(':') === from);
+    if (!own || String(r[1]) === '') return;
+    const nk = p[0] === 'emp' ? 'emp:' + to : `${p[0]}:${p[1]}:${to}`;
+    add.push([nk, r[1], rev, by, now]);
+    r[1] = ''; r[2] = rev; r[3] = by; r[4] = now; hit = true;
+  });
+  if (!hit) return;
+  sh.getRange(2, 1, n, PREP_HEAD.length).setNumberFormat('@').setValues(rows);
+  sh.getRange(n + 2, 1, add.length, PREP_HEAD.length).setNumberFormat('@').setValues(add);
+  props.setProperty('PAY_REV', String(rev));
 }
 
 // ------------------------------------------------------------------ 各系統的雲端連線（管理者分發）

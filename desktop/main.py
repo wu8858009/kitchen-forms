@@ -51,6 +51,7 @@ MODULES = {
     "equip": (_APPDATA / "ShebeiGuanjia", "設備管家", "ShebeiGuanjia_SingleInstance"),  # 和原本的設備管家程式同一份資料
     "taxid": (_APPDATA / "TaxIdRecord", "統編紀錄系統", "TaxIdRecord_SingleInstance"),  # 和原本的統編紀錄系統同一份資料
     "mileage": (_APPDATA / "MileageFuel", "公里及油資紀錄系統", "MileageFuel_SingleInstance"),  # 和原本的公里及油資紀錄系統同一份資料
+    "pay": (_APPDATA / "KitchenPay", "薪資與班表", None),  # 只在本系統裡，沒有單獨程式
 }
 # 設備管家的網頁用 /api/*（跟它原本的程式一樣）讀寫資料，要帶這個 token，其他網站才不能亂寫
 EQUIP_TOKEN = secrets.token_urlsafe(24)
@@ -932,7 +933,7 @@ def _selftest(out_path):
         fs = json.loads(result["fridge_summary"] or "null") or {}
         ds = json.loads(result["dish_summary"] or "null") or {}
         ps = json.loads(result.get("prep_summary") or "null") or {}
-        result["ok"] = bool(result["login_screen"] and result["home_cards"] == 9 and ps.get("done", 0) >= 2 and ps.get("sign") and result["prep_pdf"] and result["prep_saved"] and result["fridge_loaded"] and result["fridge_home_btn"]
+        result["ok"] = bool(result["login_screen"] and result["home_cards"] == 10 and ps.get("done", 0) >= 2 and ps.get("sign") and result["prep_pdf"] and result["prep_saved"] and result["fridge_loaded"] and result["fridge_home_btn"]
                             and result["fridge_saved_today"] and fs.get("done", 0) >= 1 and result["fridge_pdf"] and result["fridge_sheet_vi"]
                             and result["dish_loaded"] and ds.get("t", {}).get("q", 0) >= 3
                             and result["sop_recipes"] and result["sop_saved"] and result["sop_home_btn"] and result["back_home_4"]
