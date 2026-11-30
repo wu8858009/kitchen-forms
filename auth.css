@@ -196,3 +196,10 @@
 .modal form.add .pp-perm { margin: 4px 0 10px; }
 .modal form.add label.sw { display: flex; margin: 0; }
 @media (max-width: 480px) { .modal form.add .add-g { grid-template-columns: 1fr; } }
+
+/* 最高權限 */
+.own-tag { font-size: 11px; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: rgba(251, 191, 36, .18); color: #fbbf24; border: 1px solid rgba(251, 191, 36, .45); }
+.pp.own { border-left-color: #fbbf24; }
+.pp.locked .pp-perm, .pp.locked .pp-en { opacity: .7; pointer-events: none; }
+.seg button[disabled] { opacity: .45; cursor: not-allowed; }
+.lock-note { font-size: 13px; color: var(--muted); padding: 6px 2px; }

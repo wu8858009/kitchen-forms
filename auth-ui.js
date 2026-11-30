@@ -183,7 +183,7 @@
   function openMenu() {
     const s = A.get(); if (!s || !s.me) return;
     const me = s.me;
-    const bg = modal(`<h3>👤 ${esc(me.name)}<span class="role-tag ${me.role}">${ROLE[me.role]}</span></h3>
+    const bg = modal(`<h3>👤 ${esc(me.name)}<span class="role-tag ${me.role}">${me.owner ? '👑 最高權限' : ROLE[me.role]}</span></h3>
       <div class="am-list">
         ${me.role === 'admin' ? '<button data-a="admin">👥 人員與權限管理</button>' : ''}
         ${me.role === 'admin' ? '<button data-a="cloud">☁️ Google 雲端同步設定</button>' : ''}
@@ -327,15 +327,17 @@
   const permBoxes = (p, dis) => Object.keys(A.MODS).map((m) => `<label class="sw${p.perms[m] ? ' on' : ''}${dis ? ' dis' : ''}"><input type="checkbox" data-m="${m}" ${p.perms[m] ? 'checked' : ''} ${dis ? 'disabled' : ''}><span>${ICON[m]} ${SHORT[m]}</span></label>`).join('');
   function drawAdmin() {
     const me = A.get().me.name;
+    const owner = (people.find((x) => x.owner) || {}).name || '', iOwn = owner === me;
     const b = $('.adm-b', adm);
-    b.innerHTML = `<p class="adm-tip">勾選每個人能開哪些系統。管理者可以開全部、也能管理人員。改了會馬上存到 Google 試算表，對方的手機下次打開首頁時就會更新。</p>
+    b.innerHTML = `<p class="adm-tip">勾選每個人能開哪些系統。管理者可以開全部、也能管理員工；只有👑最高權限可以管理其他管理者。改了會馬上存到 Google 試算表，對方的手機下次打開首頁時就會更新。</p>
       <div class="adm-addbar"><button type="button" class="add-btn" data-x="addp">＋ 新增人員</button></div>
-      <div class="adm-list">${people.map((p) => `<div class="pp${p.off ? ' off' : ''}" data-p="${esc(p.name)}">
-        <div class="pp-h"><b>${esc(p.name)}</b>${p.name === me ? '<span class="me-tag">我</span>' : ''}${p.off ? '<span class="off-tag">已停用</span>' : ''}
-          <div class="seg"><button data-a="role" data-v="staff" class="${p.role === 'staff' ? 'on' : ''}">員工</button><button data-a="role" data-v="admin" class="${p.role === 'admin' ? 'on' : ''}">管理者</button></div></div>
+      <div class="adm-list">${people.map((p) => { const lock = p.role === 'admin' && p.name !== me && !iOwn; return `<div class="pp${p.off ? ' off' : ''}${p.owner ? ' own' : ''}${lock ? ' locked' : ''}" data-p="${esc(p.name)}">
+        <div class="pp-h"><b>${esc(p.name)}</b>${p.owner ? '<span class="own-tag">👑 最高權限</span>' : ''}${p.name === me ? '<span class="me-tag">我</span>' : ''}${p.off ? '<span class="off-tag">已停用</span>' : ''}
+          <div class="seg"><button data-a="role" data-v="staff" class="${p.role === 'staff' ? 'on' : ''}"${lock || p.owner ? ' disabled' : ''}>員工</button><button data-a="role" data-v="admin" class="${p.role === 'admin' ? 'on' : ''}"${lock ? ' disabled' : ''}>管理者</button></div></div>
         <div class="pp-perm">${permBoxes(p, p.role === 'admin')}</div>${enBlock(p)}
-        <div class="pp-f"><button data-a="ren">✎ 改名</button><button data-a="pin">🔑 重設 PIN</button>
-          <button data-a="off">${p.off ? '▶ 恢復使用' : '⏸ 停用'}</button><button data-a="del" class="danger">✕ 刪除</button></div></div>`).join('')}</div>
+        <div class="pp-f">${lock ? `<span class="lock-note">🔒 只有最高權限${owner ? `（${esc(owner)}）` : ''}可以管理其他管理者</span>` : `<button data-a="ren">✎ 改名</button><button data-a="pin">🔑 重設 PIN</button>
+          ${p.owner ? '' : `<button data-a="off">${p.off ? '▶ 恢復使用' : '⏸ 停用'}</button><button data-a="del" class="danger">✕ 刪除</button>`}
+          ${iOwn && p.role === 'admin' && !p.owner && !p.off ? '<button data-a="owner">👑 轉移最高權限給他</button>' : ''}`}</div></div>`; }).join('')}</div>
       ${sheetUrl ? `<p class="adm-tip">也可以直接在 <a href="${esc(sheetUrl)}" target="_blank" rel="noopener">Google 試算表</a> 修改權限（填「是」或留空）。刪掉「登入裝置」分頁的某一列，那台裝置就會被登出。</p>` : ''}`;
     $('[data-x=addp]', b).onclick = openAddPerson;
   }
@@ -382,6 +384,14 @@
     if (a === 'reload') return loadAdmin();
     const box = b.closest('[data-p]'); if (!box) return;
     const p = people.find((x) => x.name === box.dataset.p); if (!p) return;
+    if (a === 'owner') {
+      if (!confirm(`把「👑 最高權限」轉移給「${p.name}」？\n轉移後你會變成一般管理者，不能再管理其他管理者。`)) return;
+      try {
+        const r = await A.call('owner_set', { token: A.get().token, name: p.name });
+        if (!r.ok) toast(r.error, 4000); else { toast(`已把最高權限轉移給「${p.name}」`, 3500); A.check(); }
+      } catch (x) { toast(x.message, 4000); }
+      return loadAdmin();
+    }
     if (a === 'role') { if (p.role === b.dataset.v) return; p.role = b.dataset.v; return save(p); }
     if (a === 'enlv') { const en = p.en || { lv: 'Edit', g: [] }; if (en.lv === b.dataset.v) return; p.en = { lv: b.dataset.v, g: en.g }; return save(p); }
     if (a === 'eng') {
