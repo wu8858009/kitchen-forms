@@ -1,8 +1,8 @@
 {
-  "version": "1.24.0",
-  "notes": "新增「薪資與班表」：排班表、時薪／月薪、加班費、薪資單；員工只看得到自己的",
+  "version": "1.25.0",
+  "notes": "薪資與班表：薪資通知單、勞健保勞退自動級距、特休、假別、加班換補休",
   "date": "2026-11-30",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.24.0/KitchenForms-1.24.0.exe",
-  "sha256": "3f4b2de93073502e7754f18355e706fc6c9f7b6266a377f1b1cc9fcb0fd1603f",
-  "size": 22423163
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.25.0/KitchenForms-1.25.0.exe",
+  "sha256": "9292aede14d52f8bb77359116dd33918552731f01d077ec01dd3f2e6c362f706",
+  "size": 22429642
 }
