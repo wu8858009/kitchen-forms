@@ -1,8 +1,8 @@
 {
-  "version": "1.22.0",
-  "notes": "帳號選單不再顯示各系統權限標籤",
+  "version": "1.23.0",
+  "notes": "最高權限：只有一位（可轉移），只有最高權限可以管理其他管理者",
   "date": "2026-11-30",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.22.0/KitchenForms-1.22.0.exe",
-  "sha256": "06a3602b7c65070e3c62e149c7796eb513b8e6d08ba943dc56c7039c9cdc5b09",
-  "size": 22402230
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.23.0/KitchenForms-1.23.0.exe",
+  "sha256": "e9ad86641115eb0756c15d3fe41690cb3144f0abd6761985bd8563b4dba2c8e9",
+  "size": 22399776
 }
