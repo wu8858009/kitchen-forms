@@ -1,8 +1,8 @@
 {
-  "version": "1.25.5",
-  "notes": "電腦版首頁員工餐金額改讀 Google 雲端，和員工餐裡一致",
+  "version": "1.26.0",
+  "notes": "企業通訊錄：電話、分機、LINE 搜尋撥打，常用顯示在首頁，可匯入 Excel、存到手機通訊錄",
   "date": "2026-12-02",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.25.5/KitchenForms-1.25.5.exe",
-  "sha256": "e8c5f70cceb1a038bd95d3f203770f3a055ad63dda0c5e58f06a3c761fee476f",
-  "size": 22432597
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.26.0/KitchenForms-1.26.0.exe",
+  "sha256": "65512bf81aa888062aa81bd4378468ced0525d401e00380a14bad77137af820a",
+  "size": 22452090
 }
