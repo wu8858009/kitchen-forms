@@ -1,7 +1,7 @@
 ﻿/* 廚房專用表格系統 — 首頁儀表板：冰箱溫度、備料交接、菜品銷售、員工餐四個系統的入口與今日重點 */
 (() => {
   'use strict';
-  const VERSION = '1.25.5';
+  const VERSION = '1.26.0';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const Q = DESK ? '?desktop=1' : '';
   const $ = (s, r = document) => r.querySelector(s);
@@ -49,13 +49,14 @@
   async function loadLocal() {
     if (DESK) {
       const r = parse(await (await api()).dash()) || {};
-      return { fridge: parse(r.fridge), dish: parse(r.dish), prep: parse(r.prep), sop: parse(r.sop), equip: parse(r.equip), taxid: parse(r.taxid), mileage: parse(r.mileage), pay: parse(r.pay), meal: parse(r.meal), mealInfo: r.meal_info || {} };
+      return { fridge: parse(r.fridge), dish: parse(r.dish), prep: parse(r.prep), sop: parse(r.sop), equip: parse(r.equip), taxid: parse(r.taxid), mileage: parse(r.mileage), pay: parse(r.pay), contacts: parse(r.contacts), ctFav: lsGet(LS_CTFAV), meal: parse(r.meal), mealInfo: r.meal_info || {} };
     }
-    const [f, d, p, so, eq, py] = await Promise.all([idbGet('fridgetemp'), idbGet('dishsales'), idbGet('kitchenprep'), idbGet('kitchen-sop'), idbGet('shebei-guanjia', 'sg_db'), idbGet('kitchenpay')]);
-    return { fridge: parse(f), dish: parse(d), prep: parse(p), sop: parse(so), equip: parse(eq), taxid: parse(lsGet('taxid.db')), mileage: parse(lsGet('mileage.db')), pay: parse(py) };
+    const [f, d, p, so, eq, py, ct] = await Promise.all([idbGet('fridgetemp'), idbGet('dishsales'), idbGet('kitchenprep'), idbGet('kitchen-sop'), idbGet('shebei-guanjia', 'sg_db'), idbGet('kitchenpay'), idbGet('kitchencontacts')]);
+    return { fridge: parse(f), dish: parse(d), prep: parse(p), sop: parse(so), equip: parse(eq), taxid: parse(lsGet('taxid.db')), mileage: parse(lsGet('mileage.db')), pay: parse(py), contacts: parse(ct), ctFav: lsGet(LS_CTFAV) };
   }
   // 統編紀錄、公里及油資：資料存在 localStorage（跟它們原本的網站同一份）
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const LS_CTFAV = 'kitchenforms-ct-fav'; // 企業通訊錄的「常用」（每台裝置自己的）
   // 員工餐：上次從雲端算好的摘要先顯示，背景更新完再換上
   const LS_MEALC = 'kitchenforms-meal-cache';
   const mealCache = () => { try { return JSON.parse(localStorage.getItem(LS_MEALC)) || null; } catch (e) { return null; } };
@@ -422,6 +423,38 @@
       `<a class="btn" href="pay/index.html${Q}" data-mod="pay">開啟</a><a class="btn sub" href="pay/index.html${Q}#/${staff ? 'mypay' : 'pay'}" data-mod="pay">${staff ? '我的薪資' : '薪資'}</a>`);
   }
 
+  // ------------------------------------------------------------------ 企業通訊錄（共幾位、幾個部門；常用的人一鍵撥打）
+  function contactsSummary(db, ctFav) {
+    if (!db || !db.kv) return null;
+    const s = AUTH.get(), me = s && s.me ? s.me.name : '';
+    if (db._sync && db._sync.who && me && db._sync.who !== me) return null; // 上一個人的資料
+    const ps = Object.entries(db.kv).filter(([k, v]) => k.startsWith('p:') && v && v.n).map(([k, v]) => ({ ...v, id: k.slice(2) }));
+    let F = []; try { F = JSON.parse(ctFav || '[]') || []; } catch (e) { F = []; }
+    const fav = F.map((id) => ps.find((p) => p.id === id)).filter(Boolean).slice(0, 6);
+    const co = ((db.kv['cf:main'] || {}).co || '').trim();
+    return { n: ps.length, depts: new Set(ps.map((p) => (p.d || '').trim()).filter(Boolean)).size, fav, favN: F.filter((id) => ps.some((p) => p.id === id)).length, co };
+  }
+  function contactsCard(s) {
+    const admin = !AUTH.on || AUTH.isAdmin();
+    const tel = (n, ext) => { const d = String(n || '').replace(/[^\d+]/g, ''); return d ? `tel:${d}${ext ? ',' + String(ext).replace(/\D/g, '') : ''}` : ''; };
+    const call = (p) => {
+      const n = p.m || p.tel, ext = p.m ? '' : p.ext;
+      if (!n) return '';
+      const shown = n + (ext ? ` 分機 ${ext}` : '');
+      return DESK ? `<button class="ct-call" data-act="ct-copy" data-v="${esc(shown)}" title="複製 ${esc(shown)}">📋 ${esc(n)}</button>` : `<a class="ct-call" href="${esc(tel(n, ext))}" title="撥打 ${esc(shown)}">📞 ${esc(n)}</a>`;
+    };
+    let body;
+    if (!s || !s.n) body = `<p class="note">公司同事的電話、分機、LINE、Email 都在這裡，可以搜尋、一點就撥打，也能整份存到手機通訊錄。${admin ? '點「開啟」新增聯絡人，或從 Excel 貼上整份名單。' : '管理者建立後就會出現。'}</p>`;
+    else {
+      body = `<div class="kpis"><div class="kpi"><div class="l">聯絡人</div><div class="v">${s.n}<small> 位</small></div></div>
+          <div class="kpi"><div class="l">部門</div><div class="v">${s.depts}<small> 個</small></div></div></div>`
+        + (s.fav.length ? `<div class="ct-fav">${s.fav.map((p) => `<div class="ct-row"><span class="ct-n"><b>${esc(p.n)}</b><small>${esc([p.t, p.d].filter(Boolean).join('・'))}</small></span>${call(p)}</div>`).join('')}</div>`
+          : '<p class="note">點開聯絡人按「☆ 加到常用」，常打的人就會顯示在這裡，一鍵撥打。</p>');
+    }
+    return card('contacts', '📇', '企業通訊錄', `${s && s.co ? esc(s.co) + '・' : ''}電話・分機・LINE・搜尋撥打`, body,
+      `<a class="btn" href="contacts/index.html${Q}" data-mod="contacts">開啟</a>${admin ? `<a class="btn sub" href="contacts/index.html${Q}#/new" data-mod="contacts">＋ 新增</a>` : `<a class="btn sub" href="contacts/index.html${Q}#/fav" data-mod="contacts">★ 常用</a>`}`);
+  }
+
   // ------------------------------------------------------------------ 今日重點（首頁最上面）
   function heroHtml(now, S) {
     const h = now.getHours();
@@ -455,7 +488,7 @@
   }
 
   // 預設名稱給「修改軟體與系統名稱」視窗用；管理者改過就顯示改過的名稱
-  const CARD_DEF = window.KitchenCardDefaults = { fridge: '冰箱溫度記錄表', prep: '備料交接日誌', dish: '菜品銷售紀錄', meal: '員工餐金額總計', sop: '廚房 SOP 食譜', equip: '設備管家', energy: '碧潭水電瓦斯抄表', taxid: '統編紀錄系統', mileage: '公里及油資紀錄系統', pay: '薪資與班表' };
+  const CARD_DEF = window.KitchenCardDefaults = { fridge: '冰箱溫度記錄表', prep: '備料交接日誌', dish: '菜品銷售紀錄', meal: '員工餐金額總計', sop: '廚房 SOP 食譜', equip: '設備管家', energy: '碧潭水電瓦斯抄表', taxid: '統編紀錄系統', mileage: '公里及油資紀錄系統', pay: '薪資與班表', contacts: '企業通訊錄' };
   function card(cls, ic, title, sub, body, foot) {
     title = esc(AUTH.cardName(cls, CARD_DEF[cls] || title));
     return `<article class="card ${cls}" data-mod="${cls}"><div class="card-h"><div class="ic">${ic}</div><h2>${title}<small>${sub}</small></h2><button class="drag" type="button" aria-label="拖曳調整順序" title="按住拖曳，調整卡片順序">⠿</button></div>
@@ -504,6 +537,7 @@
       taxid: AUTH.can('taxid') && !!(d.taxid && d.taxid.cloud && d.taxid.cloud.on),
       mileage: AUTH.can('mileage') && !!(d.mileage && d.mileage.cloud && d.mileage.cloud.on),
       pay: AUTH.can('pay') && !!AUTH.url && !!(s && s.token),
+      contacts: AUTH.can('contacts') && !!AUTH.url && !!(s && s.token),
     };
     // 一次只載入一個，前一個載入完 2 秒後再載下一個（同時載入好幾個系統，手機會變慢）
     let delay = bgStarted ? 0 : 2500;
@@ -523,7 +557,7 @@
     bgStarted = true;
   }
   // 只比資料本身（不比同步時間），沒變就不重畫
-  const snapOf = (d) => [d.fridge, d.dish, d.prep, d.sop, d.equip, d.taxid, d.mileage, d.pay].map((x) => (x ? JSON.stringify(x, (k, v) => (k === 'cloud' || k === '_sync' || k === 'sync' || k === 'meAct' ? undefined : v)) : '-')).join('|');
+  const snapOf = (d) => [d.fridge, d.dish, d.prep, d.sop, d.equip, d.taxid, d.mileage, d.pay, d.contacts, d.ctFav].map((x) => (x ? JSON.stringify(x, (k, v) => (k === 'cloud' || k === '_sync' || k === 'sync' || k === 'meAct' ? undefined : v)) : '-')).join('|');
   // 每 3 秒看這台裝置的資料（原始文字沒變就不解析，很省電）；有變就更新首頁
   let lastRaw = '';
   // ------------------------------------------------------------------ 拖曳排列卡片
@@ -586,11 +620,11 @@
     try {
       if (DESK) { const d = await loadLocal(); if (snapOf(d) !== snap) render(); }
       else {
-        const raw = await Promise.all([idbGet('fridgetemp'), idbGet('dishsales'), idbGet('kitchenprep'), idbGet('kitchen-sop'), idbGet('shebei-guanjia', 'sg_db'), lsGet('taxid.db'), lsGet('mileage.db'), idbGet('kitchenpay')]);
+        const raw = await Promise.all([idbGet('fridgetemp'), idbGet('dishsales'), idbGet('kitchenprep'), idbGet('kitchen-sop'), idbGet('shebei-guanjia', 'sg_db'), lsGet('taxid.db'), lsGet('mileage.db'), idbGet('kitchenpay'), idbGet('kitchencontacts'), lsGet(LS_CTFAV)]);
         const key = raw.map((x) => (x && typeof x === 'object' ? JSON.stringify(x) : x || '')).join('\u0001');
         if (key !== lastRaw) {
           lastRaw = key;
-          const d = { fridge: parse(raw[0]), dish: parse(raw[1]), prep: parse(raw[2]), sop: parse(raw[3]), equip: parse(raw[4]), taxid: parse(raw[5]), mileage: parse(raw[6]), pay: parse(raw[7]) };
+          const d = { fridge: parse(raw[0]), dish: parse(raw[1]), prep: parse(raw[2]), sop: parse(raw[3]), equip: parse(raw[4]), taxid: parse(raw[5]), mileage: parse(raw[6]), pay: parse(raw[7]), contacts: parse(raw[8]), ctFav: raw[9] };
           if (snapOf(d) !== snap) render();
         }
       }
@@ -611,6 +645,7 @@
         if (m === 'taxid' && w.__taxid && w.__taxid.Cloud) w.__taxid.Cloud.tick();
         if (m === 'mileage' && w.__mf && w.__mf.Cloud) w.__mf.Cloud.tick();
         if (m === 'pay' && w.__pay && w.__pay.poll) w.__pay.poll();
+        if (m === 'contacts' && w.__ct && w.__ct.poll) w.__ct.poll();
       } catch (e) { /* 框架還在載入 */ }
     }
   }, 10000);
@@ -624,7 +659,7 @@
     let d;
     try { d = await loadLocal(); } catch (e) { d = {}; }
     last = d;
-    const fs = fridgeSummary(d.fridge, now), ds = dishSummary(d.dish, now), ps = prepSummary(d.prep, now), ss = sopSummary(d.sop, now), es = equipSummary(d.equip, now), ts = taxidSummary(d.taxid), mis = mileageSummary(d.mileage, now), pys = paySummary(d.pay, now);
+    const fs = fridgeSummary(d.fridge, now), ds = dishSummary(d.dish, now), ps = prepSummary(d.prep, now), ss = sopSummary(d.sop, now), es = equipSummary(d.equip, now), ts = taxidSummary(d.taxid), mis = mileageSummary(d.mileage, now), pys = paySummary(d.pay, now), cts = contactsSummary(d.contacts, d.ctFav);
     const mealCloud = !DESK || !!mealConf().pw; // 電腦版也優先用雲端（和員工餐裡看到的同一份）
     const ms = mealCloud ? meal.s : mealSummary(d.meal, now);
     const mi = mealCloud ? { error: meal.error, loading: !meal.s && (meal.loading || (!meal.fetched && !!mealConf().pw)), at: meal.at, pw: !!mealConf().pw, cloud: true, exe: (d.mealInfo || {}).exe || '' } : (d.mealInfo || {});
@@ -636,7 +671,7 @@
     if (DESK && bn !== lastTitle) { lastTitle = bn; api().then((a) => a && a.set_title && a.set_title(bn)).catch(() => {}); }
     if ($('#shop').textContent !== shopT) $('#shop').textContent = shopT;
     // 只顯示這個人有權限的系統
-    const cards = [['fridge', () => fridgeCard(fs)], ['prep', () => prepCard(ps)], ['dish', () => dishCard(ds)], ['meal', () => mealCard(ms, mi)], ['sop', () => sopCard(ss)], ['equip', () => equipCard(es)], ['energy', () => energyCard()], ['taxid', () => taxidCard(ts)], ['mileage', () => mileageCard(mis)], ['pay', () => payCard(pys)]].filter(([m]) => AUTH.can(m));
+    const cards = [['fridge', () => fridgeCard(fs)], ['prep', () => prepCard(ps)], ['dish', () => dishCard(ds)], ['meal', () => mealCard(ms, mi)], ['sop', () => sopCard(ss)], ['equip', () => equipCard(es)], ['energy', () => energyCard()], ['taxid', () => taxidCard(ts)], ['mileage', () => mileageCard(mis)], ['pay', () => payCard(pys)], ['contacts', () => contactsCard(cts)]].filter(([m]) => AUTH.can(m));
     // 依這台裝置自己排的順序（拖曳卡片右上角的 ⠿）
     const ord = cardOrder(), at = (m, i) => { const k = ord.indexOf(m); return k < 0 ? 100 + i : k; };
     cards.forEach((c, i) => { c[2] = at(c[0], i); }); cards.sort((a, b) => a[2] - b[2]);
@@ -665,6 +700,11 @@
     if (a === 'meal-open') {
       const r = await (await api()).open_meal();
       if (r === true) toast('已開啟員工餐程式'); else toast(r || '無法開啟', 4000);
+    }
+    if (a === 'ct-copy') {
+      const v = b.dataset.v || '';
+      try { await navigator.clipboard.writeText(v); } catch (err) { /* */ }
+      toast('已複製：' + v);
     }
     if (a === 'meal-pick') {
       const r = await (await api()).pick_meal();

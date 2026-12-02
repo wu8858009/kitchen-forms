@@ -1,0 +1,514 @@
+/* 企業通訊錄 — 公司同事的電話、分機、LINE、Email；管理者維護，有權限的人都看得到、可以搜尋、一點就撥打
+ * 資料存在「廚房專用表格系統 人員權限」試算表的「通訊錄」分頁，用首頁登入的帳號同步（ct_sync）。
+ * 「常用」星號只記在這台裝置（每個人自己的）。 */
+(() => {
+  'use strict';
+  const VERSION = '1.0.0';
+  const DESK = new URLSearchParams(location.search).has('desktop');
+
+  // ------------------------------------------------------------------ 工具
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const pad = (n) => String(n).padStart(2, '0');
+  const COLORS = ['#0ea5e9', '#8b5cf6', '#22c55e', '#f59e0b', '#ef4444', '#06b6d4', '#ec4899', '#84cc16', '#6366f1', '#14b8a6'];
+  const colorOf = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.codePointAt(0)) >>> 0; return COLORS[h % COLORS.length]; };
+  const initial = (n) => { const s = String(n || '?').trim(); return /^[A-Za-z]/.test(s) ? s.slice(0, 2).toUpperCase() : [...s][0] || '?'; };
+  const NONE = '未分部門';
+  function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, ms); }
+  function setStatus(s, bad) { const e = $('#status'); if (e.textContent !== s) e.textContent = s; e.classList.toggle('bad', !!bad); }
+  function modal(html, wide) {
+    const bg = document.createElement('div');
+    bg.className = 'modal-bg';
+    bg.innerHTML = `<div class="modal${wide ? ' wide' : ''}">${html}</div>`;
+    document.body.append(bg);
+    const close = () => { bg.remove(); if (sync.pendingRender) setTimeout(rerender, 100); };
+    bg.addEventListener('click', (e) => { if (e.target === bg || e.target.closest('[data-x=close]')) close(); });
+    bg.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+    bg.close = close;
+    return bg;
+  }
+  async function copy(text, label) {
+    try { await navigator.clipboard.writeText(text); } catch (e) {
+      const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select();
+      try { document.execCommand('copy'); } catch (err) { /* */ } t.remove();
+    }
+    toast(`已複製${label ? label : ''}：${text}`);
+  }
+  // 電話撥號網址：只留數字和 +；有分機用逗號（接通後自動按分機）
+  const telHref = (n, ext) => { const d = String(n || '').replace(/[^\d+]/g, ''); return d ? `tel:${d}${ext ? ',' + String(ext).replace(/\D/g, '') : ''}` : ''; };
+  const lineHref = (id) => { const s = String(id || '').trim(); if (!s) return ''; if (/^https?:\/\//i.test(s)) return s; return s[0] === '@' ? `https://line.me/R/ti/p/${encodeURIComponent(s)}` : `https://line.me/ti/p/~${encodeURIComponent(s)}`; }; // @ 開頭是官方帳號
+
+  // ------------------------------------------------------------------ 儲存（瀏覽器：IndexedDB；桌面版：%APPDATA%\KitchenContacts）
+  const IDB = {
+    open() {
+      return this.p || (this.p = new Promise((res, rej) => {
+        const r = indexedDB.open('kitchencontacts', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('kv');
+        r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+      }));
+    },
+    async get(k) { const d = await this.open(); return new Promise((res, rej) => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
+    async set(k, v) { const d = await this.open(); return new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); },
+  };
+  function api() {
+    return new Promise((res) => {
+      const ok = () => window.pywebview && window.pywebview.api && window.pywebview.api.load;
+      if (ok()) return res(window.pywebview.api);
+      const iv = setInterval(() => { if (ok()) { clearInterval(iv); res(window.pywebview.api); } }, 50);
+    });
+  }
+  let db = { kv: {} };
+  let saveTimer;
+  function save() { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300); }
+  async function flush(fromSync) {
+    clearTimeout(saveTimer); saveTimer = null;
+    const text = JSON.stringify(db);
+    try {
+      if (DESK) { const r = await (await api()).save(text); if (r !== true) throw new Error(r); } else await IDB.set('db', text);
+      if (fromSync !== true) schedSync(600);
+    } catch (e) { setStatus('儲存失敗', true); }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden && saveTimer) flush(); });
+  window.addEventListener('pagehide', () => { if (saveTimer) flush(); });
+
+  // ------------------------------------------------------------------ 帳號、權限
+  const AUTH = () => window.KitchenAuth;
+  const authOn = () => !!(AUTH() && AUTH().on);
+  const meName = () => { const s = AUTH() && AUTH().get(); return (s && s.me && s.me.name) || ''; };
+  const isAdmin = () => !authOn() || AUTH().isAdmin();
+  const token = () => { const A = AUTH(), s = A && A.get(); return s && s.token && A.url ? s.token : ''; };
+
+  // ------------------------------------------------------------------ 雲端同步（鍵 → JSON；只上傳有改的鍵，只下載別人改過的鍵）
+  const sync = { busy: false, again: false, timer: 0, last: 0, err: '', pendingRender: false };
+  const flat = () => { const o = {}; for (const [k, v] of Object.entries(db.kv)) o[k] = JSON.stringify(v); return o; };
+  function schedSync(ms) { if (!token()) return; clearTimeout(sync.timer); sync.timer = setTimeout(() => syncNow(), ms); }
+  function syncLabel() {
+    if (!token()) return authOn() ? '' : '只存在這台裝置';
+    if (sync.err) return '☁️ ' + sync.err;
+    if (!sync.last) return '☁️ 同步中…';
+    const t = new Date(sync.last);
+    return `☁️ 已同步 ${pad(t.getHours())}:${pad(t.getMinutes())}`;
+  }
+  async function syncNow(manual) {
+    const tk = token();
+    if (!tk) return false;
+    if (sync.busy) { sync.again = true; return false; }
+    sync.busy = true;
+    try {
+      const A = AUTH();
+      // 第一次（或換人登入）：以雲端為準；管理者在沒登入時建的資料一起傳上去
+      if (!db._sync || db._sync.who !== meName()) {
+        const local = isAdmin() && !db._sync ? flat() : {};
+        const r = await A.call('ct_sync', { token: tk, since: 0, changes: local });
+        if (!r.ok) throw r;
+        const kv = {};
+        for (const [k, v] of Object.entries(r.rows)) if (v != null) { try { kv[k] = JSON.parse(v); } catch (e) { /* */ } }
+        const base = {}; for (const [k, v] of Object.entries(kv)) base[k] = JSON.stringify(v);
+        db = { kv, _sync: { rev: r.rev, base, who: meName() } };
+        sync.last = Date.now(); sync.err = '';
+        await flush(true); rerender();
+        return true;
+      }
+      const L = flat(), B = db._sync.base || {}, ch = {};
+      if (isAdmin()) {
+        for (const k of Object.keys(L)) if (L[k] !== B[k]) ch[k] = L[k];
+        for (const k of Object.keys(B)) if (!(k in L)) ch[k] = null;
+      }
+      const r = await A.call('ct_sync', { token: tk, since: db._sync.rev || 0, changes: ch });
+      if (!r.ok) throw r;
+      let changed = false;
+      const S = { ...B };
+      for (const k of Object.keys(ch)) { if (ch[k] == null) delete S[k]; else S[k] = ch[k]; }
+      for (const [k, v] of Object.entries(r.rows)) {
+        if (k in ch) continue;
+        if (v == null) { if (k in S) { delete S[k]; changed = true; } } else if (S[k] !== v) { S[k] = v; changed = true; }
+      }
+      // 等回應時又改了的地方保留，下一次再上傳
+      const now2 = flat(), merged = { ...S };
+      let dirty = false;
+      for (const k of new Set([...Object.keys(now2), ...Object.keys(L)])) if (now2[k] !== L[k]) { dirty = true; if (k in now2) merged[k] = now2[k]; else delete merged[k]; }
+      if (changed || dirty) { const kv = {}; for (const [k, v] of Object.entries(merged)) { try { kv[k] = JSON.parse(v); } catch (e) { /* */ } } db.kv = kv; }
+      db._sync = { rev: r.rev, base: S, who: meName() };
+      sync.last = Date.now(); sync.err = '';
+      await flush(true);
+      if (changed) rerender();
+      if (dirty) schedSync(800);
+      if (manual) toast(changed ? '已同步，下載了其他裝置的更新' : '已同步');
+      return true;
+    } catch (e) {
+      sync.err = e && e.code === 'auth' ? '請到首頁重新登入' : e && e.code === 'perm' ? (e.error || '沒有權限') : '同步失敗';
+      if (manual) toast((e && (e.error || e.message)) || '同步失敗', 4000);
+      return false;
+    } finally {
+      sync.busy = false;
+      setStatus(syncLabel(), !!sync.err);
+      if (sync.again) { sync.again = false; schedSync(400); }
+    }
+  }
+  async function pollSync() {
+    const tk = token();
+    if (!tk || document.hidden || sync.busy) return;
+    if (!db._sync || db._sync.who !== meName()) return syncNow();
+    try {
+      if (isAdmin()) {
+        const B = db._sync.base || {}, L = flat();
+        if (Object.keys(L).some((k) => L[k] !== B[k]) || Object.keys(B).some((k) => !(k in L))) return syncNow();
+      }
+      const r = await AUTH().call('ct_rev', { token: tk });
+      if (r.ok && r.rev !== db._sync.rev) syncNow();
+      else if (r.ok) { sync.last = Date.now(); sync.err = ''; setStatus(syncLabel()); }
+    } catch (e) { /* 沒網路：下次再試 */ }
+  }
+  setInterval(pollSync, 15 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollSync(); });
+  function rerender() {
+    if ($('.modal-bg')) { sync.pendingRender = true; return; }
+    sync.pendingRender = false; paint();
+  }
+
+  // ------------------------------------------------------------------ 資料
+  const kv = () => db.kv;
+  function put(k, v) { if (!isAdmin()) return; if (v == null) delete db.kv[k]; else db.kv[k] = v; save(); }
+  const conf = () => kv()['cf:main'] || {};
+  const people = () => Object.entries(kv()).filter(([k, v]) => k.startsWith('p:') && v && v.n).map(([k, v]) => ({ ...v, id: k.slice(2) }));
+  // 部門順序：設定裡排好的在前，其他照筆畫；沒有部門的放最後
+  function deptOrder(ps) {
+    const set = new Set(ps.map((p) => (p.d || '').trim() || NONE)), ord = (conf().depts || []).filter((d) => set.has(d));
+    const rest = [...set].filter((d) => !ord.includes(d) && d !== NONE).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+    return [...ord, ...rest, ...(set.has(NONE) ? [NONE] : [])];
+  }
+  const byName = (a, b) => (num(a.o) - num(b.o)) || String(a.n).localeCompare(String(b.n), 'zh-Hant');
+  const num = (x) => (Number.isFinite(+x) ? +x : 0);
+  // 常用（只在這台裝置）
+  const LS_FAV = 'kitchenforms-ct-fav';
+  const favs = () => { try { return JSON.parse(localStorage.getItem(LS_FAV)) || []; } catch (e) { return []; } };
+  const isFav = (id) => favs().includes(id);
+  function toggleFav(id) { let f = favs(); f = f.includes(id) ? f.filter((x) => x !== id) : [...f, id]; try { localStorage.setItem(LS_FAV, JSON.stringify(f)); } catch (e) { /* */ } return f.includes(id); }
+
+  // ------------------------------------------------------------------ 搜尋：每個字都要找得到；電話可以只打數字（不管有沒有 - 或空白）
+  const norm = (s) => String(s ?? '').toLowerCase().replace(/[\s\-－()（）]/g, '');
+  const keyOf = (p) => norm([p.n, p.d, p.t, p.s, p.line, p.mail, p.note, p.m, p.tel, p.ext, p.m2].join(' '));
+  function match(p, q) {
+    const ws = String(q || '').trim().split(/\s+/).filter(Boolean);
+    if (!ws.length) return true;
+    const k = keyOf(p);
+    return ws.every((w) => k.includes(norm(w)));
+  }
+  function hl(text, q) {
+    const s = String(text ?? ''), ws = String(q || '').trim().split(/\s+/).filter((w) => w && !/^\d+$/.test(w));
+    if (!ws.length || !s) return esc(s);
+    const re = new RegExp('(' + ws.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'ig');
+    return s.split(re).map((x, i) => (i % 2 ? `<mark>${esc(x)}</mark>` : esc(x))).join('');
+  }
+
+  // ------------------------------------------------------------------ 畫面
+  const view = { q: new URLSearchParams(location.search).get('q') || '', dept: '' };
+  if (/^#\/fav/.test(location.hash)) view.dept = '★';
+  function title() { const co = (conf().co || '').trim(); return co ? `${co} 通訊錄` : '企業通訊錄'; }
+  function paint() {
+    const t = title(); if ($('#title').textContent !== t) $('#title').textContent = t; if (document.title !== t) document.title = t;
+    const el = $('#app');
+    if (!$('#q', el)) {
+      el.innerHTML = `<div class="wrap">
+        <div class="tools">
+          <div class="srow"><label class="search"><input id="q" type="search" placeholder="搜尋姓名、部門、職稱、電話、分機…" autocomplete="off" enterkeyhint="search" aria-label="搜尋通訊錄"><button class="clr" id="qclr" type="button" aria-label="清除" hidden>✕</button></label></div>
+          <div class="chips" id="chips"></div>
+          <div class="adm" id="adm"></div>
+        </div>
+        <div id="list"></div>
+      </div>`;
+      $('#q').value = view.q;
+      $('#q').addEventListener('input', (e) => { view.q = e.target.value; paintList(); });
+      $('#q').addEventListener('keydown', (e) => { if (e.key === 'Escape') { view.q = ''; e.target.value = ''; paintList(); } });
+    }
+    paintList();
+  }
+  function paintList() {
+    const all = people(), q = view.q, F = favs();
+    $('#qclr').hidden = !q;
+    const hit = all.filter((p) => match(p, q));
+    const depts = deptOrder(all), cnt = (d) => hit.filter((p) => ((p.d || '').trim() || NONE) === d).length;
+    const favN = hit.filter((p) => F.includes(p.id)).length;
+    if (view.dept && view.dept !== '★' && !depts.includes(view.dept)) view.dept = '';
+    $('#chips').innerHTML = [`<button class="chip ${!view.dept ? 'on' : ''}" data-dept="">全部 <b>${hit.length}</b></button>`,
+      `<button class="chip ${view.dept === '★' ? 'on' : ''}" data-dept="★">★ 常用 <b>${favN}</b></button>`,
+      ...depts.map((d) => `<button class="chip ${view.dept === d ? 'on' : ''}" data-dept="${esc(d)}">${esc(d)} <b>${cnt(d)}</b></button>`)].join('');
+    const adm = $('#adm');
+    adm.innerHTML = isAdmin() ? `<button class="btn pri" data-a="new">＋ 新增<span class="lg">聯絡人</span></button><button class="btn" data-a="import">⬆ 匯入</button><button class="btn" data-a="export">⬇ 匯出</button><button class="btn gear" data-a="settings" title="公司與部門">⚙️<span class="lg"> 公司與部門</span></button>`
+      : `<button class="btn" data-a="export">⬇ 存到手機通訊錄</button>`;
+    let list = hit;
+    if (view.dept === '★') list = list.filter((p) => F.includes(p.id));
+    else if (view.dept) list = list.filter((p) => ((p.d || '').trim() || NONE) === view.dept);
+    let h;
+    if (!all.length) {
+      h = `<div class="empty">📇 通訊錄還是空的。<br>${isAdmin() ? '按「＋ 新增聯絡人」一筆一筆加，或按「⬆ 匯入」從 Excel 貼上整份名單。' : token() ? '管理者還沒有建立通訊錄。' : '請先到首頁登入。'}</div>`;
+    } else if (!list.length) {
+      h = `<div class="empty">${view.dept === '★' && !q ? '還沒有常用的聯絡人。<br>點開聯絡人按「☆ 加到常用」，以後在這裡和首頁一眼就找到。' : `找不到「${esc(q)}」`}</div>`;
+    } else {
+      const groups = view.dept === '★' ? [['★ 常用', list]] : deptOrder(list).map((d) => [d, list.filter((p) => ((p.d || '').trim() || NONE) === d)]);
+      h = groups.map(([d, ps]) => `<div class="grp">${esc(d)} <small>${ps.length} 人</small></div><div class="list">${ps.sort(byName).map((p) => rowHtml(p, q, F)).join('')}</div>`).join('');
+      if (q) h = `<p class="count">找到 ${list.length} 位</p>` + h;
+    }
+    $('#list').innerHTML = h;
+  }
+  function phoneBtn(n, ext, cls = 'call', ic = '📞', label = '') {
+    if (!n) return '';
+    const shown = n + (ext ? ` 分機 ${ext}` : '');
+    if (DESK) return `<button class="ab ${cls}" data-copy="${esc(shown)}" data-lbl="${esc(label || '電話')}" title="複製 ${esc(shown)}">${ic}</button>`;
+    return `<a class="ab ${cls}" href="${esc(telHref(n, ext))}" title="撥打 ${esc(shown)}">${ic}</a>`;
+  }
+  function lineBtn(id) {
+    if (!id) return '';
+    if (DESK) return `<button class="ab line" data-copy="${esc(id)}" data-lbl="LINE ID" title="複製 LINE ID">LINE</button>`;
+    return `<a class="ab line" href="${esc(lineHref(id))}" target="_blank" rel="noopener" title="用 LINE 加好友／聊天">LINE</a>`;
+  }
+  function rowHtml(p, q, F) {
+    // 依部門分組時部門已經在標題，不再重複；電話放最前面（手機畫面窄，才不會被截掉）
+    const sub = [p.m || p.tel ? (p.m || p.tel) + (p.ext && !p.m ? ` #${p.ext}` : '') : '', p.ext && p.m ? `分機 ${p.ext}` : '', view.dept === '★' ? p.d : '', p.s].filter(Boolean);
+    return `<div class="pc" data-id="${esc(p.id)}">
+      <div class="av" style="--c:${colorOf(p.n)}">${esc(initial(p.n))}</div>
+      <div class="pi"><div class="nm"><span>${hl(p.n, q)}</span>${p.t ? `<em class="ttl">${hl(p.t, q)}</em>` : ''}${F.includes(p.id) ? '<i class="fav">★</i>' : ''}</div>
+        <div class="sub">${sub.map((x) => hl(x, q)).join('・') || '<span class="muted">沒有電話</span>'}</div></div>
+      <div class="acts">${lineBtn(p.line)}${phoneBtn(p.m || p.tel, p.m ? '' : p.ext)}</div>
+    </div>`;
+  }
+
+  // 點擊：部門、複製、聯絡人詳細、管理者工具
+  document.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-copy]');
+    if (c) { e.preventDefault(); e.stopPropagation(); copy(c.dataset.copy, c.dataset.lbl || ''); return; }
+    if (e.target.closest('a.ab')) return; // 撥打、LINE：交給瀏覽器
+    const ch = e.target.closest('[data-dept]');
+    if (ch) { view.dept = ch.dataset.dept; paintList(); $('#app').scrollTop = 0; return; }
+    const qc = e.target.closest('#qclr');
+    if (qc) { view.q = ''; $('#q').value = ''; paintList(); $('#q').focus(); return; }
+    const pc = e.target.closest('.pc[data-id]');
+    if (pc && !e.target.closest('.modal')) { showPerson(pc.dataset.id); return; }
+    const b = e.target.closest('#adm [data-a]');
+    if (b) ({ new: () => editPerson(), import: openImport, export: openExport, settings: openSettings })[b.dataset.a]();
+  });
+
+  // ------------------------------------------------------------------ 聯絡人詳細
+  function showPerson(id) {
+    const p = people().find((x) => x.id === id);
+    if (!p) return;
+    const row = (k, v, acts = '') => (v ? `<div class="dt-row"><span class="k">${k}</span><span class="v">${esc(v)}</span><span class="acts">${acts}</span></div>` : '');
+    const cp = (v, l) => `<button class="ab" data-copy="${esc(v)}" data-lbl="${esc(l)}" title="複製">📋</button>`;
+    const bg = modal(`<div class="dt-h"><div class="av big" style="--c:${colorOf(p.n)}">${esc(initial(p.n))}</div>
+        <div><h3>${esc(p.n)}</h3><p>${esc([p.d, p.t, p.s].filter(Boolean).join('・') || '—')}</p></div></div>
+      ${row('手機', p.m, cp(p.m, '手機') + phoneBtn(p.m, '', 'call', '📞', '手機'))}
+      ${row('手機 2', p.m2, cp(p.m2, '手機') + phoneBtn(p.m2, '', 'call', '📞', '手機'))}
+      ${row('市話', p.tel ? p.tel + (p.ext ? ` 分機 ${p.ext}` : '') : '', cp(p.tel, '市話') + phoneBtn(p.tel, p.ext, 'call', '☎️', '市話'))}
+      ${!p.tel ? row('分機', p.ext, cp(p.ext, '分機')) : ''}
+      ${row('LINE', p.line, cp(p.line, 'LINE ID') + lineBtn(p.line))}
+      ${row('Email', p.mail, cp(p.mail, 'Email') + (DESK ? '' : `<a class="ab" href="mailto:${esc(p.mail)}" title="寄信">✉️</a>`))}
+      ${p.note ? `<div class="dt-row"><span class="k">備註</span><span class="v note">${esc(p.note)}</span></div>` : ''}
+      <div class="dt-foot"><button class="btn" data-x="fav">${isFav(id) ? '★ 取消常用' : '☆ 加到常用'}</button><button class="btn" data-x="vcf">📲 存到手機通訊錄</button>
+        <span class="sp"></span>${isAdmin() ? '<button class="btn" data-x="edit">✏️ 編輯</button>' : ''}<button class="btn" data-x="close">關閉</button></div>`);
+    bg.addEventListener('click', (e) => {
+      const x = e.target.closest('[data-x]'); if (!x) return;
+      if (x.dataset.x === 'fav') { const on = toggleFav(id); x.textContent = on ? '★ 取消常用' : '☆ 加到常用'; toast(on ? '已加到常用' : '已從常用移除'); paintList(); }
+      if (x.dataset.x === 'vcf') saveVcf([p], `${p.n}.vcf`);
+      if (x.dataset.x === 'edit') { bg.close(); editPerson(id); }
+    });
+  }
+
+  // ------------------------------------------------------------------ 新增、編輯（管理者）
+  const FIELDS = [['n', '姓名 *', 'text', ''], ['t', '職稱', 'text', '例：主廚、店長'], ['d', '部門', 'text', '例：廚房、外場、總公司'], ['s', '門市／地點', 'text', '例：碧水堂1號店'],
+    ['m', '手機', 'tel', '0912-345-678'], ['m2', '手機 2', 'tel', ''], ['tel', '市話', 'tel', '02-2211-3344'], ['ext', '分機', 'tel', ''], ['line', 'LINE ID', 'text', ''], ['mail', 'Email', 'email', ''], ['note', '備註', 'area', '']];
+  function editPerson(id) {
+    if (!isAdmin()) return;
+    const p = id ? people().find((x) => x.id === id) : null;
+    const depts = deptOrder(people()).filter((d) => d !== NONE), stores = [...new Set(people().map((x) => x.s).filter(Boolean))];
+    const f = (k) => (p ? p[k] ?? '' : k === 'd' && view.dept && view.dept !== '★' && view.dept !== NONE ? view.dept : '');
+    const bg = modal(`<h3>${p ? '編輯聯絡人' : '新增聯絡人'}</h3><form class="fg" id="pf" autocomplete="off">
+      ${FIELDS.map(([k, l, t, ph]) => (t === 'area' ? `<label class="full">${l}<textarea name="${k}" maxlength="500" placeholder="${ph}">${esc(f(k))}</textarea></label>`
+        : `<label>${l}<input name="${k}" type="${t === 'tel' ? 'tel' : t === 'email' ? 'email' : 'text'}" value="${esc(f(k))}" placeholder="${ph}" maxlength="${k === 'note' ? 500 : 60}"${k === 'd' ? ' list="dl-d"' : k === 's' ? ' list="dl-s"' : ''}${k === 'n' ? ' required' : ''}></label>`)).join('')}
+      <datalist id="dl-d">${depts.map((d) => `<option value="${esc(d)}">`).join('')}</datalist><datalist id="dl-s">${stores.map((d) => `<option value="${esc(d)}">`).join('')}</datalist>
+      </form><div class="mf">${p ? '<button class="btn danger" data-x="del">🗑 刪除</button>' : ''}<span class="sp"></span><button class="btn" data-x="close">取消</button><button class="btn pri" data-x="ok">儲存</button></div>`, true);
+    setTimeout(() => { const i = $('#pf [name=n]'); if (i && !p) i.focus(); }, 50);
+    const submit = () => {
+      const fd = new FormData($('#pf')), o = {};
+      FIELDS.forEach(([k]) => { const v = String(fd.get(k) || '').trim(); if (v) o[k] = v; });
+      if (!o.n) { toast('請輸入姓名'); $('#pf [name=n]').focus(); return; }
+      if (p && p.o != null) o.o = p.o;
+      const dup = people().find((x) => x.id !== (p && p.id) && x.n === o.n && (x.m || '') === (o.m || ''));
+      if (dup && !confirm(`已經有「${o.n}」${o.m ? '（同一支手機）' : ''}了，還是要再加一筆嗎？`)) return;
+      put('p:' + (p ? p.id : uid()), o); bg.close(); paintList(); toast(p ? '已儲存' : `已新增「${o.n}」`);
+    };
+    $('#pf').addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+    bg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); submit(); } });
+    bg.addEventListener('click', (e) => {
+      const x = e.target.closest('[data-x]'); if (!x) return;
+      if (x.dataset.x === 'ok') submit();
+      if (x.dataset.x === 'del' && confirm(`確定要刪除「${p.n}」？`)) { put('p:' + p.id, null); bg.close(); paintList(); toast('已刪除'); }
+    });
+  }
+
+  // ------------------------------------------------------------------ 公司名稱、部門順序（管理者）
+  function openSettings() {
+    const c = conf(), depts = deptOrder(people()).filter((d) => d !== NONE);
+    let ord = [...depts];
+    const bg = modal(`<h3>⚙️ 公司與部門</h3>
+      <div class="fg"><label class="full">公司名稱（顯示在標題，例：水灣企業）<input id="co" value="${esc(c.co || '')}" maxlength="30" placeholder="水灣企業"></label></div>
+      <h3 style="margin-top:16px;font-size:15px">部門順序與名稱</h3><div id="dl"></div>
+      <p class="hint">部門在新增聯絡人時直接輸入就會出現。改名會把這個部門的人一起改過去。</p>
+      ${token() ? '<p class="hint" style="margin-top:10px"><button class="btn" data-x="pull">👥 帶入系統人員</button>　把「人員與權限」裡還不在通訊錄的人加進來（只填姓名，電話再自己補）。</p>' : ''}
+      <div class="mf"><span class="sp"></span><button class="btn" data-x="close">取消</button><button class="btn pri" data-x="ok">儲存</button></div>`);
+    const ren = {};
+    const draw = () => { $('#dl', bg).innerHTML = ord.length ? ord.map((d, i) => `<div class="drow"><span>${esc(ren[d] || d)}</span><button class="btn" data-up="${i}" ${i ? '' : 'disabled'}>▲</button><button class="btn" data-dn="${i}" ${i < ord.length - 1 ? '' : 'disabled'}>▼</button><button class="btn" data-rn="${i}">改名</button></div>`).join('') : '<p class="hint">還沒有部門。</p>'; };
+    draw();
+    bg.addEventListener('click', async (e) => {
+      const u = e.target.closest('[data-up]'), d = e.target.closest('[data-dn]'), r = e.target.closest('[data-rn]'), x = e.target.closest('[data-x]');
+      if (u) { const i = +u.dataset.up; [ord[i - 1], ord[i]] = [ord[i], ord[i - 1]]; draw(); }
+      if (d) { const i = +d.dataset.dn; [ord[i + 1], ord[i]] = [ord[i], ord[i + 1]]; draw(); }
+      if (r) { const o = ord[+r.dataset.rn], n = (prompt('新的部門名稱', ren[o] || o) || '').trim().slice(0, 30); if (n && n !== o) { ren[o] = n; draw(); } }
+      if (x && x.dataset.x === 'pull') pullPeople(x);
+      if (x && x.dataset.x === 'ok') {
+        for (const p of people()) { const nd = ren[(p.d || '').trim()]; if (nd) { const o = { ...kv()['p:' + p.id], d: nd }; put('p:' + p.id, o); } }
+        put('cf:main', { ...c, co: $('#co', bg).value.trim().slice(0, 30), depts: [...new Set(ord.map((o) => ren[o] || o))] });
+        bg.close(); paint(); toast('已儲存');
+      }
+    });
+  }
+  async function pullPeople(btn) {
+    btn.disabled = true;
+    try {
+      const r = await AUTH().call('list', { token: token() });
+      if (!r.ok) throw r;
+      const have = new Set(people().map((p) => p.n)), add = (r.people || []).filter((p) => !p.off && !have.has(p.name));
+      add.forEach((p) => put('p:' + uid(), { n: p.name }));
+      toast(add.length ? `已加入 ${add.length} 位：${add.map((p) => p.name).join('、')}` : '人員都已經在通訊錄裡了', 4000);
+      paintList();
+    } catch (e) { toast((e && (e.error || e.message)) || '讀不到人員名單', 4000); }
+    btn.disabled = false;
+  }
+
+  // ------------------------------------------------------------------ 匯入（從 Excel 複製貼上，或選 CSV 檔）
+  const HEAD_MAP = { 姓名: 'n', 名字: 'n', name: 'n', 職稱: 't', 職位: 't', title: 't', 部門: 'd', 單位: 'd', dept: 'd', 門市: 's', 地點: 's', 店: 's', 門市地點: 's', 手機: 'm', 行動電話: 'm', mobile: 'm', 手機2: 'm2', 市話: 'tel', 電話: 'tel', 公司電話: 'tel', tel: 'tel', phone: 'tel', 分機: 'ext', ext: 'ext', line: 'line', lineid: 'line', email: 'mail', 電子郵件: 'mail', 信箱: 'mail', mail: 'mail', 備註: 'note', note: 'note' };
+  const ORDER = ['n', 'd', 't', 's', 'm', 'tel', 'ext', 'line', 'mail', 'note'];
+  function parseTable(text) {
+    const t = String(text || '').replace(/^\ufeff/, '').replace(/\r\n?/g, '\n');
+    const sep = t.split('\n')[0].includes('\t') ? '\t' : ',';
+    const rows = []; let row = [], cell = '', inQ = false;
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if (inQ) { if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else inQ = false; } else cell += c; continue; }
+      if (c === '"' && cell === '') inQ = true;
+      else if (c === sep) { row.push(cell); cell = ''; } else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; } else cell += c;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    const clean = rows.map((r) => r.map((x) => x.trim())).filter((r) => r.some(Boolean));
+    if (!clean.length) return [];
+    const hk = clean[0].map((h) => HEAD_MAP[norm(h).replace(/[／/]/g, '')]);
+    const hasHead = hk.filter(Boolean).length >= 2 || hk[0] === 'n';
+    const cols = hasHead ? hk : ORDER;
+    return (hasHead ? clean.slice(1) : clean).map((r) => { const o = {}; cols.forEach((k, i) => { if (k && r[i]) o[k] = r[i].slice(0, k === 'note' ? 500 : 60); }); return o; }).filter((o) => o.n);
+  }
+  function openImport() {
+    const bg = modal(`<h3>⬆ 匯入聯絡人</h3>
+      <p class="hint">在 Excel 選好整份名單（含標題列）→ 複製 → 貼到下面；或按「選擇 CSV 檔」。<br>認得的標題：姓名、部門、職稱、門市、手機、市話、分機、LINE、Email、備註。沒有標題列時照這個順序。<br>同名（而且手機相同或沒填）的人會更新資料，不會重複。</p>
+      <textarea id="imt" style="width:100%;min-height:170px;margin-top:8px" placeholder="姓名	部門	職稱	手機&#10;王小明	廚房	主廚	0912-345-678"></textarea>
+      <p class="hint" id="imn"></p>
+      <div class="mf"><label class="btn">📄 選擇 CSV 檔<input type="file" accept=".csv,.txt,text/csv" id="imf" hidden></label><span class="sp"></span><button class="btn" data-x="close">取消</button><button class="btn pri" data-x="ok" disabled>匯入</button></div>`, true);
+    const ta = $('#imt', bg), okb = $('[data-x=ok]', bg);
+    const upd = () => { const r = parseTable(ta.value); $('#imn', bg).textContent = ta.value.trim() ? (r.length ? `讀到 ${r.length} 位：${r.slice(0, 6).map((o) => o.n).join('、')}${r.length > 6 ? '…' : ''}` : '讀不到姓名，請確認有「姓名」欄') : ''; okb.disabled = !r.length; };
+    ta.addEventListener('input', upd);
+    $('#imf', bg).addEventListener('change', async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      const buf = await f.arrayBuffer();
+      let s = new TextDecoder('utf-8').decode(buf);
+      if (s.includes('\ufffd')) { try { s = new TextDecoder('big5').decode(buf); } catch (err) { /* */ } } // Excel 存的 CSV 常是 Big5
+      ta.value = s; upd();
+    });
+    okb.addEventListener('click', () => {
+      const rows = parseTable(ta.value); let add = 0, upd2 = 0;
+      const cur = people();
+      rows.forEach((o) => {
+        const ex = cur.find((p) => p.n === o.n && (!o.m || !p.m || norm(p.m) === norm(o.m)));
+        if (ex) { put('p:' + ex.id, { ...kv()['p:' + ex.id], ...o }); upd2++; } else { const id = uid() + add; put('p:' + id, o); cur.push({ ...o, id }); add++; }
+      });
+      bg.close(); paint(); toast(`已匯入：新增 ${add} 位、更新 ${upd2} 位`, 4000);
+    });
+  }
+
+  // ------------------------------------------------------------------ 匯出：CSV（Excel）、vCard（存到手機通訊錄）
+  async function saveFile(text, name, type) {
+    if (DESK) {
+      const bytes = new TextEncoder().encode(text); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      const p = await (await api()).export_file(btoa(s), name); if (p) toast('已存到：' + p, 4000); return;
+    }
+    const blob = new Blob([text], { type });
+    // 手機：用分享（iPhone 可以直接加入聯絡人）；不行就下載
+    try { const f = new File([blob], name, { type }); if (navigator.canShare && navigator.canShare({ files: [f] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  }
+  const vEsc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1');
+  // 中文姓名：第一個字當姓（複姓：歐陽、司馬…），手機通訊錄才會照姓排序
+  const FU = ['歐陽', '司馬', '上官', '諸葛', '東方', '皇甫', '尉遲', '公孫', '慕容', '長孫', '司徒', '令狐', '張簡', '范姜', '徐辜'];
+  function vN(n) {
+    const s = String(n || '').trim();
+    if (/^[一-鿿]{2,4}$/.test(s)) { const k = FU.some((f) => s.startsWith(f)) && s.length > 2 ? 2 : 1; return `N:${vEsc(s.slice(0, k))};${vEsc(s.slice(k))};;;`; }
+    return `N:;${vEsc(s)};;;`;
+  }
+  function vcf(ps) {
+    const co = (conf().co || '').trim();
+    return ps.map((p) => ['BEGIN:VCARD', 'VERSION:3.0', `FN:${vEsc(p.n)}`, vN(p.n),
+      (co || p.d) ? `ORG:${vEsc(co || p.d)}${co && p.d ? ';' + vEsc(p.d) : ''}` : '', p.t ? `TITLE:${vEsc(p.t)}` : '',
+      p.m ? `TEL;TYPE=CELL:${p.m}` : '', p.m2 ? `TEL;TYPE=CELL:${p.m2}` : '', p.tel ? `TEL;TYPE=WORK,VOICE:${p.tel}${p.ext ? ',' + p.ext : ''}` : '',
+      p.mail ? `EMAIL;TYPE=INTERNET:${p.mail}` : '', p.line ? `X-SOCIALPROFILE;TYPE=line:${vEsc(p.line)}` : '',
+      (p.s || p.ext || p.line || p.note) ? `NOTE:${vEsc([p.s, p.ext ? '分機 ' + p.ext : '', p.line ? 'LINE ' + p.line : '', p.note].filter(Boolean).join('\n'))}` : '', 'END:VCARD'].filter(Boolean).join('\r\n')).join('\r\n') + '\r\n';
+  }
+  const saveVcf = (ps, name) => saveFile(vcf(ps), name, 'text/vcard');
+  function shownList() {
+    const F = favs(); let l = people().filter((p) => match(p, view.q));
+    if (view.dept === '★') l = l.filter((p) => F.includes(p.id)); else if (view.dept) l = l.filter((p) => ((p.d || '').trim() || NONE) === view.dept);
+    return l.sort(byName);
+  }
+  function openExport() {
+    const all = people().sort(byName), sh = shownList(), d = new Date(), stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+    const part = sh.length !== all.length;
+    const bg = modal(`<h3>⬇ 匯出通訊錄</h3>
+      <p class="hint">📲 vCard（.vcf）：手機打開就能「全部加入聯絡人」（iPhone、Android 都可以）。<br>📊 CSV：用 Excel 打開、列印或備份。</p>
+      <div class="mf" style="justify-content:flex-start">
+        <button class="btn pri" data-x="v-all">📲 全部 ${all.length} 位存到手機</button>${part ? `<button class="btn" data-x="v-sh">📲 目前顯示的 ${sh.length} 位</button>` : ''}
+        ${isAdmin() ? `<button class="btn" data-x="csv">📊 匯出 CSV（Excel）</button>` : ''}</div>
+      <div class="mf"><button class="btn" data-x="close">關閉</button></div>`);
+    bg.addEventListener('click', (e) => {
+      const x = e.target.closest('[data-x]'); if (!x || x.dataset.x === 'close') return;
+      if (x.dataset.x === 'v-all') saveVcf(all, `通訊錄_${stamp}.vcf`);
+      if (x.dataset.x === 'v-sh') saveVcf(sh, `通訊錄_${stamp}.vcf`);
+      if (x.dataset.x === 'csv') {
+        const head = ['姓名', '部門', '職稱', '門市', '手機', '手機2', '市話', '分機', 'LINE', 'Email', '備註'], ks = ['n', 'd', 't', 's', 'm', 'm2', 'tel', 'ext', 'line', 'mail', 'note'];
+        const csv = '\ufeff' + [head].concat(all.map((p) => ks.map((k) => p[k] || ''))).map((l) => l.map((c) => { const s = String(c); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n');
+        saveFile(csv, `通訊錄_${stamp}.csv`, 'text/csv');
+      }
+    });
+  }
+
+  // ------------------------------------------------------------------ 快捷鍵：/ 或 Ctrl+F 搜尋
+  document.addEventListener('keydown', (e) => {
+    if ($('.modal-bg')) return;
+    if ((e.key === '/' && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f')) { e.preventDefault(); const q = $('#q'); if (q) { q.focus(); q.select(); } }
+  });
+
+  // ------------------------------------------------------------------ 啟動
+  async function init() {
+    try {
+      const raw = DESK ? await (await api()).load() : await IDB.get('db');
+      const d = raw ? (typeof raw === 'string' ? JSON.parse(raw) : raw) : null;
+      if (d && d.kv) db = d;
+    } catch (e) { /* 第一次使用 */ }
+    if (db._sync && db._sync.who && db._sync.who !== meName()) db = { kv: {} }; // 換人登入：重新從雲端拿
+    if (!isAdmin() && !db._sync) db = { kv: {} };
+    setStatus(syncLabel());
+    paint();
+    if (/^#\/new/.test(location.hash) && isAdmin()) { history.replaceState(null, '', location.pathname + location.search); editPerson(); }
+    else if (!/[?&]bg=/.test(location.search) && !matchMedia('(pointer: coarse)').matches) $('#q').focus();
+    if (token()) syncNow();
+  }
+  window.__ct = { get db() { return db; }, flush, syncNow, poll: pollSync, VERSION };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();

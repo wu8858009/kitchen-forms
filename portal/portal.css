@@ -32,7 +32,7 @@ button { font: inherit; cursor: pointer; }
   background: var(--card); border-radius: 14px; box-shadow: 0 1px 3px rgba(15, 23, 42, .08), 0 6px 18px rgba(15, 23, 42, .05);
   display: flex; flex-direction: column; overflow: hidden; border-top: 5px solid var(--c);
 }
-.card.fridge { --c: var(--fridge); } .card.dish { --c: var(--dish); } .card.meal { --c: var(--meal); } .card.prep { --c: var(--prep); } .card.sop { --c: #b45309; } .card.equip { --c: #0f766e; } .card.taxid { --c: #2563eb; } .card.mileage { --c: #16a34a; } .card.pay { --c: #8b5cf6; } .card.energy { --c: #d99900; }
+.card.fridge { --c: var(--fridge); } .card.dish { --c: var(--dish); } .card.meal { --c: var(--meal); } .card.prep { --c: var(--prep); } .card.sop { --c: #b45309; } .card.equip { --c: #0f766e; } .card.taxid { --c: #2563eb; } .card.mileage { --c: #16a34a; } .card.pay { --c: #8b5cf6; } .card.contacts { --c: #0ea5e9; } .card.energy { --c: #d99900; }
 .card-h { display: flex; align-items: center; gap: 10px; padding: 14px 16px 6px; }
 .card-h .ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-size: 22px; background: color-mix(in srgb, var(--c) 12%, #fff); }
 .card-h h2 { margin: 0; font-size: 18px; flex: 1; min-width: 0; }
@@ -253,3 +253,12 @@ body { background: radial-gradient(900px 460px at 0% 0%, rgba(37, 99, 235, .18) 
 .modal input { background: #0b1427; color: var(--ink); border-color: #2a3a57; }
 .modal .row .sec { background: #1b2840; color: #cbd5e1; }
 .modal .row .pri { background: #3b82f6; }
+
+/* 企業通訊錄卡片：常用的人一鍵撥打 */
+.ct-fav { display: flex; flex-direction: column; gap: 6px; }
+.ct-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; background: color-mix(in srgb, var(--c) 8%, var(--card-2)); border: 1px solid color-mix(in srgb, var(--c) 18%, #1e2b44); }
+.ct-n { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; overflow: hidden; }
+.ct-n b { white-space: nowrap; color: #f1f5fb; }
+.ct-n small { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-call { flex: none; font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 999px; text-decoration: none; color: #86efac; background: rgba(34, 197, 94, .12); border: 1px solid rgba(34, 197, 94, .35); font-variant-numeric: tabular-nums; cursor: pointer; }
+.ct-call:hover { background: rgba(34, 197, 94, .2); }

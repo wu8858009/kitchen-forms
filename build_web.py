@@ -1,4 +1,4 @@
-"""組裝網站：python build_web.py → site\\（首頁 + fridge\\ + dish\\ + meal\\ + prep\\ + sop\\）
+"""組裝網站：python build_web.py → site\\（首頁 + 各系統資料夾）
 
 冰箱、菜品、員工餐的網頁版直接從原本的專案資料夾複製（之後在原專案修改，重新執行這支即可同步），
 只在它們的 index.html 加上「首頁」按鈕（kitchen-nav.js）。
@@ -21,29 +21,30 @@ MODULES = {
     "taxid": VSCODE / "統編紀錄系統" / "web",
     "mileage": VSCODE / "公里及油資資紀錄系統" / "web",  # 資料夾名稱原本就是「資資」
     "pay": ROOT / "pay",  # 薪資與班表（本系統自己的）
+    "contacts": ROOT / "contacts",  # 企業通訊錄（本系統自己的）
 }
 # 原封不動放進來的系統：不套統一暗色主題、不改 iPhone 狀態列，只加「首頁」按鈕與權限檢查
 RAW = {"taxid", "mileage"}
 # 只複製網頁需要的檔案（沒列的系統整個資料夾都複製）
 ONLY = {"equip": ["index.html", "manifest.webmanifest", "sw.js", "css", "js", "icons"], "energy": ["index.html", "manifest.json", "icons"]}
 # auth.js：人員權限（沒有權限的人由 kitchen-nav.js 送回首頁）
-NAV_TAG = '<script src="../auth.js?v=18"></script>\n<script src="../kitchen-nav.js?v=21"></script>'
+NAV_TAG = '<script src="../auth.js?v=19"></script>\n<script src="../kitchen-nav.js?v=22"></script>'
 # 電腦版首頁的背景同步框架（iframe）裡沒有 pywebview：借用首頁的，並告訴電腦版程式是哪一個系統的資料
 # （要放在 <head> 最前面，比各系統自己的程式先執行）
 DESK_SHIM = (
     '<script>(function(){try{if(window.top===window||!/[?&]desktop/.test(location.search)||window.pywebview)return;'
-    'var m=(location.pathname.match(/\\/(fridge|prep|dish|sop|taxid|mileage|pay)\\//)||[])[1];if(!m)return;'
+    'var m=(location.pathname.match(/\\/(fridge|prep|dish|sop|taxid|mileage|pay|contacts)\\//)||[])[1];if(!m)return;'
     'var P=function(){return parent.pywebview&&parent.pywebview.api;};'
     'var A={load:function(){return P().load_mod(m);},save:function(t){return P().save_mod(m,t);},data_path:function(){return P().data_path_mod(m);}};'
     'var api=new Proxy(A,{get:function(t,k){if(k in t)return t[k];var p=P();return p&&p[k]?function(){return p[k].apply(p,arguments);}:undefined;}});'
     'var set=function(){if(P()&&!window.pywebview){window.pywebview={api:api};window.dispatchEvent(new Event("pywebviewready"));return true;}};'
     'if(!set()){var n=0,iv=setInterval(function(){if(set()||++n>100)clearInterval(iv);},50);}}catch(e){}})();</script>'
 )
-SHIM_MODS = {"fridge", "prep", "dish", "sop", "taxid", "mileage", "pay"}
+SHIM_MODS = {"fridge", "prep", "dish", "sop", "taxid", "mileage", "pay", "contacts"}
 # 統一暗色配色：在 <html> 標上 kf-dark kf-<系統>，再載入共用主題（要在各系統自己的樣式之後才蓋得過去）；
 # 設備管家、冰箱、菜品另外固定用它們自己的暗色模式（data-theme=dark）
 THEME_TAG = (
-    '<script>(function(){var m=(location.pathname.match(/\\/(fridge|prep|dish|meal|sop|equip|energy|pay)\\//)||[])[1]||"";'
+    '<script>(function(){var m=(location.pathname.match(/\\/(fridge|prep|dish|meal|sop|equip|energy|pay|contacts)\\//)||[])[1]||"";'
     'var d=document.documentElement;d.classList.add("kf-dark","kf-"+m);'
     'if(m==="equip"||m==="fridge"||m==="dish"){d.dataset.theme="dark";new MutationObserver(function(){if(d.dataset.theme!=="dark")d.dataset.theme="dark";})'
     '.observe(d,{attributes:true,attributeFilter:["data-theme"]});}'
