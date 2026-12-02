@@ -18,10 +18,10 @@
   const NONE = '未分部門';
   function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, ms); }
   function setStatus(s, bad) { const e = $('#status'); if (e.textContent !== s) e.textContent = s; e.classList.toggle('bad', !!bad); }
-  function modal(html, wide) {
+  function modal(html, wide, cls) {
     const bg = document.createElement('div');
-    bg.className = 'modal-bg';
-    bg.innerHTML = `<div class="modal${wide ? ' wide' : ''}">${html}</div>`;
+    bg.className = 'modal-bg' + (cls ? ' ' + cls + '-bg' : '');
+    bg.innerHTML = `<div class="modal${wide ? ' wide' : ''}${cls ? ' ' + cls : ''}">${html}</div>`;
     document.body.append(bg);
     const close = () => { bg.remove(); if (sync.pendingRender) setTimeout(rerender, 100); };
     bg.addEventListener('click', (e) => { if (e.target === bg || e.target.closest('[data-x=close]')) close(); });
@@ -316,18 +316,22 @@
   }
 
   // ------------------------------------------------------------------ 新增、編輯（管理者）
-  const FIELDS = [['n', '姓名 *', 'text', ''], ['t', '職稱', 'text', '例：主廚、店長'], ['d', '部門', 'text', '例：廚房、外場、總公司'], ['s', '門市／地點', 'text', '例：碧水堂1號店'],
-    ['m', '手機', 'tel', '0912-345-678'], ['m2', '手機 2', 'tel', ''], ['tel', '市話', 'tel', '02-2211-3344'], ['ext', '分機', 'tel', ''], ['line', 'LINE ID', 'text', ''], ['mail', 'Email', 'email', ''], ['note', '備註', 'area', '']];
+  // [欄位, 標題, 類型, 提示, 寬度（6 格裡佔幾格）, 分段標題]
+  const FIELDS = [['n', '姓名 *', 'text', '', 6, '基本資料'], ['t', '職稱', 'text', '主廚、店長', 3], ['d', '部門', 'text', '廚房、外場', 3], ['s', '門市／地點', 'text', '例：碧水堂1號店', 6],
+    ['m', '手機', 'tel', '0912-345-678', 3, '電話'], ['m2', '手機 2', 'tel', '', 3], ['tel', '市話', 'tel', '02-2211-3344', 4], ['ext', '分機', 'tel', '', 2],
+    ['line', 'LINE ID', 'text', '', 6, '其他'], ['mail', 'Email', 'email', '', 6], ['note', '備註', 'area', '', 6]];
   function editPerson(id) {
     if (!isAdmin()) return;
     const p = id ? people().find((x) => x.id === id) : null;
     const depts = deptOrder(people()).filter((d) => d !== NONE), stores = [...new Set(people().map((x) => x.s).filter(Boolean))];
     const f = (k) => (p ? p[k] ?? '' : k === 'd' && view.dept && view.dept !== '★' && view.dept !== NONE ? view.dept : '');
-    const bg = modal(`<h3>${p ? '編輯聯絡人' : '新增聯絡人'}</h3><form class="fg" id="pf" autocomplete="off">
-      ${FIELDS.map(([k, l, t, ph]) => (t === 'area' ? `<label class="full">${l}<textarea name="${k}" maxlength="500" placeholder="${ph}">${esc(f(k))}</textarea></label>`
-        : `<label>${l}<input name="${k}" type="${t === 'tel' ? 'tel' : t === 'email' ? 'email' : 'text'}" value="${esc(f(k))}" placeholder="${ph}" maxlength="${k === 'note' ? 500 : 60}"${k === 'd' ? ' list="dl-d"' : k === 's' ? ' list="dl-s"' : ''}${k === 'n' ? ' required' : ''}></label>`)).join('')}
+    // 手機：整頁的表單（上面標題列有 ✕，下面固定「儲存」）；電腦：置中的視窗
+    const bg = modal(`<div class="sh-h"><h3>${p ? '✏️ 編輯聯絡人' : '＋ 新增聯絡人'}</h3><button class="x" type="button" data-x="close" aria-label="關閉">✕</button></div>
+      <div class="sh-b"><form class="fg g6" id="pf" autocomplete="off">
+      ${FIELDS.map(([k, l, t, ph, w, sec]) => (sec ? `<div class="fs-t">${sec}</div>` : '') + (t === 'area' ? `<label class="s6">${l}<textarea name="${k}" maxlength="500" rows="2" placeholder="${ph}">${esc(f(k))}</textarea></label>`
+        : `<label class="s${w}">${l}<input name="${k}" type="${t === 'tel' ? 'tel' : t === 'email' ? 'email' : 'text'}" value="${esc(f(k))}" placeholder="${ph}" maxlength="60"${t !== 'text' || k === 'line' ? ' autocapitalize="off" autocorrect="off" spellcheck="false"' : ''}${k === 'd' ? ' list="dl-d"' : k === 's' ? ' list="dl-s"' : ''}${k === 'n' ? ' required' : ''} enterkeyhint="${k === 'mail' ? 'done' : 'next'}"></label>`)).join('')}
       <datalist id="dl-d">${depts.map((d) => `<option value="${esc(d)}">`).join('')}</datalist><datalist id="dl-s">${stores.map((d) => `<option value="${esc(d)}">`).join('')}</datalist>
-      </form><div class="mf">${p ? '<button class="btn danger" data-x="del">🗑 刪除</button>' : ''}<span class="sp"></span><button class="btn" data-x="close">取消</button><button class="btn pri" data-x="ok">儲存</button></div>`, true);
+      </form></div><div class="mf sh-f">${p ? '<button class="btn danger" data-x="del">🗑 刪除</button>' : ''}<span class="sp"></span><button class="btn cx" data-x="close">取消</button><button class="btn pri" data-x="ok">💾 儲存</button></div>`, true, 'sheet');
     setTimeout(() => { const i = $('#pf [name=n]'); if (i && !p) i.focus(); }, 50);
     const submit = () => {
       const fd = new FormData($('#pf')), o = {};
@@ -339,7 +343,13 @@
       put('p:' + (p ? p.id : uid()), o); bg.close(); paintList(); toast(p ? '已儲存' : `已新增「${o.n}」`);
     };
     $('#pf').addEventListener('submit', (e) => { e.preventDefault(); submit(); });
-    bg.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); submit(); } });
+    // Enter：跳到下一格（最後一格或 Ctrl+Enter 才儲存），手機鍵盤比較好用
+    bg.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || e.isComposing) return;
+      e.preventDefault();
+      const ins = $$('#pf input'), i = ins.indexOf(e.target);
+      if (e.ctrlKey || i < 0 || i >= ins.length - 1) submit(); else ins[i + 1].focus();
+    });
     bg.addEventListener('click', (e) => {
       const x = e.target.closest('[data-x]'); if (!x) return;
       if (x.dataset.x === 'ok') submit();
