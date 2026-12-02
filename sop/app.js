@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const U = window.KUnits;
-  const APP_VERSION = '2.13.1';
+  const APP_VERSION = '2.13.2';
   const IS_DESKTOP = /[?&]desktop=1\b/.test(location.search);
 
   const $ = (s, el = document) => el.querySelector(s);
@@ -2150,7 +2150,7 @@
     let h = pill('品項總計', items.length);
     if (day >= 0) {
       const done = items.filter(x => String(invRow(invWeek, x.id)[day * 2] || '').trim()).length;
-      const ord = items.filter(x => invOrd(invWeek, x, day)).length;
+      const ord = items.filter(x => { const v = invOrd(invWeek, x, day); return v && !/^[0０]+(\.[0０]*)?\s*\D*$/.test(v.trim()); }).length; // 訂貨填 0 不算
       h += pill('已盤點', `${done}/${items.length}`, done === items.length && done ? 'ok' : '') + pill('要訂貨', ord, 'od');
     }
     return h;
