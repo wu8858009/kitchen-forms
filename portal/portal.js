@@ -1,7 +1,7 @@
 ﻿/* 廚房專用表格系統 — 首頁儀表板：冰箱溫度、備料交接、菜品銷售、員工餐四個系統的入口與今日重點 */
 (() => {
   'use strict';
-  const VERSION = '1.25.4';
+  const VERSION = '1.25.5';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const Q = DESK ? '?desktop=1' : '';
   const $ = (s, r = document) => r.querySelector(s);
@@ -63,7 +63,7 @@
   { const c = mealCache(); if (c && c.s) { meal.s = c.s; meal.at = c.at || 0; } }
   async function fetchMeal(force) {
     const mc = mealConf();
-    if (DESK || !mc.pw || meal.loading) return;
+    if (!mc.pw || meal.loading) return;
     if (!force && Date.now() - meal.fetched < 15 * 1000) return; // 15 秒內不重複抓
     meal.loading = true;
     if (!meal.s) paintMeal(); // 已經有數字就不顯示「更新中」，背景默默更新
@@ -85,7 +85,7 @@
   function paintMeal() {
     const el = $('.card.meal');
     if (!el) return;
-    el.outerHTML = mealCard(meal.s, { error: meal.error, loading: meal.loading && !meal.s, at: meal.at, pw: !!mealConf().pw });
+    el.outerHTML = mealCard(meal.s, { error: meal.error, loading: meal.loading && !meal.s, at: meal.at, pw: !!mealConf().pw, cloud: true, exe: ((last || {}).mealInfo || {}).exe || '' });
     cardsHtml = ''; // 首頁下次比對時重新記錄
     if (window.__kitchen.summary) window.__kitchen.summary.meal = meal.s;
   }
@@ -227,7 +227,7 @@
       btns.push('<button class="btn sub" data-act="meal-pick">程式位置…</button>');
     }
     if (!s) {
-      if (DESK) body = info.exe ? '<p class="note">找不到員工餐電腦版的資料檔（meal_data.json）。按「開啟」可直接使用網頁版（資料在 Google 試算表，跟電腦版同一份）。</p>'
+      if (DESK && !info.cloud) body = info.exe ? '<p class="note">找不到員工餐電腦版的資料檔（meal_data.json）。按「開啟」可直接使用網頁版（資料在 Google 試算表，跟電腦版同一份）。</p>'
         : '<p class="note">按「開啟」使用員工餐網頁版（資料在 Google 試算表，跟電腦版同一份）。要開電腦版程式，請按「程式位置…」選擇「碧水堂員工餐.exe」。</p>';
       else body = info.loading ? '<p class="note">☁️ 正在讀取雲端資料…</p>' : info.error ? `<p class="note bad">${esc(info.error)}</p>`
         : '<p class="note">按「開啟」，第一次輸入電腦版「雲端同步」的密碼，就能在這裡記帳、看本期預算（資料跟電腦版同一份）。</p>';
@@ -241,7 +241,7 @@
         <div class="bar ${lvl}"><i style="width:${Math.min(100, s.pct * 100).toFixed(1)}%"></i></div>
         <p class="note">結算週期 ${s.range}（還有 ${s.daysLeft} 天）・預算 ${money(s.budget)}${s.reserve ? '・拜拜預扣 ' + money(s.reserve) : ''}・已用 ${(s.pct * 100).toFixed(0)}%${s.last ? '・最後記帳 ' + s.last.slice(5).replace('-', '/') : ''}</p>`;
     }
-    if (s && !DESK) {
+    if (s && info.cloud) {
       const t = info.at ? new Date(info.at) : null;
       body += info.loading ? '<p class="note">☁️ 正在更新雲端資料…</p>'
         : info.error ? `<p class="note bad">${esc(info.error)}${t ? `（目前顯示 ${t.getMonth() + 1}/${t.getDate()} ${pad(t.getHours())}:${pad(t.getMinutes())} 的資料）` : ''}</p>` : '';
@@ -625,8 +625,9 @@
     try { d = await loadLocal(); } catch (e) { d = {}; }
     last = d;
     const fs = fridgeSummary(d.fridge, now), ds = dishSummary(d.dish, now), ps = prepSummary(d.prep, now), ss = sopSummary(d.sop, now), es = equipSummary(d.equip, now), ts = taxidSummary(d.taxid), mis = mileageSummary(d.mileage, now), pys = paySummary(d.pay, now);
-    const ms = DESK ? mealSummary(d.meal, now) : meal.s;
-    const mi = DESK ? (d.mealInfo || {}) : { error: meal.error, loading: !meal.s && (meal.loading || (!meal.fetched && !!mealConf().pw)), at: meal.at, pw: !!mealConf().pw };
+    const mealCloud = !DESK || !!mealConf().pw; // 電腦版也優先用雲端（和員工餐裡看到的同一份）
+    const ms = mealCloud ? meal.s : mealSummary(d.meal, now);
+    const mi = mealCloud ? { error: meal.error, loading: !meal.s && (meal.loading || (!meal.fetched && !!mealConf().pw)), at: meal.at, pw: !!mealConf().pw, cloud: true, exe: (d.mealInfo || {}).exe || '' } : (d.mealInfo || {});
     const shop = (fs && fs.shop) || (ds && ds.shop) || '';
     // 管理者改過軟體名稱就用它；沒改過照舊（有店名時顯示「店名・廚房表格」）
     const bn = AUTH.brand(), custom = bn !== AUTH.DEF_BRAND;
