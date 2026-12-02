@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const U = window.KUnits;
-  const APP_VERSION = '2.13.2';
+  const APP_VERSION = '2.14.0';
   const IS_DESKTOP = /[?&]desktop=1\b/.test(location.search);
 
   const $ = (s, el = document) => el.querySelector(s);
@@ -2144,6 +2144,16 @@
   // 訂貨量：自己填的優先，沒填就用建議量（0 不算）
   const invOrd = (wk, x, i) => { const v = (invRow(wk, x.id)[i * 2 + 1] || '').trim(), s = invSug(wk, x, i); return v || (s && s !== '0' ? s : ''); };
   // 週次旁的品項總計：共幾項；選單日時再列已盤點、要訂貨幾項
+  // 盤點品項搜尋：品名、品號、規格都可以找；只藏列不重畫，打字不會被打斷
+  let invQ = '';
+  const invKey = x => normName([x.name, x.code, x.spec].join(' '));
+  const invMatch = x => !invQ || normName(invQ).split(/[,，、]/).some(q => q && invKey(x).includes(q));
+  function invFilter() {
+    let n = 0;
+    $$('#app .inv-table tbody tr').forEach(tr => { const q = normName(invQ), on = !q || q.split(/[,，、]/).some(w => w && tr.dataset.q.includes(w)); tr.hidden = !on; n += on; });
+    const m = $('#invQN'); if (m) m.textContent = invQ.trim() ? `找到 ${n} 項` : '';
+    const e = $('#invNone'); if (e) e.hidden = !(invQ.trim() && !n);
+  }
   function invCountHtml() {
     const items = db.inv.items.filter(invOn), day = invDayNow();
     const pill = (l, n, c = '') => `<span class="ic ${c}">${l} <b>${n}</b> 項</span>`;
@@ -2176,7 +2186,7 @@
       const a = invRow(invWeek, x.id);
       const side = ph ? `<th class="nm">${esc(x.name)}<small>${[x.unit, x.code].filter(Boolean).map(esc).join(' · ')}</small></th>`
         : `<th class="nm">${esc(x.name)}</th><td class="code"><input data-inv="${esc(x.id)}.c" value="${esc(x.code)}" autocomplete="off" placeholder="—" aria-label="${esc(x.name)} 品號"></td><td class="u">${esc(x.unit)}</td>`;
-      return `<tr>${side}${days.map(i => { const o = invSplit(x, a[i * 2]); return INV_ST.map(([k, u], n) =>
+      return `<tr data-q="${esc(invKey(x))}"${invMatch(x) ? '' : ' hidden'}>${side}${days.map(i => { const o = invSplit(x, a[i * 2]); return INV_ST.map(([k, u], n) =>
         `<td class="st ${n ? '' : 'st0'} ${i === td ? 'today' : ''}"><input data-inv="${esc(x.id)}.${i * 2}.${k}" value="${esc(o[k])}" placeholder="${u}" inputmode="decimal" autocomplete="off" aria-label="${esc(x.name)} 星期${INV_DAYS[i]}盤點 ${u}"></td>`).join('') +
         `<td class="ord ${i === td ? 'today' : ''}"><input data-inv="${esc(x.id)}.${i * 2 + 1}" value="${esc(a[i * 2 + 1] || '')}"${(h => ` placeholder="${h.ph}" title="${esc(h.tip)}"`)(invHint(invWeek, x, i))} inputmode="decimal" autocomplete="off" aria-label="${esc(x.name)} 星期${INV_DAYS[i]}訂貨"></td>`; }).join('')}</tr>`;
     }).join('');
@@ -2191,13 +2201,14 @@
         <button class="btn" data-act="inv-week" data-d="1" title="下一週">›</button>
         ${invWeek !== thisWeek ? '<button class="btn ghost" data-act="inv-week" data-d="0">回本週</button>' : ''}
         <span class="inv-count" id="invCount">${invCountHtml()}</span>
+        <span class="inv-search"><input id="invQ" type="search" value="${esc(invQ)}" placeholder="🔍 搜尋品項（品名、品號）" autocomplete="off" aria-label="搜尋盤點品項"><small id="invQN" class="muted">${invQ.trim() ? `找到 ${db.inv.items.filter(x => invOn(x) && invMatch(x)).length} 項` : ''}</small></span>
       </div>
       <div class="chips inv-days no-print">${[[-2, '今天'], [-1, '整週'], ...INV_DAYS.map((d, i) => [i, d])].map(([v, l]) => `<button class="chip ${invDay === v ? 'on' : ''} ${v === td ? 'now' : ''}" data-act="inv-day" data-v="${v}">${l}${ph && v >= 0 ? `<small>${mdOf(invDate(invWeek, v))}</small>` : ''}</button>`).join('')}</div>
       ${items.length ? `<div class="inv-wrap no-print"><table class="inv-table ${day < 0 ? 'week' : 'one'}">
         ${ph && day >= 0 ? '<colgroup><col><col class="v st"><col class="v st"><col class="v st"><col class="v"></colgroup>' : ''}
         <thead><tr class="rev"><th ${ph ? '' : 'colspan="3"'} class="nm">${ph ? (day < 0 ? '營業額' : '預估營業額') : '預估營業額（元）'}</th>${rev}</tr>
         ${ph && day >= 0 ? `<tr class="sub"><th class="nm">材料</th>${sub}</tr>` : `<tr class="days"><th rowspan="2" class="nm">材料${ph ? '' : '名稱'}</th>${ph ? '' : '<th rowspan="2" class="code">品號</th><th rowspan="2" class="u">單位</th>'}${head}</tr><tr class="sub">${sub}</tr>`}</thead>
-        <tbody>${rows}</tbody></table></div>
+        <tbody>${rows}</tbody></table><p class="empty" id="invNone"${invQ.trim() && !items.some(invMatch) ? '' : ' hidden'}>找不到「${esc(invQ)}」的品項</p></div>
         ${(h => (ph ? `<details class="hint no-print"><summary>填寫說明</summary>${h}</details>` : `<p class="hint no-print">${h}</p>`))('輸入後自動儲存；按 Enter 跳到下一個品項。盤點分<b>斤、g、包</b>三格，照實際填，可以混著填（例如 2 斤 + 300 g + 1 包），會自動加總換成品項單位；用到「包」的品項，在「編輯品項」的規格寫每包多重（例如 1kg、5斤）才算得出建議量。訂貨格會用<b class="sug-c">橘色</b>顯示建議量：隔天預估營業額 ÷ 1 萬 × 萬元使用量 − 庫存。萬元使用量在「編輯品項」填（照品項單位，和叫貨系統報表相同）；自己輸入訂貨量就以你填的為準。')}`
         : '<div class="empty no-print"><p>還沒有品項。</p><button class="btn primary" data-act="inv-items">＋ 加入品項</button></div>'}
       <div class="print-only" id="invPrint"></div>
@@ -2933,7 +2944,7 @@
     if (!t.dataset || !t.dataset.inv || e.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey) return;
     const d = e.key === 'Enter' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
     if (!d) return;
-    const k = t.dataset.inv.split('.').slice(1).join('.'), all = $$(`#app input[data-inv$=".${k}"]`), nx = all[all.indexOf(t) + (e.shiftKey && e.key === 'Enter' ? -1 : d)];
+    const k = t.dataset.inv.split('.').slice(1).join('.'), all = $$(`#app input[data-inv$=".${k}"]`).filter(el => !el.closest('tr[hidden]')), nx = all[all.indexOf(t) + (e.shiftKey && e.key === 'Enter' ? -1 : d)];
     e.preventDefault();
     if (nx) { nx.focus(); nx.select(); } else t.blur();
   });
@@ -3965,6 +3976,7 @@
 
   function onInput(t) {
     if (t.id === 'sopq') { sopFilter = t.value; updateSopList(); return; }
+    if (t.id === 'invQ') { invQ = t.value; invFilter(); const e = $('#invNone'); if (e) e.textContent = `找不到「${invQ}」的品項`; return; }
     if (t.dataset.inv && route.name === 'inv') {
       const [id, k, f] = t.dataset.inv.split('.');
       if (f) {

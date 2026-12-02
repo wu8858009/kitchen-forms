@@ -582,12 +582,17 @@ select { max-width: 100%; }
 .inv-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .inv-bar b { font-size: 1.05rem; }
 .inv-count { display: flex; gap: 6px; flex-wrap: wrap; margin-left: 8px; }
+.inv-search { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.inv-search input { width: 240px; min-height: 38px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+.inv-search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.inv-search small { white-space: nowrap; }
+.inv-table tbody tr[hidden] { display: none; }
 .inv-count .ic { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-size: .9rem; color: var(--muted); white-space: nowrap; }
 .inv-count .ic b { color: var(--fg); font-size: 1rem; font-variant-numeric: tabular-nums; }
 .inv-count .ic.ok b { color: #22c55e; }
 .inv-count .ic.od b { color: var(--accent); }
 .inv-bar .inv-count .ic b { flex: none; display: inline; }
-@media (max-width: 719px) { .inv-page .inv-bar { flex-wrap: wrap; } .inv-bar .inv-count { margin-left: 0; width: 100%; order: 9; justify-content: center; flex-wrap: nowrap; } .inv-count .ic { padding: 3px 9px; font-size: .8rem; } .inv-bar .inv-count .ic b { font-size: .92rem; } }
+@media (max-width: 719px) { .inv-page .inv-bar { flex-wrap: wrap; } .inv-bar .inv-search { order: 10; width: 100%; margin-left: 0; } .inv-search input { flex: 1; width: auto; font-size: 16px; } .inv-bar .inv-count { margin-left: 0; width: 100%; order: 9; justify-content: center; flex-wrap: nowrap; } .inv-count .ic { padding: 3px 9px; font-size: .8rem; } .inv-bar .inv-count .ic b { font-size: .92rem; } }
 .inv-wrap { overflow: auto; max-height: calc(100dvh - 250px - var(--nav-h)); border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
 .inv-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: .92rem; }
 .inv-table th, .inv-table td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 0; text-align: center; }
