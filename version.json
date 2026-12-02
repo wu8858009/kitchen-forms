@@ -1,8 +1,8 @@
 {
-  "version": "1.25.0",
-  "notes": "薪資與班表：薪資通知單、勞健保勞退自動級距、特休、假別、加班換補休",
-  "date": "2026-11-30",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.25.0/KitchenForms-1.25.0.exe",
-  "sha256": "9292aede14d52f8bb77359116dd33918552731f01d077ec01dd3f2e6c362f706",
-  "size": 22429642
+  "version": "1.25.1",
+  "notes": "廚房SOP 盤點分斤、g、包三格（SOP v2.13.0）",
+  "date": "2026-12-02",
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.25.1/KitchenForms-1.25.1.exe",
+  "sha256": "797d90dcdd3cd5effc5aff7fc2593798680ee1c689caf2a74256d451f4054578",
+  "size": 22430769
 }
