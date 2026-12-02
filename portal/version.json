@@ -1,8 +1,8 @@
 {
-  "version": "1.25.1",
-  "notes": "廚房SOP 盤點分斤、g、包三格（SOP v2.13.0）",
+  "version": "1.25.2",
+  "notes": "廚房SOP 盤點品項總計（SOP v2.13.1）",
   "date": "2026-12-02",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.25.1/KitchenForms-1.25.1.exe",
-  "sha256": "797d90dcdd3cd5effc5aff7fc2593798680ee1c689caf2a74256d451f4054578",
-  "size": 22430769
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.25.2/KitchenForms-1.25.2.exe",
+  "sha256": "730da4ce83f90e1e2a6e6afe8bf040c7254cf9097753c12e9bcadd9ea06ecd54",
+  "size": 22431543
 }
