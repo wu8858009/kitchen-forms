@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const U = window.KUnits;
-  const APP_VERSION = '2.13.0';
+  const APP_VERSION = '2.13.1';
   const IS_DESKTOP = /[?&]desktop=1\b/.test(location.search);
 
   const $ = (s, el = document) => el.querySelector(s);
@@ -2143,7 +2143,21 @@
   }
   // 訂貨量：自己填的優先，沒填就用建議量（0 不算）
   const invOrd = (wk, x, i) => { const v = (invRow(wk, x.id)[i * 2 + 1] || '').trim(), s = invSug(wk, x, i); return v || (s && s !== '0' ? s : ''); };
+  // 週次旁的品項總計：共幾項；選單日時再列已盤點、要訂貨幾項
+  function invCountHtml() {
+    const items = db.inv.items.filter(invOn), day = invDayNow();
+    const pill = (l, n, c = '') => `<span class="ic ${c}">${l} <b>${n}</b> 項</span>`;
+    let h = pill('品項總計', items.length);
+    if (day >= 0) {
+      const done = items.filter(x => String(invRow(invWeek, x.id)[day * 2] || '').trim()).length;
+      const ord = items.filter(x => invOrd(invWeek, x, day)).length;
+      h += pill('已盤點', `${done}/${items.length}`, done === items.length && done ? 'ok' : '') + pill('要訂貨', ord, 'od');
+    }
+    return h;
+  }
   function invRefreshSug() {
+    const ic = $('#invCount');
+    if (ic) ic.innerHTML = invCountHtml();
     $$('#app input[data-inv]').forEach(el => {
       const [id, k] = el.dataset.inv.split('.'), x = db.inv.items.find(y => y.id === id);
       if (x && el.dataset.inv.split('.').length === 2 && +k % 2) { const h = invHint(invWeek, x, (+k - 1) / 2); el.placeholder = h.ph; el.title = h.tip; }
@@ -2176,6 +2190,7 @@
         <b>${ph ? `${mdOf(invDate(invWeek, 0))} ～ ${mdOf(invDate(invWeek, 6))}` : `${mdOf(invDate(invWeek, 0))}（一）～ ${mdOf(invDate(invWeek, 6))}（日）`}</b>
         <button class="btn" data-act="inv-week" data-d="1" title="下一週">›</button>
         ${invWeek !== thisWeek ? '<button class="btn ghost" data-act="inv-week" data-d="0">回本週</button>' : ''}
+        <span class="inv-count" id="invCount">${invCountHtml()}</span>
       </div>
       <div class="chips inv-days no-print">${[[-2, '今天'], [-1, '整週'], ...INV_DAYS.map((d, i) => [i, d])].map(([v, l]) => `<button class="chip ${invDay === v ? 'on' : ''} ${v === td ? 'now' : ''}" data-act="inv-day" data-v="${v}">${l}${ph && v >= 0 ? `<small>${mdOf(invDate(invWeek, v))}</small>` : ''}</button>`).join('')}</div>
       ${items.length ? `<div class="inv-wrap no-print"><table class="inv-table ${day < 0 ? 'week' : 'one'}">
