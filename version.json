@@ -1,8 +1,8 @@
 {
-  "version": "1.28.0",
-  "notes": "企業通訊錄：在職／已離職與離職日期，已離職另外列出，首頁只算在職",
+  "version": "1.29.0",
+  "notes": "企業通訊錄：到職日與年資（已離職算到離職日、到職週年提示）",
   "date": "2026-12-02",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.28.0/KitchenForms-1.28.0.exe",
-  "sha256": "9eef92ba710a13186bed36cf05f168c9923c2506937d4cef768fe34ac707c507",
-  "size": 22458039
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.29.0/KitchenForms-1.29.0.exe",
+  "sha256": "53af3ba269c73c52c56f24c9e115ea2eef94bb0e0f7de9868ab6e5b6156361e1",
+  "size": 22458632
 }

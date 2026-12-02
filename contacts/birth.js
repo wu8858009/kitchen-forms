@@ -63,5 +63,19 @@
     const st = star(b), an = animal(b), nx = next(b, now);
     return { ...b, age: age(b, now), star: st.name, starSym: st.sym, animal: an.name, animalEmo: an.emo, days: nx.days, next: nx.date, turn: nx.turn };
   }
-  window.KBirth = { parse, normalize, star, animal, age, next, info };
+  // 年資：到職日到今天（已離職算到離職日），回傳 { y, m, d, months, text }；日期不對回傳 null
+  function tenure(from, to, now = new Date()) {
+    const a = parse(from);
+    if (!a) return null;
+    const b = parse(to) || { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() };
+    const A = new Date(a.y, a.m - 1, a.d), B = new Date(b.y, b.m - 1, b.d);
+    if (B < A) return { y: 0, m: 0, d: 0, months: 0, future: Math.round((A - B) / 86400000), text: '還沒到職' };
+    let months = (b.y - a.y) * 12 + (b.m - a.m);
+    if (b.d < a.d) months--;
+    const anchor = new Date(a.y, a.m - 1 + months, a.d), d = Math.round((B - anchor) / 86400000);
+    const y = Math.floor(months / 12), m = months % 12;
+    const text = months < 1 ? `${d + 1} 天` : `${y ? y + ' 年' : ''}${y && m ? ' ' : ''}${m ? m + ' 個月' : ''}`;
+    return { y, m, d, months, text };
+  }
+  window.KBirth = { parse, normalize, star, animal, age, next, info, tenure };
 })();

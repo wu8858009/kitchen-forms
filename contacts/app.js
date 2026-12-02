@@ -3,7 +3,7 @@
  * 「常用」星號只記在這台裝置（每個人自己的）。 */
 (() => {
   'use strict';
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
   const KB = window.KBirth; // birth.js：歲數、星座、生肖
   const DESK = new URLSearchParams(location.search).has('desktop');
 
@@ -321,6 +321,8 @@
       ${!p.tel ? row('分機', p.ext, cp(p.ext, '分機')) : ''}
       ${row('LINE', p.line, cp(p.line, 'LINE ID') + lineBtn(p.line))}
       ${row('Email', p.mail, cp(p.mail, 'Email') + (DESK ? '' : `<a class="ab" href="mailto:${esc(p.mail)}" title="寄信">✉️</a>`))}
+      ${(() => { const t = KB.tenure(p.hd, isLeft(p) ? p.lv : ''); if (!t) return ''; const hd = KB.parse(p.hd), td = new Date(), anniv = !isLeft(p) && t.y >= 1 && hd.m === td.getMonth() + 1 && hd.d === td.getDate();
+        return `<div class="dt-row"><span class="k">到職</span><span class="v">${ymdTxt(p.hd)}${isLeft(p) && p.lv ? ` → ${ymdTxt(p.lv)}` : ''}<span class="bd-tags"><span class="tg ten">💼 ${t.future != null ? `${t.future} 天後到職` : `年資 ${t.text}`}</span>${anniv ? `<span class="tg today">🎉 到職 ${t.y} 週年</span>` : ''}</span></span></div>`; })()}
       ${(() => { const b = KB.info(p.b); if (!b) return ''; if (isLeft(p)) return row('生日', ymdTxt(p.b)); return `<div class="dt-row"><span class="k">生日</span><span class="v">${b.y}/${String(b.m).padStart(2, '0')}/${String(b.d).padStart(2, '0')}　<b>${b.age} 歲</b>
           <span class="bd-tags"><span class="tg">${b.starSym} ${b.star}</span><span class="tg">${b.animalEmo} 屬${b.animal}</span><span class="tg ${b.days === 0 ? 'today' : b.days <= 7 ? 'soon' : ''}">${b.days === 0 ? '🎉 今天生日' : `🎂 還有 ${b.days} 天（滿 ${b.turn} 歲）`}</span></span></span></div>`; })()}
       ${p.note ? `<div class="dt-row"><span class="k">備註</span><span class="v note">${esc(p.note)}</span></div>` : ''}
@@ -343,7 +345,7 @@
 
   // ------------------------------------------------------------------ 新增、編輯（管理者）
   // [欄位, 標題, 類型, 提示, 寬度（6 格裡佔幾格）, 分段標題]
-  const FIELDS = [['n', '姓名 *', 'text', '', 6, '基本資料'], ['t', '職稱', 'text', '主廚、店長', 3], ['d', '部門', 'text', '廚房、外場', 3], ['s', '門市／地點', 'text', '碧水堂1號店', 3], ['b', '生日', 'date', '', 3], ['st', '在職狀態', 'sel', '', 3], ['lv', '離職日期', 'date', '', 3],
+  const FIELDS = [['n', '姓名 *', 'text', '', 6, '基本資料'], ['t', '職稱', 'text', '主廚、店長', 3], ['d', '部門', 'text', '廚房、外場', 3], ['s', '門市／地點', 'text', '碧水堂1號店', 3], ['b', '生日', 'date', '', 3], ['hd', '到職日', 'date', '', 3], ['st', '在職狀態', 'sel', '', 3], ['lv', '離職日期', 'date', '', 3],
     ['m', '手機', 'tel', '0912-345-678', 3, '電話'], ['m2', '手機 2', 'tel', '', 3], ['tel', '市話', 'tel', '02-2211-3344', 4], ['ext', '分機', 'tel', '', 2],
     ['line', 'LINE ID', 'text', '', 6, '其他'], ['mail', 'Email', 'email', '', 6], ['note', '備註', 'area', '', 6]];
   function editPerson(id) {
@@ -355,7 +357,7 @@
     const bg = modal(`<div class="sh-h"><h3>${p ? '✏️ 編輯聯絡人' : '＋ 新增聯絡人'}</h3><button class="x" type="button" data-x="close" aria-label="關閉">✕</button></div>
       <div class="sh-b"><form class="fg g6" id="pf" autocomplete="off">
       ${FIELDS.map(([k, l, t, ph, w, sec]) => (sec ? `<div class="fs-t">${sec}</div>` : '') + (t === 'sel' ? `<label class="s${w}">${l}<select name="${k}"><option value="">✅ 在職</option><option value="left"${f(k) === 'left' ? ' selected' : ''}>🚪 已離職</option></select></label>` : t === 'area' ? `<label class="s6">${l}<textarea name="${k}" maxlength="500" rows="2" placeholder="${ph}">${esc(f(k))}</textarea></label>`
-        : `<label class="s${w}"${k === 'lv' && f('st') !== 'left' ? ' hidden' : ''}>${l}<input name="${k}" type="${t === 'tel' ? 'tel' : t === 'email' ? 'email' : t === 'date' ? 'date' : 'text'}" value="${esc(f(k))}" placeholder="${ph}"${t === 'date' ? ` min="1900-01-01" max="${(() => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`; })()}"` : ' maxlength="60"'}${t !== 'text' || k === 'line' ? ' autocapitalize="off" autocorrect="off" spellcheck="false"' : ''}${k === 'd' ? ' list="dl-d"' : k === 's' ? ' list="dl-s"' : ''}${k === 'n' ? ' required' : ''} enterkeyhint="${k === 'mail' ? 'done' : 'next'}"></label>`)).join('')}
+        : `<label class="s${w}"${k === 'lv' && f('st') !== 'left' ? ' hidden' : ''}>${l}<input name="${k}" type="${t === 'tel' ? 'tel' : t === 'email' ? 'email' : t === 'date' ? 'date' : 'text'}" value="${esc(f(k))}" placeholder="${ph}"${t === 'date' && k === 'hd' ? ' min="1950-01-01"' : t === 'date' ? ` min="1900-01-01" max="${(() => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`; })()}"` : ' maxlength="60"'}${t !== 'text' || k === 'line' ? ' autocapitalize="off" autocorrect="off" spellcheck="false"' : ''}${k === 'd' ? ' list="dl-d"' : k === 's' ? ' list="dl-s"' : ''}${k === 'n' ? ' required' : ''} enterkeyhint="${k === 'mail' ? 'done' : 'next'}"></label>`)).join('')}
       <datalist id="dl-d">${depts.map((d) => `<option value="${esc(d)}">`).join('')}</datalist><datalist id="dl-s">${stores.map((d) => `<option value="${esc(d)}">`).join('')}</datalist>
       </form></div><div class="mf sh-f">${p ? '<button class="btn danger" data-x="del">🗑 刪除</button>' : ''}<span class="sp"></span><button class="btn cx" data-x="close">取消</button><button class="btn pri" data-x="ok">💾 儲存</button></div>`, true, 'sheet');
     setTimeout(() => { const i = $('#pf [name=n]'); if (i && !p) i.focus(); }, 50);
@@ -370,6 +372,8 @@
       FIELDS.forEach(([k]) => { const v = String(fd.get(k) || '').trim(); if (v) o[k] = v; });
       if (o.b && !KB.parse(o.b)) { toast('生日格式不對'); return; }
       if (o.st !== 'left') { delete o.st; delete o.lv; }
+      if (o.hd && !KB.parse(o.hd)) { toast('到職日格式不對'); return; }
+      if (o.hd && o.lv && o.lv < o.hd) { toast('離職日期不能早於到職日'); return; }
       if (!o.n) { toast('請輸入姓名'); $('#pf [name=n]').focus(); return; }
       if (p && p.o != null) o.o = p.o;
       const dup = people().find((x) => x.id !== (p && p.id) && x.n === o.n && (x.m || '') === (o.m || ''));
@@ -431,8 +435,10 @@
   }
 
   // ------------------------------------------------------------------ 匯入（從 Excel 複製貼上，或選 CSV 檔）
-  const HEAD_MAP = { 狀態: 'st', 在職狀態: 'st', 在職: 'st', 離職日期: 'lv', 離職日: 'lv', 生日: 'b', 出生日期: 'b', 出生年月日: 'b', birthday: 'b', 姓名: 'n', 名字: 'n', name: 'n', 職稱: 't', 職位: 't', title: 't', 部門: 'd', 單位: 'd', dept: 'd', 門市: 's', 地點: 's', 店: 's', 門市地點: 's', 手機: 'm', 行動電話: 'm', mobile: 'm', 手機2: 'm2', 市話: 'tel', 電話: 'tel', 公司電話: 'tel', tel: 'tel', phone: 'tel', 分機: 'ext', ext: 'ext', line: 'line', lineid: 'line', email: 'mail', 電子郵件: 'mail', 信箱: 'mail', mail: 'mail', 備註: 'note', note: 'note' };
+  const HEAD_MAP = { 到職日: 'hd', 到職日期: 'hd', 到職: 'hd', 入職日: 'hd', 報到日: 'hd', 狀態: 'st', 在職狀態: 'st', 在職: 'st', 離職日期: 'lv', 離職日: 'lv', 生日: 'b', 出生日期: 'b', 出生年月日: 'b', birthday: 'b', 姓名: 'n', 名字: 'n', name: 'n', 職稱: 't', 職位: 't', title: 't', 部門: 'd', 單位: 'd', dept: 'd', 門市: 's', 地點: 's', 店: 's', 門市地點: 's', 手機: 'm', 行動電話: 'm', mobile: 'm', 手機2: 'm2', 市話: 'tel', 電話: 'tel', 公司電話: 'tel', tel: 'tel', phone: 'tel', 分機: 'ext', ext: 'ext', line: 'line', lineid: 'line', email: 'mail', 電子郵件: 'mail', 信箱: 'mail', mail: 'mail', 備註: 'note', note: 'note' };
   const ORDER = ['n', 'd', 't', 's', 'm', 'tel', 'ext', 'line', 'mail', 'note', 'b'];
+  // 到職日可以是未來的日期（KB.normalize 不收未來日期，這裡另外處理）
+  const normHire = (v) => KB.normalize(v) || (() => { const t = String(v || '').trim().match(/^(\d{2,4})\s*[./\-年]\s*(\d{1,2})\s*[./\-月]\s*(\d{1,2})/); if (!t) return ''; let y = +t[1]; if (y < 1000) y += 1911; const r = `${y}-${pad(+t[2])}-${pad(+t[3])}`; return KB.parse(r) ? r : ''; })();
   function parseTable(text) {
     const t = String(text || '').replace(/^\ufeff/, '').replace(/\r\n?/g, '\n');
     const sep = t.split('\n')[0].includes('\t') ? '\t' : ',';
@@ -449,11 +455,11 @@
     const hk = clean[0].map((h) => HEAD_MAP[norm(h).replace(/[／/]/g, '')]);
     const hasHead = hk.filter(Boolean).length >= 2 || hk[0] === 'n';
     const cols = hasHead ? hk : ORDER;
-    return (hasHead ? clean.slice(1) : clean).map((r) => { const o = {}; cols.forEach((k, i) => { if (k && r[i]) o[k] = r[i].slice(0, k === 'note' ? 500 : 60); }); if (o.b) { o.b = KB.normalize(o.b); if (!o.b) delete o.b; } if (o.lv) { o.lv = KB.normalize(o.lv); if (!o.lv) delete o.lv; } if ('st' in o) { if (/離|否|left/i.test(o.st)) o.st = 'left'; else { delete o.st; if (!o.lv) o.st = ''; } } if (o.lv && !o.st) o.st = 'left'; return o; }).filter((o) => o.n);
+    return (hasHead ? clean.slice(1) : clean).map((r) => { const o = {}; cols.forEach((k, i) => { if (k && r[i]) o[k] = r[i].slice(0, k === 'note' ? 500 : 60); }); if (o.b) { o.b = KB.normalize(o.b); if (!o.b) delete o.b; } if (o.lv) { o.lv = KB.normalize(o.lv); if (!o.lv) delete o.lv; } if (o.hd) { o.hd = normHire(o.hd); if (!o.hd) delete o.hd; } if ('st' in o) { if (/離|否|left/i.test(o.st)) o.st = 'left'; else { delete o.st; if (!o.lv) o.st = ''; } } if (o.lv && !o.st) o.st = 'left'; return o; }).filter((o) => o.n);
   }
   function openImport() {
     const bg = modal(`<h3>⬆ 匯入聯絡人</h3>
-      <p class="hint">在 Excel 選好整份名單（含標題列）→ 複製 → 貼到下面；或按「選擇 CSV 檔」。<br>認得的標題：姓名、部門、職稱、門市、手機、市話、分機、LINE、Email、備註、生日（1990/5/12、民國 79/5/12 都可以）、狀態（在職／離職）、離職日期。沒有標題列時照這個順序。<br>同名（而且手機相同或沒填）的人會更新資料，不會重複。</p>
+      <p class="hint">在 Excel 選好整份名單（含標題列）→ 複製 → 貼到下面；或按「選擇 CSV 檔」。<br>認得的標題：姓名、部門、職稱、門市、手機、市話、分機、LINE、Email、備註、生日（1990/5/12、民國 79/5/12 都可以）、到職日、狀態（在職／離職）、離職日期。沒有標題列時照這個順序。<br>同名（而且手機相同或沒填）的人會更新資料，不會重複。</p>
       <textarea id="imt" style="width:100%;min-height:170px;margin-top:8px" placeholder="姓名	部門	職稱	手機&#10;王小明	廚房	主廚	0912-345-678"></textarea>
       <p class="hint" id="imn"></p>
       <div class="mf"><label class="btn">📄 選擇 CSV 檔<input type="file" accept=".csv,.txt,text/csv" id="imf" hidden></label><span class="sp"></span><button class="btn" data-x="close">取消</button><button class="btn pri" data-x="ok" disabled>匯入</button></div>`, true);
@@ -525,8 +531,8 @@
       if (x.dataset.x === 'v-all') saveVcf(all, `通訊錄_${stamp}.vcf`);
       if (x.dataset.x === 'v-sh') saveVcf(sh, `通訊錄_${stamp}.vcf`);
       if (x.dataset.x === 'csv') {
-        const head = ['姓名', '部門', '職稱', '門市', '手機', '手機2', '市話', '分機', 'LINE', 'Email', '備註', '生日', '狀態', '離職日期'], ks = ['n', 'd', 't', 's', 'm', 'm2', 'tel', 'ext', 'line', 'mail', 'note', 'b', 'st', 'lv'];
-        const csv = '\ufeff' + [head].concat(every.map((p) => ks.map((k) => (k === 'st' ? (isLeft(p) ? '離職' : '在職') : p[k] || '')))).map((l) => l.map((c) => { const s = String(c); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n');
+        const head = ['姓名', '部門', '職稱', '門市', '手機', '手機2', '市話', '分機', 'LINE', 'Email', '備註', '生日', '到職日', '年資', '狀態', '離職日期'], ks = ['n', 'd', 't', 's', 'm', 'm2', 'tel', 'ext', 'line', 'mail', 'note', 'b', 'hd', 'ten', 'st', 'lv'];
+        const csv = '\ufeff' + [head].concat(every.map((p) => ks.map((k) => (k === 'st' ? (isLeft(p) ? '離職' : '在職') : k === 'ten' ? ((KB.tenure(p.hd, isLeft(p) ? p.lv : '') || {}).text || '') : p[k] || '')))).map((l) => l.map((c) => { const s = String(c); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n');
         saveFile(csv, `通訊錄_${stamp}.csv`, 'text/csv');
       }
     });
