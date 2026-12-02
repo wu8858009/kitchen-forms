@@ -1,7 +1,7 @@
 ﻿/* 廚房專用表格系統 — 首頁儀表板：冰箱溫度、備料交接、菜品銷售、員工餐四個系統的入口與今日重點 */
 (() => {
   'use strict';
-  const VERSION = '1.27.0';
+  const VERSION = '1.28.0';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const Q = DESK ? '?desktop=1' : '';
   const $ = (s, r = document) => r.querySelector(s);
@@ -428,7 +428,7 @@
     if (!db || !db.kv) return null;
     const s = AUTH.get(), me = s && s.me ? s.me.name : '';
     if (db._sync && db._sync.who && me && db._sync.who !== me) return null; // 上一個人的資料
-    const ps = Object.entries(db.kv).filter(([k, v]) => k.startsWith('p:') && v && v.n).map(([k, v]) => ({ ...v, id: k.slice(2) }));
+    const ps = Object.entries(db.kv).filter(([k, v]) => k.startsWith('p:') && v && v.n && v.st !== 'left').map(([k, v]) => ({ ...v, id: k.slice(2) })); // 已離職的不算
     let F = []; try { F = JSON.parse(ctFav || '[]') || []; } catch (e) { F = []; }
     const fav = F.map((id) => ps.find((p) => p.id === id)).filter(Boolean).slice(0, 6);
     const co = ((db.kv['cf:main'] || {}).co || '').trim();

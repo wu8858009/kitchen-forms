@@ -1,8 +1,8 @@
 {
-  "version": "1.27.0",
-  "notes": "企業通訊錄：生日欄，自動算歲數、星座、生肖，本月壽星、首頁近期生日",
+  "version": "1.28.0",
+  "notes": "企業通訊錄：在職／已離職與離職日期，已離職另外列出，首頁只算在職",
   "date": "2026-12-02",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.27.0/KitchenForms-1.27.0.exe",
-  "sha256": "6f3c8995be4a657dae6778619cced436d09ecd4efa4045b874566b722407aae3",
-  "size": 22455819
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.28.0/KitchenForms-1.28.0.exe",
+  "sha256": "9eef92ba710a13186bed36cf05f168c9923c2506937d4cef768fe34ac707c507",
+  "size": 22458039
 }
