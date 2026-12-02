@@ -1,8 +1,8 @@
 {
-  "version": "1.25.3",
-  "notes": "廚房SOP 要訂貨不計 0（SOP v2.13.2）",
+  "version": "1.25.4",
+  "notes": "廚房SOP 盤點品項搜尋（SOP v2.14.0）",
   "date": "2026-12-02",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.25.3/KitchenForms-1.25.3.exe",
-  "sha256": "42fca4bc14fbe644902e2eb68576922582bc2f90959addfa77d9566b3a57bb16",
-  "size": 22431020
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.25.4/KitchenForms-1.25.4.exe",
+  "sha256": "bd63c6e7af2ea6b5fa8966b8b7eb125a458cbdd3ffd4443413583f8ff8f96b13",
+  "size": 22432147
 }
