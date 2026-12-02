@@ -1,8 +1,8 @@
 {
-  "version": "1.26.1",
-  "notes": "企業通訊錄：手機上新增／編輯聯絡人改成整頁表單，儲存鈕固定在下面",
+  "version": "1.27.0",
+  "notes": "企業通訊錄：生日欄，自動算歲數、星座、生肖，本月壽星、首頁近期生日",
   "date": "2026-12-02",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.26.1/KitchenForms-1.26.1.exe",
-  "sha256": "202203847f1cbbf8ac3da8c49245881ab1a5449b977e1329ad8f16ddaa00d8b4",
-  "size": 22453051
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.27.0/KitchenForms-1.27.0.exe",
+  "sha256": "6f3c8995be4a657dae6778619cced436d09ecd4efa4045b874566b722407aae3",
+  "size": 22455819
 }

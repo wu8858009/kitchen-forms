@@ -1,7 +1,7 @@
 ﻿/* 廚房專用表格系統 — 首頁儀表板：冰箱溫度、備料交接、菜品銷售、員工餐四個系統的入口與今日重點 */
 (() => {
   'use strict';
-  const VERSION = '1.26.1';
+  const VERSION = '1.27.0';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const Q = DESK ? '?desktop=1' : '';
   const $ = (s, r = document) => r.querySelector(s);
@@ -432,7 +432,11 @@
     let F = []; try { F = JSON.parse(ctFav || '[]') || []; } catch (e) { F = []; }
     const fav = F.map((id) => ps.find((p) => p.id === id)).filter(Boolean).slice(0, 6);
     const co = ((db.kv['cf:main'] || {}).co || '').trim();
-    return { n: ps.length, depts: new Set(ps.map((p) => (p.d || '').trim()).filter(Boolean)).size, fav, favN: F.filter((id) => ps.some((p) => p.id === id)).length, co };
+    // 7 天內生日（今天的排最前面）
+    const KB = window.KBirth;
+    const bd = KB ? ps.map((p) => ({ p, b: KB.info(p.b) })).filter((x) => x.b && x.b.days <= 7).sort((a, b) => a.b.days - b.b.days || String(a.p.n).localeCompare(String(b.p.n), 'zh-Hant'))
+      .map(({ p, b }) => ({ n: p.n, d: p.d || '', days: b.days, m: b.m, dd: b.d, age: b.days === 0 ? b.age : b.turn })) : [];
+    return { n: ps.length, depts: new Set(ps.map((p) => (p.d || '').trim()).filter(Boolean)).size, fav, favN: F.filter((id) => ps.some((p) => p.id === id)).length, co, bd };
   }
   function contactsCard(s) {
     const admin = !AUTH.on || AUTH.isAdmin();
@@ -448,6 +452,7 @@
     else {
       body = `<div class="kpis"><div class="kpi"><div class="l">聯絡人</div><div class="v">${s.n}<small> 位</small></div></div>
           <div class="kpi"><div class="l">部門</div><div class="v">${s.depts}<small> 個</small></div></div></div>`
+        + (s.bd.length ? `<div class="ct-bd">${s.bd.map((x) => `<a class="ct-bdr ${x.days === 0 ? 'today' : ''}" href="contacts/index.html${Q}#/bday" data-mod="contacts"><span>🎂 <b>${esc(x.n)}</b>${x.d ? `<small>${esc(x.d)}</small>` : ''}</span><em>${x.days === 0 ? `今天生日・${x.age} 歲 🎉` : `${x.m}/${x.dd}（${x.days === 1 ? '明天' : x.days + ' 天後'}）滿 ${x.age} 歲`}</em></a>`).join('')}</div>` : '')
         + (s.fav.length ? `<div class="ct-fav">${s.fav.map((p) => `<div class="ct-row"><span class="ct-n"><b>${esc(p.n)}</b><small>${esc([p.t, p.d].filter(Boolean).join('・'))}</small></span>${call(p)}</div>`).join('')}</div>`
           : '<p class="note">點開聯絡人按「☆ 加到常用」，常打的人就會顯示在這裡，一鍵撥打。</p>');
     }
@@ -474,6 +479,8 @@
     if (so && so.sched) p.push(pill('sop', '📖', '今日行程', `${so.schedDone}/${so.sched}`, so.schedDone >= so.sched ? 'ok' : ''));
     const e = S.equip;
     if (e && e.users) p.push(pill('equip', '🔧', '設備保養', e.overdue ? `${e.overdue} 項逾期` : e.soon ? `${e.soon} 項快到` : '都正常', e.overdue ? 'bad' : e.soon ? 'warn' : 'ok'));
+    const ct = S.contacts, bt = ct && ct.bd ? ct.bd.filter((x) => x.days === 0) : [];
+    if (bt.length) p.push(pill('contacts', '🎂', '今天壽星', bt.map((x) => x.n).join('、'), 'bd'));
     const pills = p.filter(Boolean);
     return `<div class="hero-t"><div><h1>${hi}${name ? '，' + esc(name) : ''} <span class="wave">👋</span></h1>
         <p>${now.getMonth() + 1} 月 ${now.getDate()} 日　星期${WD[now.getDay()]}${pills.length ? '　・　今天的重點' : ''}</p></div></div>
@@ -677,7 +684,7 @@
     cards.forEach((c, i) => { c[2] = at(c[0], i); }); cards.sort((a, b) => a[2] - b[2]);
     const html = cards.map(([, f]) => f()).join('')
       || `<div class="no-perm">🔒 你目前沒有任何系統的權限。<br>請管理者在「人員與權限」幫你勾選可以使用的系統。</div>`;
-    const hh = heroHtml(now, { fridge: fs, prep: ps, dish: ds, meal: ms, sop: ss, equip: es });
+    const hh = heroHtml(now, { fridge: fs, prep: ps, dish: ds, meal: ms, sop: ss, equip: es, contacts: cts });
     const hero = $('#hero');
     if (hero && heroCache !== hh) { hero.innerHTML = hh; hero.hidden = false; heroCache = hh; }
     // 只有內容真的變了才重畫（沒改資料就不會閃一下）
