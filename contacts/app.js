@@ -3,7 +3,8 @@
  * 「常用」星號只記在這台裝置（每個人自己的）。 */
 (() => {
   'use strict';
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
+  const KB = window.KBirth; // birth.js：歲數、星座、生肖
   const DESK = new URLSearchParams(location.search).has('desktop');
 
   // ------------------------------------------------------------------ 工具
@@ -189,7 +190,10 @@
 
   // ------------------------------------------------------------------ 搜尋：每個字都要找得到；電話可以只打數字（不管有沒有 - 或空白）
   const norm = (s) => String(s ?? '').toLowerCase().replace(/[\s\-－()（）]/g, '');
-  const keyOf = (p) => norm([p.n, p.d, p.t, p.s, p.line, p.mail, p.note, p.m, p.tel, p.ext, p.m2].join(' '));
+  const keyOf = (p) => { const b = KB.info(p.b); return norm([p.n, p.d, p.t, p.s, p.line, p.mail, p.note, p.m, p.tel, p.ext, p.m2, b ? `${b.star} 屬${b.animal}` : ''].join(' ')); };
+  // 本月壽星（照日期排）
+  const MON = () => new Date().getMonth() + 1;
+  const isBdMonth = (p) => { const b = KB.parse(p.b); return !!b && b.m === MON(); };
   function match(p, q) {
     const ws = String(q || '').trim().split(/\s+/).filter(Boolean);
     if (!ws.length) return true;
@@ -206,6 +210,7 @@
   // ------------------------------------------------------------------ 畫面
   const view = { q: new URLSearchParams(location.search).get('q') || '', dept: '' };
   if (/^#\/fav/.test(location.hash)) view.dept = '★';
+  if (/^#\/bday/.test(location.hash)) view.dept = '🎂';
   function title() { const co = (conf().co || '').trim(); return co ? `${co} 通訊錄` : '企業通訊錄'; }
   function paint() {
     const t = title(); if ($('#title').textContent !== t) $('#title').textContent = t; if (document.title !== t) document.title = t;
@@ -230,25 +235,27 @@
     $('#qclr').hidden = !q;
     const hit = all.filter((p) => match(p, q));
     const depts = deptOrder(all), cnt = (d) => hit.filter((p) => ((p.d || '').trim() || NONE) === d).length;
-    const favN = hit.filter((p) => F.includes(p.id)).length;
-    if (view.dept && view.dept !== '★' && !depts.includes(view.dept)) view.dept = '';
+    const favN = hit.filter((p) => F.includes(p.id)).length, bdN = hit.filter(isBdMonth).length, anyBd = all.some((p) => KB.parse(p.b));
+    if (view.dept && view.dept !== '★' && view.dept !== '🎂' && !depts.includes(view.dept)) view.dept = '';
     $('#chips').innerHTML = [`<button class="chip ${!view.dept ? 'on' : ''}" data-dept="">全部 <b>${hit.length}</b></button>`,
       `<button class="chip ${view.dept === '★' ? 'on' : ''}" data-dept="★">★ 常用 <b>${favN}</b></button>`,
+      anyBd || view.dept === '🎂' ? `<button class="chip bd ${view.dept === '🎂' ? 'on' : ''}" data-dept="🎂">🎂 ${MON()} 月壽星 <b>${bdN}</b></button>` : '',
       ...depts.map((d) => `<button class="chip ${view.dept === d ? 'on' : ''}" data-dept="${esc(d)}">${esc(d)} <b>${cnt(d)}</b></button>`)].join('');
     const adm = $('#adm');
     adm.innerHTML = isAdmin() ? `<button class="btn pri" data-a="new">＋ 新增<span class="lg">聯絡人</span></button><button class="btn" data-a="import">⬆ 匯入</button><button class="btn" data-a="export">⬇ 匯出</button><button class="btn gear" data-a="settings" title="公司與部門">⚙️<span class="lg"> 公司與部門</span></button>`
       : `<button class="btn" data-a="export">⬇ 存到手機通訊錄</button>`;
     let list = hit;
     if (view.dept === '★') list = list.filter((p) => F.includes(p.id));
+    else if (view.dept === '🎂') list = list.filter(isBdMonth);
     else if (view.dept) list = list.filter((p) => ((p.d || '').trim() || NONE) === view.dept);
     let h;
     if (!all.length) {
       h = `<div class="empty">📇 通訊錄還是空的。<br>${isAdmin() ? '按「＋ 新增聯絡人」一筆一筆加，或按「⬆ 匯入」從 Excel 貼上整份名單。' : token() ? '管理者還沒有建立通訊錄。' : '請先到首頁登入。'}</div>`;
     } else if (!list.length) {
-      h = `<div class="empty">${view.dept === '★' && !q ? '還沒有常用的聯絡人。<br>點開聯絡人按「☆ 加到常用」，以後在這裡和首頁一眼就找到。' : `找不到「${esc(q)}」`}</div>`;
+      h = `<div class="empty">${view.dept === '★' && !q ? '還沒有常用的聯絡人。<br>點開聯絡人按「☆ 加到常用」，以後在這裡和首頁一眼就找到。' : view.dept === '🎂' && !q ? `${MON()} 月沒有人生日。` : `找不到「${esc(q)}」`}</div>`;
     } else {
-      const groups = view.dept === '★' ? [['★ 常用', list]] : deptOrder(list).map((d) => [d, list.filter((p) => ((p.d || '').trim() || NONE) === d)]);
-      h = groups.map(([d, ps]) => `<div class="grp">${esc(d)} <small>${ps.length} 人</small></div><div class="list">${ps.sort(byName).map((p) => rowHtml(p, q, F)).join('')}</div>`).join('');
+      const groups = view.dept === '★' ? [['★ 常用', list]] : view.dept === '🎂' ? [[`🎂 ${MON()} 月壽星`, list]] : deptOrder(list).map((d) => [d, list.filter((p) => ((p.d || '').trim() || NONE) === d)]);
+      h = groups.map(([d, ps]) => `<div class="grp">${esc(d)} <small>${ps.length} 人</small></div><div class="list">${ps.sort(view.dept === '🎂' ? (a, b) => KB.parse(a.b).d - KB.parse(b.b).d || byName(a, b) : byName).map((p) => rowHtml(p, q, F)).join('')}</div>`).join('');
       if (q) h = `<p class="count">找到 ${list.length} 位</p>` + h;
     }
     $('#list').innerHTML = h;
@@ -266,11 +273,14 @@
   }
   function rowHtml(p, q, F) {
     // 依部門分組時部門已經在標題，不再重複；電話放最前面（手機畫面窄，才不會被截掉）
-    const sub = [p.m || p.tel ? (p.m || p.tel) + (p.ext && !p.m ? ` #${p.ext}` : '') : '', p.ext && p.m ? `分機 ${p.ext}` : '', view.dept === '★' ? p.d : '', p.s].filter(Boolean);
+    const bi = KB.info(p.b);
+    const sub = view.dept === '🎂' && bi ? [`${bi.m}/${bi.d}`, (bi.days === 0 || bi.days > 31 ? `${bi.age} 歲` : `滿 ${bi.turn} 歲`), `${bi.starSym} ${bi.star}`, p.d]
+      : [p.m || p.tel ? (p.m || p.tel) + (p.ext && !p.m ? ` #${p.ext}` : '') : '', p.ext && p.m ? `分機 ${p.ext}` : '', view.dept === '★' ? p.d : '', p.s].filter(Boolean);
+    const badge = bi && bi.days === 0 ? '<i class="bdg today">🎂 今天生日</i>' : bi && bi.days <= 7 ? `<i class="bdg">🎂 ${bi.days} 天後</i>` : '';
     return `<div class="pc" data-id="${esc(p.id)}">
       <div class="av" style="--c:${colorOf(p.n)}">${esc(initial(p.n))}</div>
-      <div class="pi"><div class="nm"><span>${hl(p.n, q)}</span>${p.t ? `<em class="ttl">${hl(p.t, q)}</em>` : ''}${F.includes(p.id) ? '<i class="fav">★</i>' : ''}</div>
-        <div class="sub">${sub.map((x) => hl(x, q)).join('・') || '<span class="muted">沒有電話</span>'}</div></div>
+      <div class="pi"><div class="nm"><span>${hl(p.n, q)}</span>${p.t ? `<em class="ttl">${hl(p.t, q)}</em>` : ''}${F.includes(p.id) ? '<i class="fav">★</i>' : ''}${badge}</div>
+        <div class="sub">${sub.filter(Boolean).map((x) => hl(x, q)).join('・') || '<span class="muted">沒有電話</span>'}</div></div>
       <div class="acts">${lineBtn(p.line)}${phoneBtn(p.m || p.tel, p.m ? '' : p.ext)}</div>
     </div>`;
   }
@@ -304,6 +314,8 @@
       ${!p.tel ? row('分機', p.ext, cp(p.ext, '分機')) : ''}
       ${row('LINE', p.line, cp(p.line, 'LINE ID') + lineBtn(p.line))}
       ${row('Email', p.mail, cp(p.mail, 'Email') + (DESK ? '' : `<a class="ab" href="mailto:${esc(p.mail)}" title="寄信">✉️</a>`))}
+      ${(() => { const b = KB.info(p.b); if (!b) return ''; return `<div class="dt-row"><span class="k">生日</span><span class="v">${b.y}/${String(b.m).padStart(2, '0')}/${String(b.d).padStart(2, '0')}　<b>${b.age} 歲</b>
+          <span class="bd-tags"><span class="tg">${b.starSym} ${b.star}</span><span class="tg">${b.animalEmo} 屬${b.animal}</span><span class="tg ${b.days === 0 ? 'today' : b.days <= 7 ? 'soon' : ''}">${b.days === 0 ? '🎉 今天生日' : `🎂 還有 ${b.days} 天（滿 ${b.turn} 歲）`}</span></span></span></div>`; })()}
       ${p.note ? `<div class="dt-row"><span class="k">備註</span><span class="v note">${esc(p.note)}</span></div>` : ''}
       <div class="dt-foot"><button class="btn" data-x="fav">${isFav(id) ? '★ 取消常用' : '☆ 加到常用'}</button><button class="btn" data-x="vcf">📲 存到手機通訊錄</button>
         <span class="sp"></span>${isAdmin() ? '<button class="btn" data-x="edit">✏️ 編輯</button>' : ''}<button class="btn" data-x="close">關閉</button></div>`);
@@ -317,7 +329,7 @@
 
   // ------------------------------------------------------------------ 新增、編輯（管理者）
   // [欄位, 標題, 類型, 提示, 寬度（6 格裡佔幾格）, 分段標題]
-  const FIELDS = [['n', '姓名 *', 'text', '', 6, '基本資料'], ['t', '職稱', 'text', '主廚、店長', 3], ['d', '部門', 'text', '廚房、外場', 3], ['s', '門市／地點', 'text', '例：碧水堂1號店', 6],
+  const FIELDS = [['n', '姓名 *', 'text', '', 6, '基本資料'], ['t', '職稱', 'text', '主廚、店長', 3], ['d', '部門', 'text', '廚房、外場', 3], ['s', '門市／地點', 'text', '碧水堂1號店', 3], ['b', '生日', 'date', '', 3],
     ['m', '手機', 'tel', '0912-345-678', 3, '電話'], ['m2', '手機 2', 'tel', '', 3], ['tel', '市話', 'tel', '02-2211-3344', 4], ['ext', '分機', 'tel', '', 2],
     ['line', 'LINE ID', 'text', '', 6, '其他'], ['mail', 'Email', 'email', '', 6], ['note', '備註', 'area', '', 6]];
   function editPerson(id) {
@@ -329,13 +341,14 @@
     const bg = modal(`<div class="sh-h"><h3>${p ? '✏️ 編輯聯絡人' : '＋ 新增聯絡人'}</h3><button class="x" type="button" data-x="close" aria-label="關閉">✕</button></div>
       <div class="sh-b"><form class="fg g6" id="pf" autocomplete="off">
       ${FIELDS.map(([k, l, t, ph, w, sec]) => (sec ? `<div class="fs-t">${sec}</div>` : '') + (t === 'area' ? `<label class="s6">${l}<textarea name="${k}" maxlength="500" rows="2" placeholder="${ph}">${esc(f(k))}</textarea></label>`
-        : `<label class="s${w}">${l}<input name="${k}" type="${t === 'tel' ? 'tel' : t === 'email' ? 'email' : 'text'}" value="${esc(f(k))}" placeholder="${ph}" maxlength="60"${t !== 'text' || k === 'line' ? ' autocapitalize="off" autocorrect="off" spellcheck="false"' : ''}${k === 'd' ? ' list="dl-d"' : k === 's' ? ' list="dl-s"' : ''}${k === 'n' ? ' required' : ''} enterkeyhint="${k === 'mail' ? 'done' : 'next'}"></label>`)).join('')}
+        : `<label class="s${w}">${l}<input name="${k}" type="${t === 'tel' ? 'tel' : t === 'email' ? 'email' : t === 'date' ? 'date' : 'text'}" value="${esc(f(k))}" placeholder="${ph}"${t === 'date' ? ` min="1900-01-01" max="${(() => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`; })()}"` : ' maxlength="60"'}${t !== 'text' || k === 'line' ? ' autocapitalize="off" autocorrect="off" spellcheck="false"' : ''}${k === 'd' ? ' list="dl-d"' : k === 's' ? ' list="dl-s"' : ''}${k === 'n' ? ' required' : ''} enterkeyhint="${k === 'mail' ? 'done' : 'next'}"></label>`)).join('')}
       <datalist id="dl-d">${depts.map((d) => `<option value="${esc(d)}">`).join('')}</datalist><datalist id="dl-s">${stores.map((d) => `<option value="${esc(d)}">`).join('')}</datalist>
       </form></div><div class="mf sh-f">${p ? '<button class="btn danger" data-x="del">🗑 刪除</button>' : ''}<span class="sp"></span><button class="btn cx" data-x="close">取消</button><button class="btn pri" data-x="ok">💾 儲存</button></div>`, true, 'sheet');
     setTimeout(() => { const i = $('#pf [name=n]'); if (i && !p) i.focus(); }, 50);
     const submit = () => {
       const fd = new FormData($('#pf')), o = {};
       FIELDS.forEach(([k]) => { const v = String(fd.get(k) || '').trim(); if (v) o[k] = v; });
+      if (o.b && !KB.parse(o.b)) { toast('生日格式不對'); return; }
       if (!o.n) { toast('請輸入姓名'); $('#pf [name=n]').focus(); return; }
       if (p && p.o != null) o.o = p.o;
       const dup = people().find((x) => x.id !== (p && p.id) && x.n === o.n && (x.m || '') === (o.m || ''));
@@ -397,8 +410,8 @@
   }
 
   // ------------------------------------------------------------------ 匯入（從 Excel 複製貼上，或選 CSV 檔）
-  const HEAD_MAP = { 姓名: 'n', 名字: 'n', name: 'n', 職稱: 't', 職位: 't', title: 't', 部門: 'd', 單位: 'd', dept: 'd', 門市: 's', 地點: 's', 店: 's', 門市地點: 's', 手機: 'm', 行動電話: 'm', mobile: 'm', 手機2: 'm2', 市話: 'tel', 電話: 'tel', 公司電話: 'tel', tel: 'tel', phone: 'tel', 分機: 'ext', ext: 'ext', line: 'line', lineid: 'line', email: 'mail', 電子郵件: 'mail', 信箱: 'mail', mail: 'mail', 備註: 'note', note: 'note' };
-  const ORDER = ['n', 'd', 't', 's', 'm', 'tel', 'ext', 'line', 'mail', 'note'];
+  const HEAD_MAP = { 生日: 'b', 出生日期: 'b', 出生年月日: 'b', birthday: 'b', 姓名: 'n', 名字: 'n', name: 'n', 職稱: 't', 職位: 't', title: 't', 部門: 'd', 單位: 'd', dept: 'd', 門市: 's', 地點: 's', 店: 's', 門市地點: 's', 手機: 'm', 行動電話: 'm', mobile: 'm', 手機2: 'm2', 市話: 'tel', 電話: 'tel', 公司電話: 'tel', tel: 'tel', phone: 'tel', 分機: 'ext', ext: 'ext', line: 'line', lineid: 'line', email: 'mail', 電子郵件: 'mail', 信箱: 'mail', mail: 'mail', 備註: 'note', note: 'note' };
+  const ORDER = ['n', 'd', 't', 's', 'm', 'tel', 'ext', 'line', 'mail', 'note', 'b'];
   function parseTable(text) {
     const t = String(text || '').replace(/^\ufeff/, '').replace(/\r\n?/g, '\n');
     const sep = t.split('\n')[0].includes('\t') ? '\t' : ',';
@@ -415,11 +428,11 @@
     const hk = clean[0].map((h) => HEAD_MAP[norm(h).replace(/[／/]/g, '')]);
     const hasHead = hk.filter(Boolean).length >= 2 || hk[0] === 'n';
     const cols = hasHead ? hk : ORDER;
-    return (hasHead ? clean.slice(1) : clean).map((r) => { const o = {}; cols.forEach((k, i) => { if (k && r[i]) o[k] = r[i].slice(0, k === 'note' ? 500 : 60); }); return o; }).filter((o) => o.n);
+    return (hasHead ? clean.slice(1) : clean).map((r) => { const o = {}; cols.forEach((k, i) => { if (k && r[i]) o[k] = r[i].slice(0, k === 'note' ? 500 : 60); }); if (o.b) { o.b = KB.normalize(o.b); if (!o.b) delete o.b; } return o; }).filter((o) => o.n);
   }
   function openImport() {
     const bg = modal(`<h3>⬆ 匯入聯絡人</h3>
-      <p class="hint">在 Excel 選好整份名單（含標題列）→ 複製 → 貼到下面；或按「選擇 CSV 檔」。<br>認得的標題：姓名、部門、職稱、門市、手機、市話、分機、LINE、Email、備註。沒有標題列時照這個順序。<br>同名（而且手機相同或沒填）的人會更新資料，不會重複。</p>
+      <p class="hint">在 Excel 選好整份名單（含標題列）→ 複製 → 貼到下面；或按「選擇 CSV 檔」。<br>認得的標題：姓名、部門、職稱、門市、手機、市話、分機、LINE、Email、備註、生日（1990/5/12、民國 79/5/12 都可以）。沒有標題列時照這個順序。<br>同名（而且手機相同或沒填）的人會更新資料，不會重複。</p>
       <textarea id="imt" style="width:100%;min-height:170px;margin-top:8px" placeholder="姓名	部門	職稱	手機&#10;王小明	廚房	主廚	0912-345-678"></textarea>
       <p class="hint" id="imn"></p>
       <div class="mf"><label class="btn">📄 選擇 CSV 檔<input type="file" accept=".csv,.txt,text/csv" id="imf" hidden></label><span class="sp"></span><button class="btn" data-x="close">取消</button><button class="btn pri" data-x="ok" disabled>匯入</button></div>`, true);
@@ -468,13 +481,13 @@
     return ps.map((p) => ['BEGIN:VCARD', 'VERSION:3.0', `FN:${vEsc(p.n)}`, vN(p.n),
       (co || p.d) ? `ORG:${vEsc(co || p.d)}${co && p.d ? ';' + vEsc(p.d) : ''}` : '', p.t ? `TITLE:${vEsc(p.t)}` : '',
       p.m ? `TEL;TYPE=CELL:${p.m}` : '', p.m2 ? `TEL;TYPE=CELL:${p.m2}` : '', p.tel ? `TEL;TYPE=WORK,VOICE:${p.tel}${p.ext ? ',' + p.ext : ''}` : '',
-      p.mail ? `EMAIL;TYPE=INTERNET:${p.mail}` : '', p.line ? `X-SOCIALPROFILE;TYPE=line:${vEsc(p.line)}` : '',
+      p.mail ? `EMAIL;TYPE=INTERNET:${p.mail}` : '', KB.parse(p.b) ? `BDAY:${p.b}` : '', p.line ? `X-SOCIALPROFILE;TYPE=line:${vEsc(p.line)}` : '',
       (p.s || p.ext || p.line || p.note) ? `NOTE:${vEsc([p.s, p.ext ? '分機 ' + p.ext : '', p.line ? 'LINE ' + p.line : '', p.note].filter(Boolean).join('\n'))}` : '', 'END:VCARD'].filter(Boolean).join('\r\n')).join('\r\n') + '\r\n';
   }
   const saveVcf = (ps, name) => saveFile(vcf(ps), name, 'text/vcard');
   function shownList() {
     const F = favs(); let l = people().filter((p) => match(p, view.q));
-    if (view.dept === '★') l = l.filter((p) => F.includes(p.id)); else if (view.dept) l = l.filter((p) => ((p.d || '').trim() || NONE) === view.dept);
+    if (view.dept === '★') l = l.filter((p) => F.includes(p.id)); else if (view.dept === '🎂') l = l.filter(isBdMonth); else if (view.dept) l = l.filter((p) => ((p.d || '').trim() || NONE) === view.dept);
     return l.sort(byName);
   }
   function openExport() {
@@ -491,7 +504,7 @@
       if (x.dataset.x === 'v-all') saveVcf(all, `通訊錄_${stamp}.vcf`);
       if (x.dataset.x === 'v-sh') saveVcf(sh, `通訊錄_${stamp}.vcf`);
       if (x.dataset.x === 'csv') {
-        const head = ['姓名', '部門', '職稱', '門市', '手機', '手機2', '市話', '分機', 'LINE', 'Email', '備註'], ks = ['n', 'd', 't', 's', 'm', 'm2', 'tel', 'ext', 'line', 'mail', 'note'];
+        const head = ['姓名', '部門', '職稱', '門市', '手機', '手機2', '市話', '分機', 'LINE', 'Email', '備註', '生日'], ks = ['n', 'd', 't', 's', 'm', 'm2', 'tel', 'ext', 'line', 'mail', 'note', 'b'];
         const csv = '\ufeff' + [head].concat(all.map((p) => ks.map((k) => p[k] || ''))).map((l) => l.map((c) => { const s = String(c); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n');
         saveFile(csv, `通訊錄_${stamp}.csv`, 'text/csv');
       }
