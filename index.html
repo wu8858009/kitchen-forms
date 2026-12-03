@@ -11,13 +11,14 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="portal.css?v=16">
-<link rel="stylesheet" href="auth.css?v=11">
+<script>(function(){try{var u=JSON.parse(localStorage.getItem("kitchenforms-ui")||"{}"),d=document.documentElement;if(u.theme==="light"||(u.theme==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches))d.classList.add("kf-light");var z=+u.fs||1;if(z!==1&&!/[?&]desktop/.test(location.search)&&window.matchMedia&&matchMedia("(pointer: coarse)").matches){var f=function(){var m=document.querySelector("meta[name=viewport]");if(!m)return;var a=Math.abs(+(window.orientation||0))===90,w=a?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);m.content="width="+Math.round(w/z)+", initial-scale="+z+", maximum-scale="+z+", user-scalable=no, viewport-fit=cover";};f();document.addEventListener("DOMContentLoaded",f);window.addEventListener("orientationchange",function(){setTimeout(f,80);});}}catch(x){}})();</script>
+<link rel="stylesheet" href="portal.css?v=17">
+<link rel="stylesheet" href="auth.css?v=12">
 </head>
 <body>
 <header class="top">
   <div class="brand"><img src="icons/icon-192.png" alt=""><div><b id="shop">廚房專用表格系統</b><small id="today"></small></div></div>
-  <div class="top-r"><button id="cloudbtn" class="ghost who" title="Google 雲端同步設定" aria-label="雲端同步"><span class="i">☁️</span><span class="t">同步</span></button><button id="who" class="ghost who" title="帳號"></button><button id="refresh" class="ghost" title="重新整理數字（F5）" aria-label="更新"><span class="i">⟳</span><span class="t">更新</span></button></div>
+  <div class="top-r"><button id="cloudbtn" class="ghost who" title="Google 雲端同步設定" aria-label="雲端同步"><span class="i">☁️</span><span class="t">同步</span></button><button id="who" class="ghost who" title="帳號"></button><button id="setbtn" class="ghost" title="設定：主題、字體大小、備份" aria-label="設定"><span class="i">⚙️</span><span class="t">設定</span></button><button id="refresh" class="ghost" title="重新整理數字（F5）" aria-label="更新"><span class="i">⟳</span><span class="t">更新</span></button></div>
 </header>
 <main id="app">
   <section class="hero" id="hero" hidden></section>
@@ -33,10 +34,11 @@
 <script src="taxid/taxid.js?v=1"></script>
 <script src="mileage/mileage.js?v=1"></script>
 <script src="pay/calc.js?v=3"></script>
-<script src="contacts/birth.js?v=3"></script>
+<script src="contacts/birth.js?v=4"></script>
 <script src="auth.js?v=20"></script>
-<script src="auth-ui.js?v=21"></script>
+<script src="auth-ui.js?v=22"></script>
 <script src="cloud-ui.js?v=7"></script>
-<script src="portal.js?v=47"></script>
+<script src="prefs.js?v=1"></script>
+<script src="portal.js?v=48"></script>
 </body>
 </html>

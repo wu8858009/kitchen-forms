@@ -3,7 +3,7 @@
  * 「常用」星號只記在這台裝置（每個人自己的）。 */
 (() => {
   'use strict';
-  const VERSION = '1.5.0';
+  const VERSION = '1.6.0';
   const KB = window.KBirth; // birth.js：歲數、星座、生肖
   const DESK = new URLSearchParams(location.search).has('desktop');
 
@@ -215,7 +215,25 @@
 
   // ------------------------------------------------------------------ 資料
   const kv = () => db.kv;
-  function put(k, v) { if (!isAdmin()) return; if (v == null) delete db.kv[k]; else db.kv[k] = v; save(); }
+  function put(k, v) {
+    if (!isAdmin()) return;
+    if (v == null) delete db.kv[k];
+    else { if (k.startsWith('p:')) v = withHistory(db.kv[k], v); db.kv[k] = v; }
+    save();
+  }
+  // 異動紀錄：新增、部門、職稱、門市、離職、復職（誰、什麼時候）
+  function withHistory(old, v) {
+    const hx = [...((old && old.hx) || v.hx || [])], t = new Date();
+    const at = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}`, by = meName();
+    const add = (k, a, b) => hx.push({ at, by, k, ...(a != null ? { a } : {}), ...(b != null ? { b } : {}) });
+    if (!old) add('new', null, [v.d, v.t].filter(Boolean).join('・'));
+    else {
+      ['d', 't', 's'].forEach((f) => { const a = (old[f] || '').trim(), b = (v[f] || '').trim(); if (a !== b) add(f, a, b); });
+      if (old.st !== 'left' && v.st === 'left') add('out', null, v.lv || '');
+      if (old.st === 'left' && v.st !== 'left') add('back');
+    }
+    return { ...v, hx: hx.slice(-60) };
+  }
   const conf = () => kv()['cf:main'] || {};
   const people = () => Object.entries(kv()).filter(([k, v]) => k.startsWith('p:') && v && v.n).map(([k, v]) => ({ ...v, id: k.slice(2) }));
   // 部門順序：設定裡排好的在前，其他照筆畫；沒有部門的放最後
@@ -386,6 +404,7 @@
       ${(() => { const b = KB.info(p.b); if (!b) return ''; return `<div class="dt-row"><span class="k">生日</span><span class="v">${b.y}/${String(b.m).padStart(2, '0')}/${String(b.d).padStart(2, '0')}　<b>${b.age} 歲</b>
           <span class="bd-tags"><span class="tg">${b.starSym} ${b.star}</span><span class="tg">${b.animalEmo} 屬${b.animal}</span>${isLeft(p) ? '' : `<span class="tg ${b.days === 0 ? 'today' : b.days <= 7 ? 'soon' : ''}">${b.days === 0 ? '🎉 今天生日' : `🎂 還有 ${b.days} 天（滿 ${b.turn} 歲）`}</span>`}</span></span></div>`; })()}
       ${p.note ? `<div class="dt-row"><span class="k">備註</span><span class="v note">${esc(p.note)}</span></div>` : ''}
+      ${(p.hx || []).length ? `<details class="hx"><summary>🕘 異動紀錄（${p.hx.length}）</summary><ol>${[...p.hx].reverse().map(hxLine).join('')}</ol></details>` : ''}
       <div class="dt-foot"><button class="btn" data-x="fav">${isFav(id) ? '★ 取消常用' : '☆ 加到常用'}</button><button class="btn" data-x="vcf">📲 存到手機通訊錄</button>
         <span class="sp"></span>${isAdmin() ? `<button class="btn" data-x="st">${isLeft(p) ? '↩ 恢復在職' : '🚪 設為離職'}</button><button class="btn" data-x="edit">✏️ 編輯</button>` : ''}<button class="btn" data-x="close">關閉</button></div>`);
     bg.addEventListener('click', (e) => {
@@ -400,6 +419,13 @@
         o.st = 'left'; o.lv = todayStr(); put('p:' + id, o); bg.close(); paintList(); toast(`「${p.n}」已設為離職`);
       }
     });
+  }
+  const HX_F = { d: '部門', t: '職稱', s: '門市' };
+  function hxLine(h) {
+    const v = (x) => (x ? esc(x) : '<span class="muted">（空白）</span>');
+    const what = h.k === 'new' ? `新增到通訊錄${h.b ? '（' + esc(h.b) + '）' : ''}` : h.k === 'out' ? `🚪 離職${h.b ? '（' + esc(ymdTxt(h.b)) + '）' : ''}` : h.k === 'back' ? '↩ 恢復在職'
+      : `${HX_F[h.k] || h.k}：${v(h.a)} → ${v(h.b)}`;
+    return `<li><time>${esc(ymdTxt(h.at))}</time><span>${what}</span>${h.by ? `<small>${esc(h.by)}</small>` : ''}</li>`;
   }
   const todayStr = () => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`; };
 
@@ -458,9 +484,41 @@
   }
 
   // ------------------------------------------------------------------ 公司名稱、部門順序（管理者）
-  // ------------------------------------------------------------------ 人數統計（只算在職的人；今年離職另外算）
+  // ------------------------------------------------------------------ 人數統計：統計／趨勢（近 12 個月）／名單（年資獎勵、生日禮金）
+  const MILE = [1, 3, 5, 10, 15, 20, 25, 30];
+  const csvOf = (rows) => '\ufeff' + rows.map((l) => l.map((c) => { const x = String(c ?? ''); return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; }).join(',')).join('\r\n');
   function openStats() {
-    const all = people(), act = all.filter((p) => !isLeft(p)), Y = new Date().getFullYear();
+    const all = people(), act = all.filter((p) => !isLeft(p)), now = new Date(), Y = now.getFullYear();
+    const st = { tab: 'sum', y: Y, m: now.getMonth() + 1 };
+    const bg = modal(`<div class="st-h"><h3>📊 人數統計</h3><div class="st-tabs" role="tablist"><button data-tab="sum">統計</button><button data-tab="trend">趨勢</button><button data-tab="list">名單</button></div></div>
+      <div id="stb"></div><div class="mf"><span class="sp"></span><button class="btn" data-x="close">關閉</button></div>`, true);
+    const draw = () => {
+      $$('[data-tab]', bg).forEach((t) => { t.classList.toggle('on', t.dataset.tab === st.tab); t.setAttribute('aria-selected', t.dataset.tab === st.tab); });
+      $('#stb', bg).innerHTML = st.tab === 'sum' ? statsSum(all, act, Y) : st.tab === 'trend' ? statsTrend(all, now) : statsLists(act, st);
+    };
+    draw();
+    bg.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-tab]'); if (t) { st.tab = t.dataset.tab; draw(); return; }
+      const x = e.target.closest('[data-l]'); if (!x) return;
+      const [kind, how] = x.dataset.l.split(':'), L = kind === 'an' ? annivList(act, st.y) : bdayList(act, st.m, Y);
+      if (!L.rows.length) { toast('名單是空的'); return; }
+      if (how === 'copy') copy(L.rows.map((r) => r.join('　')).join('\n'), '名單');
+      else saveFile(csvOf([L.head, ...L.rows]), `${L.file}.csv`, 'text/csv');
+    });
+    bg.addEventListener('change', (e) => { if (e.target.id === 'ly') { st.y = +e.target.value; draw(); } if (e.target.id === 'lm') { st.m = +e.target.value; draw(); } });
+    // 趨勢圖：滑過或點一下月份，顯示那個月的數字
+    const tip = (e) => {
+      const c = e.target.closest('.tr-col'); const box = c && c.closest('.tr-chart'); if (!c) return;
+      $$('.tr-col.on', box).forEach((x) => x.classList.remove('on')); c.classList.add('on');
+      const t = $('.tr-tip', box); t.innerHTML = c.dataset.tip; t.hidden = false;
+      const r = box.getBoundingClientRect(), cr = c.getBoundingClientRect();
+      t.style.left = Math.min(Math.max(cr.left - r.left + cr.width / 2 - t.offsetWidth / 2, 0), r.width - t.offsetWidth) + 'px';
+    };
+    bg.addEventListener('pointerover', tip); bg.addEventListener('click', tip);
+    bg.addEventListener('pointerleave', () => { $$('.tr-tip', bg).forEach((t) => { t.hidden = true; }); $$('.tr-col.on', bg).forEach((x) => x.classList.remove('on')); }, true);
+    return bg;
+  }
+  function statsSum(all, act, Y) {
     const tens = act.map((p) => KB.tenure(p.hd)).filter((t) => t && t.future == null);
     const ages = act.map((p) => KB.info(p.b)).filter(Boolean).map((b) => b.age);
     const fmtM = (m) => { m = Math.round(m); const y = Math.floor(m / 12), r = m % 12; return `${y ? y + ' 年' : ''}${y && r ? ' ' : ''}${r ? r + ' 個月' : ''}` || '不到 1 個月'; };
@@ -473,15 +531,71 @@
     const tm = tens.map((t) => t.months);
     const tenR = [['未滿 1 年', cnt(tm, 0, 12)], ['1–3 年', cnt(tm, 12, 36)], ['3–5 年', cnt(tm, 36, 60)], ['5–10 年', cnt(tm, 60, 120)], ['10 年以上', cnt(tm, 120, 1e9)]];
     const ageR = [['未滿 20', cnt(ages, 0, 20)], ['20–29', cnt(ages, 20, 30)], ['30–39', cnt(ages, 30, 40)], ['40–49', cnt(ages, 40, 50)], ['50–59', cnt(ages, 50, 60)], ['60 以上', cnt(ages, 60, 999)]];
-    const bars = (rows, unk) => { const mx = Math.max(1, ...rows.map((r) => r[1])); return `<div class="st-bars">${rows.map(([l, n]) => `<div class="st-r" title="${esc(l)}：${n} 人"><span class="l">${esc(l)}</span><span class="b"><i style="width:${(n / mx) * 100}%"></i></span><b>${n}</b></div>`).join('')}</div>${unk ? `<p class="hint">另有 ${unk} 人沒填${unk === 1 ? '' : ''}資料，沒算進來。</p>` : ''}`; };
+    const bars = (rows, unk) => { const mx = Math.max(1, ...rows.map((r) => r[1])); return `<div class="st-bars">${rows.map(([l, n]) => `<div class="st-r" title="${esc(l)}：${n} 人"><span class="l">${esc(l)}</span><span class="b"><i style="width:${(n / mx) * 100}%"></i></span><b>${n}</b></div>`).join('')}</div>${unk ? `<p class="hint">另有 ${unk} 人沒填資料，沒算進來。</p>` : ''}`; };
     const kpi = (l, v, u = '') => `<div class="st-k"><small>${l}</small><b>${v}</b>${u ? `<i>${u}</i>` : ''}</div>`;
-    const bg = modal(`<h3>📊 人數統計 <small class="muted">（在職 ${act.length} 人）</small></h3>
-      <div class="st-kpis">${kpi('在職', act.length, '人')}${kpi('平均年資', avgT)}${kpi('平均年齡', avgA, avgA === '—' ? '' : '歲')}${kpi(`${Y} 年到職`, inY, '人')}${kpi(`${Y} 年離職`, outY, '人')}</div>
+    return `<div class="st-kpis">${kpi('在職', act.length, '人')}${kpi('平均年資', avgT)}${kpi('平均年齡', avgA, avgA === '—' ? '' : '歲')}${kpi(`${Y} 年到職`, inY, '人')}${kpi(`${Y} 年離職`, outY, '人')}</div>
       ${act.length ? `<h4 class="st-t">各部門人數</h4>${bars(dept, 0)}
       <h4 class="st-t">年資分布</h4>${bars(tenR, act.length - tens.length)}
-      <h4 class="st-t">年齡分布</h4>${bars(ageR, act.length - ages.length)}` : '<p class="hint">還沒有在職的人。</p>'}
-      <div class="mf"><span class="sp"></span><button class="btn" data-x="close">關閉</button></div>`, true);
-    return bg;
+      <h4 class="st-t">年齡分布</h4>${bars(ageR, act.length - ages.length)}` : '<p class="hint">還沒有在職的人。</p>'}`;
+  }
+  // 近 12 個月：每月底在職人數（沒填到職日的人當作一直都在）、當月到職、當月離職
+  function trendData(all, now) {
+    const out = [];
+    for (let i = 11; i >= 0; i--) {
+      const s0 = new Date(now.getFullYear(), now.getMonth() - i, 1), e0 = i ? new Date(s0.getFullYear(), s0.getMonth() + 1, 0) : new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, S = ymd(s0), E = ymd(e0);
+      const inM = all.filter((p) => KB.parse(p.hd) && p.hd >= S && p.hd <= E).length;
+      const outM = all.filter((p) => isLeft(p) && KB.parse(p.lv) && p.lv >= S && p.lv <= E).length;
+      const head = all.filter((p) => (!KB.parse(p.hd) || p.hd <= E) && (!isLeft(p) || (KB.parse(p.lv) ? p.lv > E : false))).length;
+      out.push({ y: s0.getFullYear(), m: s0.getMonth() + 1, head, inM, outM });
+    }
+    return out;
+  }
+  function statsTrend(all, now) {
+    const T = trendData(all, now), n = T.length;
+    const mxH = Math.max(1, ...T.map((t) => t.head)), top = Math.max(5, Math.ceil(mxH * 1.15 / 5) * 5);
+    const mxB = Math.max(1, ...T.map((t) => Math.max(t.inM, t.outM))), topB = Math.max(2, Math.ceil(mxB * 1.2));
+    const x = (i) => ((i + 0.5) / n) * 100, yH = (v) => 100 - (v / top) * 100;
+    const tipOf = (t) => `<b>${t.y}/${t.m}</b>　在職 ${t.head} 人<br><i class="sw in"></i>到職 ${t.inM}　<i class="sw out"></i>離職 ${t.outM}`;
+    const cols = T.map((t) => `<div class="tr-col" data-tip="${esc(tipOf(t))}"></div>`).join('');
+    const labels = `<div class="tr-x">${T.map((t, i) => `<span>${t.m === 1 || i === 0 ? `<b>${t.y}/</b>` : ''}${t.m}</span>`).join('')}</div>`;
+    const grid = (tp) => [0, 0.5, 1].map((f) => `<div class="tr-g" style="bottom:${f * 100}%"><span>${Math.round(tp * f)}</span></div>`).join('');
+    const last = T[n - 1];
+    const line = `<div class="tr-chart"><div class="tr-plot">${grid(top)}
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${T.map((t, i) => `${x(i)},${yH(t.head)}`).join(' ')}" /></svg>
+        ${T.map((t, i) => `<i class="tr-dot${i === n - 1 ? ' last' : ''}" style="left:${x(i)}%;bottom:${100 - yH(t.head)}%"></i>`).join('')}
+        <span class="tr-lbl" style="right:0;bottom:calc(${100 - yH(last.head)}% + 10px)">${last.head} 人</span>
+        <div class="tr-cols">${cols}</div></div>${labels}<div class="tr-tip" hidden></div></div>`;
+    const bars = `<div class="tr-chart"><div class="tr-plot short">${grid(topB)}
+        <div class="tr-bars">${T.map((t) => `<div class="tr-grp"><span class="tb in" style="height:${(t.inM / topB) * 100}%">${t.inM ? `<em>${t.inM}</em>` : ''}</span><span class="tb out" style="height:${(t.outM / topB) * 100}%">${t.outM ? `<em>${t.outM}</em>` : ''}</span></div>`).join('')}</div>
+        <div class="tr-cols">${cols}</div></div>${labels}<div class="tr-tip" hidden></div></div>`;
+    const noHd = all.filter((p) => !isLeft(p) && !KB.parse(p.hd)).length;
+    return `<h4 class="st-t">在職人數（每月底）</h4>${line}
+      <h4 class="st-t">每月到職、離職</h4><div class="tr-leg"><span><i class="sw in"></i>到職</span><span><i class="sw out"></i>離職</span></div>${bars}
+      <p class="hint">滑過或點一下月份看數字。${noHd ? `有 ${noHd} 人沒填到職日，當作一直都在職。` : ''}離職沒填日期的人不算在離職數。</p>
+      <details class="tr-tbl"><summary>表格</summary><table><thead><tr><th>月份</th><th>在職</th><th>到職</th><th>離職</th></tr></thead><tbody>${T.map((t) => `<tr><td>${t.y}/${t.m}</td><td>${t.head}</td><td>${t.inM}</td><td>${t.outM}</td></tr>`).join('')}</tbody></table></details>`;
+  }
+  // 年資獎勵：那一年剛好滿 1、3、5、10… 年的在職人員
+  function annivList(act, y) {
+    const rows = act.map((p) => ({ p, h: KB.parse(p.hd) })).filter((x) => x.h && MILE.includes(y - x.h.y))
+      .sort((a, b) => (b.h.y - a.h.y) * -1 || a.h.m - b.h.m || a.h.d - b.h.d)
+      .map(({ p, h }) => [p.n, p.d || '', ymdTxt(p.hd), `${y - h.y} 年`, `${h.m}/${h.d}`]);
+    return { head: ['姓名', '部門', '到職日', '滿幾年', '週年日'], rows, file: `年資獎勵_${y}` };
+  }
+  function bdayList(act, m, Y) {
+    const rows = act.map((p) => ({ p, b: KB.parse(p.b) })).filter((x) => x.b && x.b.m === m).sort((a, b) => a.b.d - b.b.d || byName(a.p, b.p))
+      .map(({ p, b }) => [p.n, p.d || '', `${b.m}/${b.d}`, `${Y - b.y} 歲`]);
+    return { head: ['姓名', '部門', '生日', '滿幾歲'], rows, file: `生日禮金_${Y}年${m}月` };
+  }
+  function statsLists(act, st) {
+    const tbl = (L, note) => (L.rows.length ? `<table class="st-tbl"><thead><tr>${L.head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${L.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : `<p class="hint">${note}</p>`);
+    const A = annivList(act, st.y), B = bdayList(act, st.m, new Date().getFullYear()), Y = new Date().getFullYear();
+    return `<div class="ls-h"><h4 class="st-t">🏅 年資獎勵名單</h4><select id="ly">${[Y - 1, Y, Y + 1].map((y) => `<option value="${y}"${y === st.y ? ' selected' : ''}>${y} 年</option>`).join('')}</select>
+        <span class="sp"></span><button class="btn sm" data-l="an:copy">📋 複製</button><button class="btn sm" data-l="an:csv">⬇ CSV</button></div>
+      <p class="hint">那一年滿 ${MILE.join('、')} 年的在職人員（共 ${A.rows.length} 人）。</p>${tbl(A, '這一年沒有人剛好滿這些年資。')}
+      <div class="ls-h"><h4 class="st-t">🎂 生日禮金名單</h4><select id="lm">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}"${i + 1 === st.m ? ' selected' : ''}>${i + 1} 月</option>`).join('')}</select>
+        <span class="sp"></span><button class="btn sm" data-l="bd:copy">📋 複製</button><button class="btn sm" data-l="bd:csv">⬇ CSV</button></div>
+      <p class="hint">${st.m} 月生日的在職人員（共 ${B.rows.length} 人），給會計發禮金用。</p>${tbl(B, `${st.m} 月沒有人生日。`)}`;
   }
   function openSettings() {
     const c = conf(), depts = deptOrder(people()).filter((d) => d !== NONE);

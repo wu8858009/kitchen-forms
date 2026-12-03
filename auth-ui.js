@@ -263,7 +263,7 @@
     if (adm) adm.remove();
     adm = document.createElement('div');
     adm.className = 'adm';
-    adm.innerHTML = `<header class="adm-h"><button class="ghost" data-a="close">← 返回</button><h2>👥 人員與權限</h2><span class="sp"></span></header>
+    adm.innerHTML = `<header class="adm-h"><button class="ghost" data-a="close">← 返回</button><h2>👥 人員與權限</h2><span class="sp"></span><button class="ghost" data-a="log">📜 操作紀錄</button></header>
       <div class="adm-b"><p class="auth-msg">讀取中…</p></div>`;
     document.body.append(adm);
     adm.addEventListener('click', onAdmClick);
@@ -377,11 +377,42 @@
     if (!/^\d{4,8}$/.test(p.trim())) { alert('PIN 要 4～8 位數字'); return null; }
     return p.trim();
   };
+  // ------------------------------------------------------------------ 操作紀錄（管理者）：誰在什麼時候登入、改了什麼
+  const LOG_MODS = ['系統', '人員權限', '備料交接', '薪資班表', '通訊錄'];
+  async function openLog() {
+    const el = document.createElement('div');
+    el.className = 'adm kf-log';
+    el.innerHTML = `<header class="adm-h"><button class="ghost" data-l="close">← 返回</button><h2>📜 操作紀錄</h2><span class="sp"></span><button class="ghost" data-l="reload">↻ 重新整理</button></header>
+      <div class="adm-b"><div class="lg-f"><select id="lg-mod"><option value="">全部系統</option>${LOG_MODS.map((m) => `<option>${m}</option>`).join('')}</select>
+        <select id="lg-who"><option value="">全部人員</option>${people.map((p) => `<option>${esc(p.name)}</option>`).join('')}</select>
+        <input id="lg-q" type="search" placeholder="搜尋內容…" enterkeyhint="search"></div>
+        <p class="adm-tip">記錄登入、人員權限、備料交接、薪資班表、通訊錄的修改（最新的在最上面，最多顯示 300 筆）。冰箱、菜品、員工餐等有自己雲端的系統不在這裡。</p>
+        <div id="lg-list"><p class="auth-msg">讀取中…</p></div></div>`;
+    document.body.append(el);
+    const load = async () => {
+      const box = $('#lg-list', el);
+      try {
+        const r = await A.call('log', { token: A.get().token, mod: $('#lg-mod', el).value, who: $('#lg-who', el).value, q: $('#lg-q', el).value.trim(), limit: 300 });
+        if (!r.ok) throw new Error(r.error || '讀取失敗');
+        let day = '';
+        box.innerHTML = r.rows.length ? `<div class="lg-list">${r.rows.map(([t, who, mod, act, what]) => {
+          const d = String(t).slice(0, 10), hd = d !== day ? `<div class="lg-day">${esc(d.replace(/-/g, '/'))}</div>` : ''; day = d;
+          return `${hd}<div class="lg-r"><time>${esc(String(t).slice(11, 16))}</time><b>${esc(who)}</b><span class="lg-m m${LOG_MODS.indexOf(mod)}">${esc(mod)}</span><span class="lg-a">${esc(act)}</span><span class="lg-w">${esc(what)}</span></div>`;
+        }).join('')}</div><p class="adm-tip" style="margin-top:12px">共 ${r.total} 筆紀錄${r.rows.length < r.total ? `，顯示符合條件的 ${r.rows.length} 筆` : ''}。完整紀錄在試算表的「操作紀錄」分頁。</p>` : '<p class="auth-msg">沒有符合的紀錄。</p>';
+      } catch (x) { box.innerHTML = `<p class="auth-err">${esc(x.message)}</p>`; }
+    };
+    let tm = 0;
+    el.addEventListener('click', (e) => { const b = e.target.closest('[data-l]'); if (!b) return; if (b.dataset.l === 'close') el.remove(); else load(); });
+    el.addEventListener('change', (e) => { if (e.target.tagName === 'SELECT') load(); });
+    el.addEventListener('input', (e) => { if (e.target.id === 'lg-q') { clearTimeout(tm); tm = setTimeout(load, 400); } });
+    load();
+  }
   async function onAdmClick(e) {
     const b = e.target.closest('[data-a]'); if (!b) return;
     const a = b.dataset.a;
     if (a === 'close') { adm.remove(); adm = null; onChange(); return; }
     if (a === 'reload') return loadAdmin();
+    if (a === 'log') return openLog();
     const box = b.closest('[data-p]'); if (!box) return;
     const p = people.find((x) => x.name === box.dataset.p); if (!p) return;
     if (a === 'owner') {
