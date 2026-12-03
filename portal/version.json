@@ -1,8 +1,8 @@
 {
-  "version": "1.30.2",
-  "notes": "自動更新改善：停在企業通訊錄時也會自動換新版，不用再重開；電腦版每 5 分鐘檢查新版",
+  "version": "1.31.0",
+  "notes": "企業通訊錄：到職週年、試用期到期提醒（名單、🔔 提醒、首頁卡片），新增 📊 人數統計",
   "date": "2026-12-03",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.30.2/KitchenForms-1.30.2.exe",
-  "sha256": "dd15d0dced4d6e1b73d9dfbe31d8d522fe248bc9dbc72ca1733385aba6d377d9",
-  "size": 22458873
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.31.0/KitchenForms-1.31.0.exe",
+  "sha256": "14ad6102bd015853139ee213e7ac2e915fc13dae1161a3149ff267e1a913e37e",
+  "size": 22462082
 }
