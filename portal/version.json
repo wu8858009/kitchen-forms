@@ -1,8 +1,8 @@
 {
-  "version": "1.30.0",
-  "notes": "企業通訊錄：手機、市話輸入時自動加「-」（0939-974-772、02-2211-3344），匯入時自動整理；在職時不再顯示離職日期",
+  "version": "1.30.1",
+  "notes": "企業通訊錄：離職人員名單和詳細資料也顯示生日、歲數、星座、生肖",
   "date": "2026-12-03",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.30.0/KitchenForms-1.30.0.exe",
-  "sha256": "cd642a2a7b3b10a60101ff66048cfb7e115cb160eb8e54a93f91582c529c0443",
-  "size": 22460047
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.30.1/KitchenForms-1.30.1.exe",
+  "sha256": "aae871e000dce8e3dca92410c578355f5928c0d2101f77cd7d5b293dfeb9f67c",
+  "size": 22458793
 }
