@@ -169,3 +169,6 @@ textarea { resize: vertical; min-height: 70px; }
   .tools { padding-top: 10px; }
 }
 @keyframes sheet-up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+
+/* hidden 屬性要蓋過 label 的 display:flex（在職時不顯示離職日期） */
+[hidden] { display: none !important; }
