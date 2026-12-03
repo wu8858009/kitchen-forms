@@ -30,6 +30,7 @@ function makeSheet(name) {
         return R;
       },
       clearContent() { for (let i = 0; i < nr; i++) { const row = grid()[r - 1 + i]; if (row) for (let j = 0; j < nc; j++) row[c - 1 + j] = ''; } return R; },
+      getDisplayValues() { return R.getValues().map((r) => r.map((x) => String(x))); },
       setNumberFormat() { return R; },
       setFontWeight() { return R; },
       getRow: () => r, getNumRows: () => nr, getSheet: () => sheet,
@@ -41,6 +42,7 @@ function makeSheet(name) {
     getLastColumn: () => grid().reduce((mx, r) => { let n = (r || []).length; while (n > 0 && (r[n - 1] === '' || r[n - 1] == null)) n--; return Math.max(mx, n); }, 0),
     getRange: (r, c, nr = 1, nc = 1) => range(r, c, nr, nc),
     setFrozenRows() {},
+    deleteRows: (r, n) => { state.sheets[name].splice(r - 1, n); },
   };
   return sheet;
 }

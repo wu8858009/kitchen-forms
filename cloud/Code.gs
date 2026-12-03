@@ -12,10 +12,12 @@
  * 分頁「備料資料」：備料交接日誌的資料，所有裝置共用（prep_sync）。每個設定、品項、每天每一格各一列，
  * 「版本」越大越新；裝置只下載自己上次同步後有變動的列。值是 JSON，請不要手動修改。
  * 分頁「薪資班表」「通訊錄」：同樣的格式（ct_sync：企業通訊錄，有權限的人都能看，只有管理者能改）。
+ * 分頁「操作紀錄」：誰在什麼時候登入、改了人員權限、備料、薪資班表、通訊錄（只有管理者看得到；超過 6000 列自動刪掉最舊的 1000 列）。
  */
 
 const SH_PEOPLE = '人員權限';
 const SH_DEV = '登入裝置';
+const SH_LOG = '操作紀錄', LOG_HEAD = ['時間', '人員', '系統', '動作', '內容'];
 const MODS = ['fridge', 'prep', 'dish', 'meal', 'sop', 'equip', 'energy', 'taxid', 'mileage', 'pay', 'contacts'];
 const HEAD = ['姓名', '角色', '冰箱溫度', '備料交接', '菜品銷售', '員工餐', '廚房SOP', '設備管家', '水電瓦斯', '統編紀錄', '公里油資', '薪資班表', '通訊錄', '水電瓦斯權限', '水電瓦斯區域', '停用', 'PIN雜湊', '更新時間'];
 // 水電瓦斯抄表每個人能看什麼：權限（查看／編輯／完整）＋區域（用「、」分開，空白＝全部區域）
@@ -44,13 +46,14 @@ function doPost(e) {
     if (a === 'prep_rev') return out_(withMe_(q, (me) => (me.role === 'admin' || me.perms.prep ? { ok: true, rev: Number(PropertiesService.getScriptProperties().getProperty('PREP_REV') || 0) } : { ok: false, code: 'perm', error: '你沒有備料交接日誌的權限' })));
     if (a === 'list') return out_(withAdmin_(q, () => ({ ok: true, people: people_().map(pub_), sheet: SpreadsheetApp.getActive().getUrl() })));
     if (a === 'energy_ticket') return out_(withMe_(q, (me) => energyTicket_(me)));
+    if (a === 'log') return out_(withAdmin_(q, () => logRead_(q)));
     if (a === 'pay_rev') return out_(withMe_(q, (me) => (me.role === 'admin' || me.perms.pay ? { ok: true, rev: Number(PropertiesService.getScriptProperties().getProperty('PAY_REV') || 0) } : { ok: false, code: 'perm', error: '你沒有薪資與班表的權限' })));
     if (a === 'ct_rev') return out_(withMe_(q, (me) => (me.role === 'admin' || me.perms.contacts ? { ok: true, rev: Number(PropertiesService.getScriptProperties().getProperty('CT_REV') || 0) } : { ok: false, code: 'perm', error: '你沒有企業通訊錄的權限' })));
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
     try {
       if (a === 'setup') return out_(setup_(q));
-      if (a === 'login') return out_(login_(q));
+      if (a === 'login') { const r = login_(q); if (r.ok) log_(String(q.name || '').trim(), '系統', '登入', ''); return out_(r); }
       if (a === 'me') return out_(withMe_(q, (me) => ({ ok: true, me: pub_(me), cloud: cloudFor_(me) })));
       if (a === 'cloud_set') return out_(withAdmin_(q, (me) => cloudSet_(me, q)));
       if (a === 'brand_set') return out_(withAdmin_(q, (me) => brandSet_(me, q)));
@@ -96,6 +99,7 @@ function brandSet_(me, q) {
   }
   const b = { name, cards, at: Date.now(), by: me.name };
   PropertiesService.getScriptProperties().setProperty('BRAND', JSON.stringify(b));
+  log_(me.name, '系統', '修改名稱', name ? '軟體名稱「' + name + '」' : '軟體名稱、系統名稱');
   return { ok: true, brand: b };
 }
 function setup_(q) {
@@ -130,6 +134,7 @@ function changePin_(me, q) {
   p.h = hash_(p.name, String(q.pin)); p.at = Date.now();
   writePeople_(ps);
   delTokens_((r) => r[1] === me.name && r[0] !== q.token); // 其他裝置要用新 PIN 重新登入
+  log_(me.name, '人員權限', '修改 PIN', '自己的 PIN');
   return { ok: true };
 }
 function save_(me, x, token) {
@@ -148,7 +153,7 @@ function save_(me, x, token) {
   const owner = ownerName_(ps);
   // 其他管理者（含最高權限）只有最高權限可以改；一般管理者可以管理員工，也可以把員工設為管理者
   if (!isNew && p.role === 'admin' && p.name !== me.name && me.name !== owner) return { ok: false, error: '只有最高權限（' + owner + '）可以管理其他管理者' };
-  const before = { name: p.name, role: p.role, off: p.off };
+  const before = { name: p.name, role: p.role, off: p.off, perms: Object.assign({}, p.perms), en: JSON.stringify(p.en || {}) };
   if (x.role === 'admin' || x.role === 'staff') p.role = x.role;
   if (x.perms) MODS.forEach((m) => { if (m in x.perms) p.perms[m] = !!x.perms[m]; });
   if ('off' in x) p.off = !!x.off;
@@ -168,6 +173,19 @@ function save_(me, x, token) {
   if (!isNew && rename && before.name === owner) PropertiesService.getScriptProperties().setProperty('OWNER', name); // 最高權限改名
   // 停用、重設 PIN：那個人的裝置都要重新登入（自己正在用的這台除外）
   if (!isNew && (p.off || x.pin)) delTokens_((r) => r[1] === name && r[0] !== token);
+  if (isNew) log_(me.name, '人員權限', '新增人員', '「' + name + '」' + (p.role === 'admin' ? '（管理者）' : ''));
+  else {
+    const d = [];
+    if (rename) d.push('改名「' + before.name + '」→「' + name + '」');
+    if (before.role !== p.role) d.push(p.role === 'admin' ? '改成管理者' : '改成員工');
+    if (before.off !== p.off) d.push(p.off ? '停用' : '恢復使用');
+    if (x.pin) d.push('重設 PIN');
+    const on = MODS.filter((m) => !before.perms[m] && p.perms[m]), off = MODS.filter((m) => before.perms[m] && !p.perms[m]), lab = (m) => HEAD[MODS.indexOf(m) + 2] || m;
+    if (on.length) d.push('開啟 ' + on.map(lab).join('、'));
+    if (off.length) d.push('關閉 ' + off.map(lab).join('、'));
+    if (before.en !== JSON.stringify(p.en || {})) d.push('水電瓦斯權限');
+    if (d.length) log_(me.name, '人員權限', '修改人員', '「' + name + '」' + d.join('；'));
+  }
   return { ok: true, p: pub_(p) };
 }
 function del_(me, name) {
@@ -179,6 +197,7 @@ function del_(me, name) {
   if (!rest.some((p) => p.role === 'admin' && !p.off)) return { ok: false, error: '至少要留一位管理者' };
   writePeople_(rest);
   delTokens_((r) => r[1] === name);
+  log_(me.name, '人員權限', '刪除人員', '「' + name + '」');
   return { ok: true };
 }
 
@@ -194,6 +213,7 @@ function prepSync_(me, q) {
   let rev = Number(props.getProperty('PREP_REV') || 0);
   const ch = q.changes || {}, keys = Object.keys(ch);
   if (keys.length) {
+    const before = {}; keys.forEach((k) => { before[k] = k in idx ? String(rows[idx[k]][1]) : null; });
     rev++;
     const now = fmt_(new Date()), add = [], upd = [];
     keys.forEach((k) => {
@@ -205,6 +225,7 @@ function prepSync_(me, q) {
     else upd.forEach((i) => sh.getRange(i + 2, 1, 1, PREP_HEAD.length).setNumberFormat('@').setValues([rows[i]]));
     if (add.length) sh.getRange(n + 2, 1, add.length, PREP_HEAD.length).setNumberFormat('@').setValues(add);
     props.setProperty('PREP_REV', String(rev));
+    logSync_(me, 'prep', '備料交接', ch, before);
   }
   const since = Number(q.since) || 0, out = {};
   rows.forEach((r) => { if (Number(r[2]) > since) out[String(r[0])] = String(r[1]) === '' ? null : String(r[1]); });
@@ -233,6 +254,7 @@ function paySync_(me, q) {
   const props = PropertiesService.getScriptProperties();
   let rev = Number(props.getProperty('PAY_REV') || 0);
   if (keys.length) {
+    const before = {}; keys.forEach((k) => { before[k] = k in idx ? String(rows[idx[k]][1]) : null; });
     rev++;
     const now = fmt_(new Date()), add = [], upd = [];
     keys.forEach((k) => {
@@ -244,6 +266,7 @@ function paySync_(me, q) {
     else upd.forEach((i) => sh.getRange(i + 2, 1, 1, PREP_HEAD.length).setNumberFormat('@').setValues([rows[i]]));
     if (add.length) sh.getRange(n + 2, 1, add.length, PREP_HEAD.length).setNumberFormat('@').setValues(add);
     props.setProperty('PAY_REV', String(rev));
+    logSync_(me, 'pay', '薪資班表', ch, before);
   }
   const since = Number(q.since) || 0, out = {};
   rows.forEach((r) => { const k = String(r[0]); if (Number(r[2]) > since && payVisible_(me, k)) out[k] = String(r[1]) === '' ? null : String(r[1]); });
@@ -284,6 +307,7 @@ function ctSync_(me, q) {
   const props = PropertiesService.getScriptProperties();
   let rev = Number(props.getProperty('CT_REV') || 0);
   if (keys.length) {
+    const before = {}; keys.forEach((k) => { before[k] = k in idx ? String(rows[idx[k]][1]) : null; });
     rev++;
     const now = fmt_(new Date()), add = [], upd = [];
     keys.forEach((k) => {
@@ -295,6 +319,7 @@ function ctSync_(me, q) {
     else upd.forEach((i) => sh.getRange(i + 2, 1, 1, PREP_HEAD.length).setNumberFormat('@').setValues([rows[i]]));
     if (add.length) sh.getRange(n + 2, 1, add.length, PREP_HEAD.length).setNumberFormat('@').setValues(add);
     props.setProperty('CT_REV', String(rev));
+    logSync_(me, 'contacts', '通訊錄', ch, before);
   }
   const since = Number(q.since) || 0, out = {};
   rows.forEach((r) => { if (Number(r[2]) > since) out[String(r[0])] = String(r[1]) === '' ? null : String(r[1]); });
@@ -330,6 +355,7 @@ function cloudSet_(me, q) {
     c[m] = x;
   } else delete c[m];
   PropertiesService.getScriptProperties().setProperty('CLOUD_CFG', JSON.stringify(c));
+  log_(me.name, '系統', q.cfg && q.cfg.url ? '設定雲端連線' : '移除雲端連線', (HEAD[MODS.indexOf(m) + 2] || m));
   return { ok: true, cloud: cloudFor_(me) };
 }
 
@@ -447,6 +473,7 @@ function ownerSet_(me, q) {
   if (!t || t.role !== 'admin' || t.off) return { ok: false, error: '只能轉移給沒有停用的管理者' };
   PropertiesService.getScriptProperties().setProperty('OWNER', t.name);
   cacheDel_('kf_people');
+  log_(me.name, '人員權限', '轉移最高權限', '給「' + t.name + '」');
   return { ok: true, owner: t.name };
 }
 function pub_(p) { return { owner: p.name === ownerName_(), name: p.name, role: p.role, perms: p.role === 'admin' ? allPerms_(true) : Object.assign({}, p.perms), en: enOf_(p), off: !!p.off }; }
@@ -464,3 +491,62 @@ function hashHex_(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.
 function hash_(name, pin) { return hashHex_(salt_() + '|pin|' + pin); } // 改名字不用重設 PIN
 function fmt_(d) { return Utilities.formatDate(d, 'Asia/Taipei', 'yyyy-MM-dd HH:mm'); }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+
+// ------------------------------------------------------------------ 操作紀錄
+function log_(who, mod, act, what) {
+  try {
+    const sh = sheet_(SH_LOG, LOG_HEAD), n = sh.getLastRow();
+    sh.getRange(n + 1, 1, 1, LOG_HEAD.length).setNumberFormat('@').setValues([[fmt_(new Date()), String(who || ''), mod, act, String(what || '').slice(0, 1000)]]);
+    if (n > 6000) sh.deleteRows(2, 1000);
+  } catch (e) { /* 紀錄失敗不影響原本的動作 */ }
+}
+// 同步寫入的內容寫成人看得懂的文字（同一項只寫一次，最多列 10 項）
+function descKey_(mod, k, v, old) {
+  const nm = (j) => { try { const o = JSON.parse(j || '{}'); return (o && (o.n || o.name)) || ''; } catch (e) { return ''; } };
+  const p = k.split(':'), who = nm(v) || nm(old) || p[1];
+  if (mod === 'contacts') return p[0] === 'p' ? '聯絡人「' + who + '」' : k === 'cf:main' ? '公司與部門設定' : k;
+  if (mod === 'pay') {
+    if (p[0] === 'emp') return '薪資設定「' + p.slice(1).join(':') + '」';
+    if (p[0] === 'sc') return '排班 ' + p[1] + '「' + p.slice(2).join(':') + '」';
+    if (p[0] === 'adj') return '加減項 ' + p[1] + '「' + p.slice(2).join(':') + '」';
+    if (p[0] === 'sh') return '班別「' + who + '」';
+    if (p[0] === 'cf') return '薪資規則';
+  }
+  if (mod === 'prep') {
+    if (p[0] === 'lg') return '交接表 ' + p[1];
+    if (p[0] === 'it') return '品項「' + who + '」';
+    if (p[0] === 'st') return '站區「' + who + '」';
+    if (p[0] === 'cf') return '設定';
+  }
+  return k;
+}
+function logSync_(me, mod, label, ch, before) {
+  const act = { add: [], upd: [], del: [] };
+  Object.keys(before).forEach((k) => {
+    const v = ch[k] == null ? '' : String(ch[k]), old = before[k];
+    if (old === v) return;
+    const d = descKey_(mod, k, v, old);
+    const b = v === '' ? act.del : old == null || old === '' ? act.add : act.upd;
+    if (b.indexOf(d) < 0) b.push(d);
+  });
+  const part = (t, a) => (a.length ? t + ' ' + a.slice(0, 10).join('、') + (a.length > 10 ? ' 等 ' + a.length + ' 項' : '') : '');
+  const kinds = [act.add.length && '新增', act.upd.length && '修改', act.del.length && '刪除'].filter(Boolean);
+  if (!kinds.length) return;
+  log_(me.name, label, kinds.length > 1 ? '修改' : kinds[0], [part('新增', act.add), part('修改', act.upd), part('刪除', act.del)].filter(Boolean).join('；'));
+}
+// 管理者看紀錄：最新的在前面；可以只看某個系統、某個人或包含某些字
+function logRead_(q) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(SH_LOG);
+  if (!sh || sh.getLastRow() < 2) return { ok: true, rows: [], total: 0 };
+  const n = sh.getLastRow() - 1, vals = sh.getRange(2, 1, n, LOG_HEAD.length).getDisplayValues();
+  const mod = String(q.mod || ''), who = String(q.who || ''), kw = String(q.q || '').trim().toLowerCase(), lim = Math.min(Number(q.limit) || 300, 1000);
+  const out = [];
+  for (let i = vals.length - 1; i >= 0 && out.length < lim; i--) {
+    const r = vals[i];
+    if (mod && r[2] !== mod) continue;
+    if (who && r[1] !== who) continue;
+    if (kw && r.join(' ').toLowerCase().indexOf(kw) < 0) continue;
+    out.push(r);
+  }
+  return { ok: true, rows: out, total: n };
+}

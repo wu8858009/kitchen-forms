@@ -11,6 +11,7 @@ import datetime as dt
 import functools
 import json
 import secrets
+import shutil
 import ssl
 import urllib.parse
 import urllib.request
@@ -19,6 +20,7 @@ import subprocess
 import sys
 import threading
 import time
+import zipfile
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -64,6 +66,7 @@ FILE_TYPES = {
     ".png": "PNG 圖片 (*.png)",
     ".jpg": "JPG 圖片 (*.jpg;*.jpeg)",
     ".vcf": "vCard 聯絡人 (*.vcf)",
+    ".zip": "備份檔 (*.zip)",
     ".csv": "CSV 檔 (*.csv)",
 }
 GCIS = "https://data.gcis.nat.gov.tw/od/data/api/5F64D864-61CB-4D0D-8AD9-492047CC1EA6"  # 統編紀錄系統的備援查詢
@@ -370,6 +373,70 @@ else {{ L 'cannot overwrite, starting from update folder'; Start-Process -FilePa
     return True
 
 
+_restore_block = [0.0]
+
+
+def _apply_zoom(z):
+    """WebView2 的 ZoomFactor 要在畫面執行緒設定"""
+    try:
+        form = _window.native
+        wv = form.browser.webview
+        from System import Action  # pythonnet（pywebview 的 Windows 版本來就有）
+        form.Invoke(Action(lambda: setattr(wv, "ZoomFactor", float(z))))
+        return True
+    except Exception as e:  # noqa: BLE001
+        return f"{type(e).__name__}: {e}"
+BACKUP_APP = "kitchen-forms-backup"
+
+
+def _backup_zip(path, ls_json):
+    """把各系統的資料資料夾（含每日備份、照片）和這台電腦的畫面設定打包成一個 zip"""
+    from_ver = current_version()
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        n = 0
+        for mod, (folder, _name, _mx) in MODULES.items():
+            if not folder.exists():
+                continue
+            for f in folder.rglob("*"):
+                if f.is_file() and f.suffix.lower() != ".tmp":
+                    z.write(f, f"{mod}/{f.relative_to(folder).as_posix()}")
+                    n += 1
+        z.writestr("localstorage.json", ls_json or "{}")
+        z.writestr("manifest.json", json.dumps({"app": BACKUP_APP, "version": from_ver, "at": dt.datetime.now().isoformat(timespec="seconds"), "files": n}, ensure_ascii=False))
+    return n
+
+
+def _restore_zip(path):
+    """還原 zip：目前的資料先搬到 KitchenForms 的 before-restore 資料夾，再解開；回傳 (系統數, 畫面設定 JSON)"""
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        try:
+            man = json.loads(z.read("manifest.json").decode("utf-8"))
+        except (KeyError, ValueError):
+            man = {}
+        if man.get("app") != BACKUP_APP:
+            raise ValueError("這不是本系統電腦版的備份檔")
+        mods = sorted({n.split("/", 1)[0] for n in names if "/" in n and n.split("/", 1)[0] in MODULES})
+        for n in names:  # 不解開到資料夾外面
+            if n.startswith("/") or ".." in Path(n).parts:
+                raise ValueError("備份檔內容不正確")
+        _restore_block[0] = time.time() + 8
+        keep = OWN_DIR / "before-restore" / dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+        for mod in mods:
+            folder = MODULES[mod][0]
+            if folder.exists():
+                keep.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(folder), str(keep / mod))
+            folder.mkdir(parents=True, exist_ok=True)
+            for n in names:
+                if n.startswith(mod + "/") and not n.endswith("/"):
+                    dest = folder / n[len(mod) + 1:]
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.write_bytes(z.read(n))
+        ls = z.read("localstorage.json").decode("utf-8") if "localstorage.json" in names else "{}"
+    return len(mods), ls, man
+
+
 class Api:
     """給網頁呼叫的介面（window.pywebview.api.*）；冰箱、菜品頁面依目前網址決定讀寫哪一份資料"""
 
@@ -393,6 +460,8 @@ class Api:
         return self._save(mod, text)
 
     def _save(self, mod, text):
+        if time.time() < _restore_block[0]:
+            return True  # 剛還原備份：舊畫面的存檔不寫入
         try:
             json.loads(text)  # 不寫入損壞的內容
             folder = MODULES[mod][0]
@@ -506,6 +575,51 @@ class Api:
         else:
             path.write_bytes(base64.b64decode(b64))
         return str(path)
+
+    # ---- 字體大小（首頁「⚙️ 設定」）：用 WebView2 本身的縮放，畫面高度、捲動都正常
+    def set_zoom(self, z):
+        try:
+            z = min(1.5, max(0.8, float(z)))
+        except (TypeError, ValueError):
+            return "格式不對"
+        cfg = _read_config()
+        cfg["zoom"] = z
+        _write_config(cfg)
+        return _apply_zoom(z)
+
+    # ---- 全部資料備份、還原（首頁的「設定」）
+    def backup_all(self, ls_json=""):
+        name = f"廚房表格備份_{dt.datetime.now():%Y%m%d_%H%M}.zip"
+        out = os.environ.get("KITCHEN_EXPORT_DIR")
+        if out:
+            res = str(Path(out) / name)
+        else:
+            docs = Path.home() / "Documents"
+            res = _window.create_file_dialog(webview.FileDialog.SAVE, directory=str(docs if docs.exists() else Path.home()), save_filename=name, file_types=(FILE_TYPES[".zip"],))
+        if not res:
+            return {"ok": False, "cancel": True}
+        path = Path(res[0] if isinstance(res, (list, tuple)) else res)
+        if path.suffix.lower() != ".zip":
+            path = path.with_suffix(".zip")
+        try:
+            n = _backup_zip(path, ls_json)
+            return {"ok": True, "path": str(path), "files": n}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+
+    def restore_all(self):
+        res = os.environ.get("KITCHEN_RESTORE_FILE")
+        if not res:
+            docs = Path.home() / "Documents"
+            res = _window.create_file_dialog(webview.FileDialog.OPEN, directory=str(docs if docs.exists() else Path.home()), file_types=(FILE_TYPES[".zip"],))
+            if not res:
+                return {"ok": False, "cancel": True}
+            res = res[0] if isinstance(res, (list, tuple)) else res
+        try:
+            n, ls, man = _restore_zip(Path(res))
+            return {"ok": True, "mods": n, "ls": ls, "at": man.get("at", ""), "version": man.get("version", "")}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "error": str(e) if isinstance(e, ValueError) else f"{type(e).__name__}: {e}"}
 
     # ---- 首頁
     def dash(self):
@@ -823,6 +937,14 @@ def _selftest(out_path):
         time.sleep(3)
         result["home_cards"] = wait("document.querySelectorAll('.card').length")
         time.sleep(1)
+        # 字體大小：WebView2 縮放（設 1.25 後量畫面寬度變小，再改回 1）
+        w0 = js("innerWidth")
+        result["zoom_set"] = _apply_zoom(1.25)
+        time.sleep(0.8)
+        w1 = js("innerWidth")
+        _apply_zoom(1)
+        result["zoom_ok"] = bool(result["zoom_set"] is True and w0 and w1 and abs(w0 / w1 - 1.25) < 0.05)
+        result["prefs_btn"] = js("!!document.querySelector('#setbtn') && !!window.KitchenPrefs")
         result["home_meal_before"] = js("JSON.stringify(window.__kitchen.summary.meal)")
         # 冰箱：從首頁按「開啟」，輸入一筆溫度，按「首頁」回來
         js("setTimeout(() => document.querySelector('.card.fridge .btn').click(), 50); 1")
@@ -935,7 +1057,7 @@ def _selftest(out_path):
         fs = json.loads(result["fridge_summary"] or "null") or {}
         ds = json.loads(result["dish_summary"] or "null") or {}
         ps = json.loads(result.get("prep_summary") or "null") or {}
-        result["ok"] = bool(result["login_screen"] and result["home_cards"] == 11 and ps.get("done", 0) >= 2 and ps.get("sign") and result["prep_pdf"] and result["prep_saved"] and result["fridge_loaded"] and result["fridge_home_btn"]
+        result["ok"] = bool(result["login_screen"] and result["home_cards"] == 11 and result["zoom_ok"] and result["prefs_btn"] and ps.get("done", 0) >= 2 and ps.get("sign") and result["prep_pdf"] and result["prep_saved"] and result["fridge_loaded"] and result["fridge_home_btn"]
                             and result["fridge_saved_today"] and fs.get("done", 0) >= 1 and result["fridge_pdf"] and result["fridge_sheet_vi"]
                             and result["dish_loaded"] and ds.get("t", {}).get("q", 0) >= 3
                             and result["sop_recipes"] and result["sop_saved"] and result["sop_home_btn"] and result["back_home_4"]
@@ -973,7 +1095,15 @@ def main():
     if selftest:
         webview.start(_selftest, (selftest,), **kwargs)
     else:
-        webview.start(lambda: threading.Thread(target=_update_loop, daemon=True).start(), **kwargs)
+        webview.start(_startup, **kwargs)
+
+
+def _startup():
+    threading.Thread(target=_update_loop, daemon=True).start()
+    z = _read_config().get("zoom")
+    if z and float(z) != 1:  # 上次在「⚙️ 設定」選的字體大小
+        _window.events.loaded.wait(30)
+        _apply_zoom(z)
 
 
 if __name__ == "__main__":

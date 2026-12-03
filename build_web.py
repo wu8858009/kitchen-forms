@@ -41,15 +41,17 @@ DESK_SHIM = (
     'if(!set()){var n=0,iv=setInterval(function(){if(set()||++n>100)clearInterval(iv);},50);}}catch(e){}})();</script>'
 )
 SHIM_MODS = {"fridge", "prep", "dish", "sop", "taxid", "mileage", "pay", "contacts"}
+# 外觀設定（首頁「⚙️ 設定」）：淺色模式在 <html> 加 kf-light（不套統一暗色）；字體大小在手機改 viewport 縮放，電腦版程式由 WebView2 縮放
+UI_TAG = '<script>(function(){try{var u=JSON.parse(localStorage.getItem("kitchenforms-ui")||"{}"),d=document.documentElement;if(u.theme==="light"||(u.theme==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches))d.classList.add("kf-light");var z=+u.fs||1;if(z!==1&&!/[?&]desktop/.test(location.search)&&window.matchMedia&&matchMedia("(pointer: coarse)").matches){var f=function(){var m=document.querySelector("meta[name=viewport]");if(!m)return;var a=Math.abs(+(window.orientation||0))===90,w=a?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);m.content="width="+Math.round(w/z)+", initial-scale="+z+", maximum-scale="+z+", user-scalable=no, viewport-fit=cover";};f();document.addEventListener("DOMContentLoaded",f);window.addEventListener("orientationchange",function(){setTimeout(f,80);});}}catch(x){}})();</script>'
 # 統一暗色配色：在 <html> 標上 kf-dark kf-<系統>，再載入共用主題（要在各系統自己的樣式之後才蓋得過去）；
 # 設備管家、冰箱、菜品另外固定用它們自己的暗色模式（data-theme=dark）
 THEME_TAG = (
     '<script>(function(){var m=(location.pathname.match(/\\/(fridge|prep|dish|meal|sop|equip|energy|pay|contacts)\\//)||[])[1]||"";'
-    'var d=document.documentElement;d.classList.add("kf-dark","kf-"+m);'
-    'if(m==="equip"||m==="fridge"||m==="dish"){d.dataset.theme="dark";new MutationObserver(function(){if(d.dataset.theme!=="dark")d.dataset.theme="dark";})'
+    'var d=document.documentElement,LT=d.classList.contains("kf-light");d.classList.add(LT?"kf-light":"kf-dark","kf-"+m);'
+    'if(!LT&&(m==="equip"||m==="fridge"||m==="dish")){d.dataset.theme="dark";new MutationObserver(function(){if(d.dataset.theme!=="dark")d.dataset.theme="dark";})'
     '.observe(d,{attributes:true,attributeFilter:["data-theme"]});}'
     # 水電瓦斯抄表：固定打開它自己的深色模式（body.dark-mode）；不改它記在瀏覽器的設定，原本的網站不受影響
-    'if(m==="energy"){var e=function(){var b=document.body;if(!b)return;b.classList.add("dark-mode");'
+    'if(m==="energy"){var e=function(){var b=document.body;if(!b||LT)return;b.classList.add("dark-mode");'
     'new MutationObserver(function(){if(!b.classList.contains("dark-mode"))b.classList.add("dark-mode");})'
     '.observe(b,{attributes:true,attributeFilter:["class"]});};'
     'if(document.body)e();else document.addEventListener("DOMContentLoaded",e);'
@@ -97,6 +99,8 @@ def build(out: Path = ROOT / "site") -> Path:
             if a not in html:
                 sys.exit("找不到水電瓦斯抄表的 LS_CLOUD_TOKEN")
             html = html.replace(a, 'const LS_CLOUD_TOKEN = "kitchenforms_energy_token";', 1)
+        if UI_TAG not in html:
+            html = html.replace("<head>", f"<head>\n{UI_TAG}", 1)
         if name in SHIM_MODS and DESK_SHIM not in html:
             html = html.replace("<head>", f"<head>\n{DESK_SHIM}", 1)
         if NAV_TAG not in html:

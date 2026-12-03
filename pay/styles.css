@@ -184,3 +184,29 @@ table.ps tfoot td.c2 b { font-weight: 800; }
 /* 視窗裡的勾選框：框和文字同一行 */
 .modal label.sw { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 14px; }
 .modal input[type=checkbox] { width: 18px; height: 18px; flex: none; margin: 0; }
+
+/* ====================================================================== 淺色模式（首頁「⚙️ 設定」選淺色時，html 加上 kf-light） */
+@media screen {
+  html.kf-light {
+    --bg: #f3f1fa; --card: #ffffff; --card-2: #f7f6fc; --ink: #0f172a; --ink-2: #334155; --muted: #64748b; --line: #e0dcef;
+    --brand: #7c3aed; --brand-2: #6d28d9; --brand-soft: rgba(124, 58, 237, .1); --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    --sh: 0 1px 2px rgba(15, 23, 42, .06), 0 6px 18px rgba(15, 23, 42, .06); color-scheme: light; background: #1e1040;
+  }
+  html.kf-light body { background: var(--bg); }
+  html.kf-light .top { --ink: #e6edf7; --ink-2: #cbd5e1; --muted: #8fa0b8; --line: #22314b; color: var(--ink); }
+  html.kf-light .btn:hover { background: #efeaf9; }
+  html.kf-light .chip { background: #efeaf9; }
+  html.kf-light table.week thead th, html.kf-light table.week tfoot th, html.kf-light table.week tfoot td,
+  html.kf-light table.t th, html.kf-light table.t tfoot td, html.kf-light table.ps th { background: #f3f0fb; }
+  html.kf-light table.week th.nm { background: #faf9fe; }
+  html.kf-light table.week td.c:hover, html.kf-light table.t tr.click:hover td { background: #f5f2fd; }
+  html.kf-light table.week thead th.we, html.kf-light .day .dh.we { color: #dc2626; }
+  html.kf-light .cell.off { background: #f1f5f9; }
+  html.kf-light .cell.lv { background: #fef3c7; color: #92400e; }
+  html.kf-light .cell.al { background: #dcfce7; color: #166534; }
+  html.kf-light .cell.cpl { background: #cffafe; color: #155e75; } html.kf-light .cell .cp { color: #0e7490; }
+  html.kf-light .cell .bn, html.kf-light .net { color: #15803d; }
+  html.kf-light .plus { color: #cbd5e1; }
+  html.kf-light .modal { background: #fff; }
+  html.kf-light input, html.kf-light select, html.kf-light textarea { background: #fff; color: var(--ink); }
+}
