@@ -3,7 +3,7 @@
  * 「常用」星號只記在這台裝置（每個人自己的）。 */
 (() => {
   'use strict';
-  const VERSION = '1.3.0';
+  const VERSION = '1.4.0';
   const KB = window.KBirth; // birth.js：歲數、星座、生肖
   const DESK = new URLSearchParams(location.search).has('desktop');
 
@@ -38,6 +38,50 @@
     toast(`已複製${label ? label : ''}：${text}`);
   }
   // 電話撥號網址：只留數字和 +；有分機用逗號（接通後自動按分機）
+  // 電話自動加「-」：手機 0912-345-678；市話 02／04 是 02-2211-3344，其他 03-123-4567、049-123-4567、089-123456、0826-12345
+  // 有 + 國碼、#、英文字的不動（照打的存）
+  const AREA3 = ['037', '049', '089', '082'], AREA4 = ['0826', '0836'];
+  function fmtPhone(v) {
+    const raw = String(v || '');
+    if (/[^\d\s\-()]/.test(raw)) return raw;
+    const d = raw.replace(/\D/g, '');
+    if (!d) return raw.trim() ? '' : raw;
+    if (d.startsWith('09')) return [d.slice(0, 4), d.slice(4, 7), d.slice(7, 10)].filter(Boolean).join('-') + d.slice(10);
+    const grp = (r, first) => (r.length <= first ? r : r.slice(0, first) + '-' + r.slice(first));
+    if (d[0] === '0') {
+      if (d.length < 2) return d;
+      const al = AREA4.some((a) => d.startsWith(a)) ? 4 : AREA3.some((a) => d.startsWith(a)) ? 3 : 2;
+      const area = d.slice(0, al), rest = d.slice(al);
+      if (!rest) return area;
+      return area + '-' + grp(rest, al === 2 && (area === '02' || area === '04') ? 4 : 3);
+    }
+    // 沒打區碼：8 碼 2211-3344、7 碼 221-3344
+    return grp(d, d.length >= 8 ? 4 : 3);
+  }
+  // 輸入時即時加「-」並保持游標位置（以數字個數對齊）；刪到「-」時連前一個數字一起刪
+  function bindPhone(inp) {
+    let prevDigits = inp.value.replace(/\D/g, '').length;
+    inp.addEventListener('input', (e) => {
+      if (e.isComposing) return;
+      let v = inp.value, pos = inp.selectionStart ?? v.length;
+      const nd = v.replace(/\D/g, '').length;
+      if (e.inputType === 'deleteContentBackward' && nd === prevDigits && pos > 0) {
+        // 刪掉的是「-」：把它前面的數字也刪掉
+        const i = v.slice(0, pos).search(/\d[^\d]*$/);
+        if (i >= 0) { v = v.slice(0, i) + v.slice(i + 1); pos = i; }
+      }
+      const before = v.slice(0, pos).replace(/\D/g, '').length, out = fmtPhone(v);
+      prevDigits = out.replace(/\D/g, '').length;
+      if (out === inp.value && pos === inp.selectionStart) return;
+      inp.value = out;
+      if (/[^\d\s\-()]/.test(out)) return;
+      let c = 0, k = 0;
+      while (k < out.length && c < before) { if (/\d/.test(out[k])) c++; k++; }
+      try { inp.setSelectionRange(k, k); } catch (er) { /* 有些 type 不支援 */ }
+    });
+    inp.addEventListener('blur', () => { inp.value = fmtPhone(inp.value).replace(/-$/, ''); });
+  }
+  const PHONE_KEYS = ['m', 'm2', 'tel'];
   const telHref = (n, ext) => { const d = String(n || '').replace(/[^\d+]/g, ''); return d ? `tel:${d}${ext ? ',' + String(ext).replace(/\D/g, '') : ''}` : ''; };
   const lineHref = (id) => { const s = String(id || '').trim(); if (!s) return ''; if (/^https?:\/\//i.test(s)) return s; return s[0] === '@' ? `https://line.me/R/ti/p/${encodeURIComponent(s)}` : `https://line.me/ti/p/~${encodeURIComponent(s)}`; }; // @ 開頭是官方帳號
 
@@ -361,6 +405,7 @@
       <datalist id="dl-d">${depts.map((d) => `<option value="${esc(d)}">`).join('')}</datalist><datalist id="dl-s">${stores.map((d) => `<option value="${esc(d)}">`).join('')}</datalist>
       </form></div><div class="mf sh-f">${p ? '<button class="btn danger" data-x="del">🗑 刪除</button>' : ''}<span class="sp"></span><button class="btn cx" data-x="close">取消</button><button class="btn pri" data-x="ok">💾 儲存</button></div>`, true, 'sheet');
     setTimeout(() => { const i = $('#pf [name=n]'); if (i && !p) i.focus(); }, 50);
+    PHONE_KEYS.forEach((k) => bindPhone($(`#pf [name=${k}]`)));
     // 選「已離職」才出現離職日期（預設今天）
     $('#pf [name=st]').addEventListener('change', (e) => {
       const on = e.target.value === 'left', lv = $('#pf [name=lv]');
@@ -370,6 +415,7 @@
     const submit = () => {
       const fd = new FormData($('#pf')), o = {};
       FIELDS.forEach(([k]) => { const v = String(fd.get(k) || '').trim(); if (v) o[k] = v; });
+      PHONE_KEYS.forEach((k) => { if (o[k]) o[k] = fmtPhone(o[k]).replace(/-$/, ''); });
       if (o.b && !KB.parse(o.b)) { toast('生日格式不對'); return; }
       if (o.st !== 'left') { delete o.st; delete o.lv; }
       if (o.hd && !KB.parse(o.hd)) { toast('到職日格式不對'); return; }
@@ -455,7 +501,7 @@
     const hk = clean[0].map((h) => HEAD_MAP[norm(h).replace(/[／/]/g, '')]);
     const hasHead = hk.filter(Boolean).length >= 2 || hk[0] === 'n';
     const cols = hasHead ? hk : ORDER;
-    return (hasHead ? clean.slice(1) : clean).map((r) => { const o = {}; cols.forEach((k, i) => { if (k && r[i]) o[k] = r[i].slice(0, k === 'note' ? 500 : 60); }); if (o.b) { o.b = KB.normalize(o.b); if (!o.b) delete o.b; } if (o.lv) { o.lv = KB.normalize(o.lv); if (!o.lv) delete o.lv; } if (o.hd) { o.hd = normHire(o.hd); if (!o.hd) delete o.hd; } if ('st' in o) { if (/離|否|left/i.test(o.st)) o.st = 'left'; else { delete o.st; if (!o.lv) o.st = ''; } } if (o.lv && !o.st) o.st = 'left'; return o; }).filter((o) => o.n);
+    return (hasHead ? clean.slice(1) : clean).map((r) => { const o = {}; cols.forEach((k, i) => { if (k && r[i]) o[k] = r[i].slice(0, k === 'note' ? 500 : 60); }); PHONE_KEYS.forEach((k) => { if (o[k]) { if (/^9\d{8}$/.test(o[k])) o[k] = '0' + o[k]; o[k] = fmtPhone(o[k]); } }); if (o.b) { o.b = KB.normalize(o.b); if (!o.b) delete o.b; } if (o.lv) { o.lv = KB.normalize(o.lv); if (!o.lv) delete o.lv; } if (o.hd) { o.hd = normHire(o.hd); if (!o.hd) delete o.hd; } if ('st' in o) { if (/離|否|left/i.test(o.st)) o.st = 'left'; else { delete o.st; if (!o.lv) o.st = ''; } } if (o.lv && !o.st) o.st = 'left'; return o; }).filter((o) => o.n);
   }
   function openImport() {
     const bg = modal(`<h3>⬆ 匯入聯絡人</h3>
@@ -559,6 +605,6 @@
     else if (!/[?&]bg=/.test(location.search) && !matchMedia('(pointer: coarse)').matches) $('#q').focus();
     if (token()) syncNow();
   }
-  window.__ct = { get db() { return db; }, flush, syncNow, poll: pollSync, VERSION };
+  window.__ct = { fmtPhone, get db() { return db; }, flush, syncNow, poll: pollSync, VERSION };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
