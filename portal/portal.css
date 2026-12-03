@@ -271,3 +271,8 @@ body { background: radial-gradient(900px 460px at 0% 0%, rgba(37, 99, 235, .18) 
 .ct-bdr.today { background: linear-gradient(135deg, rgba(219, 39, 119, .35), rgba(244, 114, 182, .2)); border-color: rgba(244, 114, 182, .6); }
 .ct-bdr.today em { color: #fff; font-weight: 700; }
 .hp.bd { border-color: rgba(244, 114, 182, .55); background: rgba(244, 114, 182, .12); }
+.ct-bdr.ev.an { background: rgba(250, 204, 21, .07); border-color: rgba(250, 204, 21, .3); } .ct-bdr.ev.an em { color: #fde047; }
+.ct-bdr.ev.pb { background: rgba(14, 165, 233, .08); border-color: rgba(14, 165, 233, .32); } .ct-bdr.ev.pb em { color: #7dd3fc; }
+.ct-bdr.ev.an.today { background: linear-gradient(135deg, rgba(202, 138, 4, .4), rgba(250, 204, 21, .18)); border-color: rgba(250, 204, 21, .6); }
+.ct-bdr.ev.pb.today { background: linear-gradient(135deg, rgba(2, 132, 199, .45), rgba(14, 165, 233, .2)); border-color: rgba(56, 189, 248, .6); }
+.ct-bdr.ev.today em { color: #fff; font-weight: 700; }

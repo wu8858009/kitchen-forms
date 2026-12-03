@@ -71,6 +71,11 @@ input:focus, select:focus, textarea:focus { outline: 0; border-color: var(--bran
 .chip.bd:not(.on) { color: #f9a8d4; }
 .chip.gone:not(.on) { color: var(--muted); border-style: dashed; }
 .pc.left { opacity: .62; } .pc.left .av { filter: grayscale(1); }
+.bdg.an { background: rgba(250, 204, 21, .14); color: #fde047; }
+.bdg.an.today { background: linear-gradient(135deg, #ca8a04, #facc15); color: #1c1402; }
+.bdg.pb { background: rgba(14, 165, 233, .16); color: #7dd3fc; }
+.bdg.pb.today { background: var(--brand); color: #fff; }
+.tg.pb { background: rgba(14, 165, 233, .1); color: var(--ink-2); }
 .bdg.gone { background: #1f2a40; color: var(--muted); }
 .dt-h.left .av { filter: grayscale(1); opacity: .7; }
 .dt-h .tg { display: inline-block; margin-top: 6px; }
@@ -172,3 +177,19 @@ textarea { resize: vertical; min-height: 70px; }
 
 /* hidden 屬性要蓋過 label 的 display:flex（在職時不顯示離職日期） */
 [hidden] { display: none !important; }
+
+/* 人數統計 */
+.st-kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 4px 0 6px; }
+.st-k { background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; min-width: 0; }
+.st-k small { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-k b { font-size: 19px; font-variant-numeric: tabular-nums; } .st-k i { font-style: normal; color: var(--muted); font-size: 12px; margin-left: 3px; }
+.st-t { margin: 16px 0 8px; font-size: 14px; color: var(--ink-2); }
+.st-bars { display: flex; flex-direction: column; gap: 5px; }
+.st-r { display: grid; grid-template-columns: 84px 1fr 34px; align-items: center; gap: 8px; font-size: 13.5px; }
+.st-r .l { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-r .b { height: 14px; border-radius: 0 4px 4px 0; background: rgba(148, 163, 184, .08); overflow: hidden; }
+.st-r .b i { display: block; height: 100%; background: var(--brand); border-radius: 0 4px 4px 0; min-width: 0; }
+.st-r:hover .b i { background: var(--brand-2); }
+.st-r b { text-align: right; font-variant-numeric: tabular-nums; }
+.chip.ev.on, .chip.ev:hover { border-color: rgba(250, 204, 21, .6); }
+@media (max-width: 719px) { .st-kpis { grid-template-columns: repeat(3, 1fr); gap: 6px; } .st-k { padding: 8px; } .st-k b { font-size: 15.5px; white-space: nowrap; } }
