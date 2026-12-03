@@ -3,7 +3,7 @@
  * 「常用」星號只記在這台裝置（每個人自己的）。 */
 (() => {
   'use strict';
-  const VERSION = '1.4.0';
+  const VERSION = '1.4.1';
   const KB = window.KBirth; // birth.js：歲數、星座、生肖
   const DESK = new URLSearchParams(location.search).has('desktop');
 
@@ -324,8 +324,8 @@
   }
   function rowHtml(p, q, F) {
     // 依部門分組時部門已經在標題，不再重複；電話放最前面（手機畫面窄，才不會被截掉）
-    const bi = isLeft(p) ? null : KB.info(p.b);
-    const sub = isLeft(p) ? [`離職${p.lv ? ' ' + ymdTxt(p.lv) : ''}`, p.d, p.t ? '' : '', p.m || p.tel || ''] : view.dept === '🎂' && bi ? [`${bi.m}/${bi.d}`, (bi.days === 0 || bi.days > 31 ? `${bi.age} 歲` : `滿 ${bi.turn} 歲`), `${bi.starSym} ${bi.star}`, p.d]
+    const bi = isLeft(p) ? null : KB.info(p.b), lb = isLeft(p) ? KB.info(p.b) : null;
+    const sub = isLeft(p) ? [lb ? `🎂 ${lb.m}/${lb.d}・${lb.age} 歲・${lb.animalEmo}屬${lb.animal}` : '', `離職${p.lv ? ' ' + ymdTxt(p.lv) : ''}`, p.d, p.m || p.tel || ''].filter(Boolean) : view.dept === '🎂' && bi ? [`${bi.m}/${bi.d}`, (bi.days === 0 || bi.days > 31 ? `${bi.age} 歲` : `滿 ${bi.turn} 歲`), `${bi.starSym} ${bi.star}`, p.d]
       : [p.m || p.tel ? (p.m || p.tel) + (p.ext && !p.m ? ` #${p.ext}` : '') : '', p.ext && p.m ? `分機 ${p.ext}` : '', view.dept === '★' ? p.d : '', p.s].filter(Boolean);
     const badge = bi && bi.days === 0 ? '<i class="bdg today">🎂 今天生日</i>' : bi && bi.days <= 7 ? `<i class="bdg">🎂 ${bi.days} 天後</i>` : '';
     return `<div class="pc${isLeft(p) ? ' left' : ''}" data-id="${esc(p.id)}">
@@ -367,8 +367,8 @@
       ${row('Email', p.mail, cp(p.mail, 'Email') + (DESK ? '' : `<a class="ab" href="mailto:${esc(p.mail)}" title="寄信">✉️</a>`))}
       ${(() => { const t = KB.tenure(p.hd, isLeft(p) ? p.lv : ''); if (!t) return ''; const hd = KB.parse(p.hd), td = new Date(), anniv = !isLeft(p) && t.y >= 1 && hd.m === td.getMonth() + 1 && hd.d === td.getDate();
         return `<div class="dt-row"><span class="k">到職</span><span class="v">${ymdTxt(p.hd)}${isLeft(p) && p.lv ? ` → ${ymdTxt(p.lv)}` : ''}<span class="bd-tags"><span class="tg ten">💼 ${t.future != null ? `${t.future} 天後到職` : `年資 ${t.text}`}</span>${anniv ? `<span class="tg today">🎉 到職 ${t.y} 週年</span>` : ''}</span></span></div>`; })()}
-      ${(() => { const b = KB.info(p.b); if (!b) return ''; if (isLeft(p)) return row('生日', ymdTxt(p.b)); return `<div class="dt-row"><span class="k">生日</span><span class="v">${b.y}/${String(b.m).padStart(2, '0')}/${String(b.d).padStart(2, '0')}　<b>${b.age} 歲</b>
-          <span class="bd-tags"><span class="tg">${b.starSym} ${b.star}</span><span class="tg">${b.animalEmo} 屬${b.animal}</span><span class="tg ${b.days === 0 ? 'today' : b.days <= 7 ? 'soon' : ''}">${b.days === 0 ? '🎉 今天生日' : `🎂 還有 ${b.days} 天（滿 ${b.turn} 歲）`}</span></span></span></div>`; })()}
+      ${(() => { const b = KB.info(p.b); if (!b) return ''; return `<div class="dt-row"><span class="k">生日</span><span class="v">${b.y}/${String(b.m).padStart(2, '0')}/${String(b.d).padStart(2, '0')}　<b>${b.age} 歲</b>
+          <span class="bd-tags"><span class="tg">${b.starSym} ${b.star}</span><span class="tg">${b.animalEmo} 屬${b.animal}</span>${isLeft(p) ? '' : `<span class="tg ${b.days === 0 ? 'today' : b.days <= 7 ? 'soon' : ''}">${b.days === 0 ? '🎉 今天生日' : `🎂 還有 ${b.days} 天（滿 ${b.turn} 歲）`}</span>`}</span></span></div>`; })()}
       ${p.note ? `<div class="dt-row"><span class="k">備註</span><span class="v note">${esc(p.note)}</span></div>` : ''}
       <div class="dt-foot"><button class="btn" data-x="fav">${isFav(id) ? '★ 取消常用' : '☆ 加到常用'}</button><button class="btn" data-x="vcf">📲 存到手機通訊錄</button>
         <span class="sp"></span>${isAdmin() ? `<button class="btn" data-x="st">${isLeft(p) ? '↩ 恢復在職' : '🚪 設為離職'}</button><button class="btn" data-x="edit">✏️ 編輯</button>` : ''}<button class="btn" data-x="close">關閉</button></div>`);
