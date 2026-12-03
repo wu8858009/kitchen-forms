@@ -1,8 +1,8 @@
 {
-  "version": "1.32.0",
-  "notes": "通訊錄：異動紀錄、近 12 個月趨勢圖、年資獎勵與生日禮金名單；首頁新增「⚙️ 設定」：淺色主題、字體大小、全部資料備份與還原；管理者可看操作紀錄",
+  "version": "1.33.0",
+  "notes": "通訊錄人數統計新增：離職率、新人留任率、試用期通過率、部門比較與人數趨勢、門市與職稱分布、資料缺漏與重複檢查、人事月報與年度報告 PDF、全部統計匯出 Excel",
   "date": "2026-12-03",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.32.0/KitchenForms-1.32.0.exe",
-  "sha256": "6503fbb3ac5f1223e4b4aff9225c4c9e3ea3ac5a885364cba97f3f8d14e7e41d",
-  "size": 22482887
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.33.0/KitchenForms-1.33.0.exe",
+  "sha256": "b383478458453abd750d837aad5b97c9f076c893bc58b0e7500decc07ee816ca",
+  "size": 22495102
 }
