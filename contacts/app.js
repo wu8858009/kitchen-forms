@@ -3,7 +3,7 @@
  * 「常用」星號只記在這台裝置（每個人自己的）。 */
 (() => {
   'use strict';
-  const VERSION = '1.4.1';
+  const VERSION = '1.4.2';
   const KB = window.KBirth; // birth.js：歲數、星座、生肖
   const DESK = new URLSearchParams(location.search).has('desktop');
 
@@ -267,7 +267,7 @@
         <div class="tools">
           <div class="srow"><label class="search"><input id="q" type="search" placeholder="搜尋姓名、部門、職稱、電話、分機…" autocomplete="off" enterkeyhint="search" aria-label="搜尋通訊錄"><button class="clr" id="qclr" type="button" aria-label="清除" hidden>✕</button></label></div>
           <div class="chips" id="chips"></div>
-          <div class="adm" id="adm"></div>
+          <div class="ct-tb" id="adm"></div>
         </div>
         <div id="list"></div>
       </div>`;

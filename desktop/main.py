@@ -305,7 +305,7 @@ def _update_loop():
     except (OSError, ValueError):
         pass
     time.sleep(float(os.environ.get("KITCHEN_UPDATE_DELAY", 8)))
-    every = float(os.environ.get("KITCHEN_UPDATE_EVERY", 600))
+    every = float(os.environ.get("KITCHEN_UPDATE_EVERY", 300))
     while True:
         if _update["ready"]:
             _notify_update()

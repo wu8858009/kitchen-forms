@@ -28,7 +28,7 @@ RAW = {"taxid", "mileage"}
 # 只複製網頁需要的檔案（沒列的系統整個資料夾都複製）
 ONLY = {"equip": ["index.html", "manifest.webmanifest", "sw.js", "css", "js", "icons"], "energy": ["index.html", "manifest.json", "icons"]}
 # auth.js：人員權限（沒有權限的人由 kitchen-nav.js 送回首頁）
-NAV_TAG = '<script src="../auth.js?v=19"></script>\n<script src="../kitchen-nav.js?v=22"></script>'
+NAV_TAG = '<script src="../auth.js?v=20"></script>\n<script src="../kitchen-nav.js?v=22"></script>'
 # 電腦版首頁的背景同步框架（iframe）裡沒有 pywebview：借用首頁的，並告訴電腦版程式是哪一個系統的資料
 # （要放在 <head> 最前面，比各系統自己的程式先執行）
 DESK_SHIM = (
