@@ -77,5 +77,20 @@
     const text = months < 1 ? `${d + 1} 天` : `${y ? y + ' 年' : ''}${y && m ? ' ' : ''}${m ? m + ' 個月' : ''}`;
     return { y, m, d, months, text };
   }
-  window.KBirth = { parse, normalize, star, animal, age, next, info, tenure };
+  // 下一次到職週年：還有幾天、滿幾年（還沒到職、或還不到 1 年的第一個週年以前都照算；今天剛到職回傳 null）
+  function anniv(hd, now = new Date()) {
+    const a = parse(hd);
+    if (!a || day0(now) < new Date(a.y, a.m - 1, a.d)) return null;
+    const nx = next(a, now);
+    return nx.turn >= 1 ? { days: nx.days, years: nx.turn, date: nx.date } : null;
+  }
+  // 試用期：到職日加幾個月（月底沒有那一天就算當月最後一天）；回傳到期日與還有幾天（負數＝已過）
+  function prob(hd, months, now = new Date()) {
+    const a = parse(hd);
+    if (!a || !(months > 0)) return null;
+    let e = new Date(a.y, a.m - 1 + months, a.d);
+    if (e.getDate() !== a.d) e = new Date(a.y, a.m + months, 0);
+    return { end: `${e.getFullYear()}-${pad(e.getMonth() + 1)}-${pad(e.getDate())}`, days: Math.round((e - day0(now)) / 86400000), started: day0(now) >= new Date(a.y, a.m - 1, a.d) };
+  }
+  window.KBirth = { parse, normalize, star, animal, age, next, info, tenure, anniv, prob };
 })();

@@ -3,7 +3,7 @@
  * 「常用」星號只記在這台裝置（每個人自己的）。 */
 (() => {
   'use strict';
-  const VERSION = '1.4.2';
+  const VERSION = '1.5.0';
   const KB = window.KBirth; // birth.js：歲數、星座、生肖
   const DESK = new URLSearchParams(location.search).has('desktop');
 
@@ -239,6 +239,18 @@
   const MON = () => new Date().getMonth() + 1;
   const isLeft = (p) => p.st === 'left'; // 已離職（平常不顯示，在「已離職」才看得到）
   const ymdTxt = (s) => String(s || '').replace(/-/g, '/');
+  // 試用期幾個月（公司與部門裡設定；沒設定＝3 個月，0＝不提醒）
+  const PROB = () => { const v = conf().prob; return v == null || v === '' ? 3 : Math.max(0, +v || 0); };
+  function reminders(p) {
+    if (isLeft(p)) return [];
+    const r = [], b = KB.info(p.b), an = KB.anniv(p.hd), pb = KB.prob(p.hd, PROB());
+    if (b && b.days <= 7) r.push({ k: 'bd', days: b.days, txt: b.days === 0 ? '🎂 今天生日' : `🎂 ${b.days} 天後` });
+    if (an && an.days <= 7) r.push({ k: 'an', days: an.days, txt: an.days === 0 ? `🎉 今天滿 ${an.years} 年` : `🎉 ${an.days} 天後滿 ${an.years} 年` });
+    if (pb && pb.started && pb.days >= 0 && pb.days <= 14) r.push({ k: 'pb', days: pb.days, txt: pb.days === 0 ? '⏳ 今天試用期滿' : `⏳ 試用期 ${pb.days} 天後到期` });
+    return r;
+  }
+  const hasRem = (p) => reminders(p).length > 0;
+  const remDays = (p) => Math.min(...reminders(p).map((x) => x.days));
   const isBdMonth = (p) => { const b = KB.parse(p.b); return !!b && b.m === MON(); };
   function match(p, q) {
     const ws = String(q || '').trim().split(/\s+/).filter(Boolean);
@@ -258,6 +270,7 @@
   if (/^#\/fav/.test(location.hash)) view.dept = '★';
   if (/^#\/bday/.test(location.hash)) view.dept = '🎂';
   if (/^#\/left/.test(location.hash)) view.dept = '🚪';
+  if (/^#\/ev/.test(location.hash)) view.dept = '🔔';
   function title() { const co = (conf().co || '').trim(); return co ? `${co} 通訊錄` : '企業通訊錄'; }
   function paint() {
     const t = title(); if ($('#title').textContent !== t) $('#title').textContent = t; if (document.title !== t) document.title = t;
@@ -284,27 +297,30 @@
     const hit = act.filter((p) => match(p, q));
     const depts = deptOrder(act), cnt = (d) => hit.filter((p) => ((p.d || '').trim() || NONE) === d).length;
     const favN = hit.filter((p) => F.includes(p.id)).length, bdN = hit.filter(isBdMonth).length, anyBd = act.some((p) => KB.parse(p.b));
-    if (view.dept && !['★', '🎂', '🚪'].includes(view.dept) && !depts.includes(view.dept)) view.dept = '';
+    const remN = hit.filter(hasRem).length;
+    if (view.dept && !['★', '🎂', '🚪', '🔔'].includes(view.dept) && !depts.includes(view.dept)) view.dept = '';
     $('#chips').innerHTML = [`<button class="chip ${!view.dept ? 'on' : ''}" data-dept="">全部 <b>${hit.length}</b></button>`,
       `<button class="chip ${view.dept === '★' ? 'on' : ''}" data-dept="★">★ 常用 <b>${favN}</b></button>`,
       anyBd || view.dept === '🎂' ? `<button class="chip bd ${view.dept === '🎂' ? 'on' : ''}" data-dept="🎂">🎂 ${MON()} 月壽星 <b>${bdN}</b></button>` : '',
+      remN || view.dept === '🔔' ? `<button class="chip ev ${view.dept === '🔔' ? 'on' : ''}" data-dept="🔔">🔔 提醒 <b>${remN}</b></button>` : '',
       ...depts.map((d) => `<button class="chip ${view.dept === d ? 'on' : ''}" data-dept="${esc(d)}">${esc(d)} <b>${cnt(d)}</b></button>`),
       gone.length || view.dept === '🚪' ? `<button class="chip gone ${view.dept === '🚪' ? 'on' : ''}" data-dept="🚪">🚪 已離職 <b>${goneHit.length}</b></button>` : ''].join('');
     const adm = $('#adm');
-    adm.innerHTML = isAdmin() ? `<button class="btn pri" data-a="new">＋ 新增<span class="lg">聯絡人</span></button><button class="btn" data-a="import">⬆ 匯入</button><button class="btn" data-a="export">⬇ 匯出</button><button class="btn gear" data-a="settings" title="公司與部門">⚙️<span class="lg"> 公司與部門</span></button>`
-      : `<button class="btn" data-a="export">⬇ 存到手機通訊錄</button>`;
+    adm.innerHTML = isAdmin() ? `<button class="btn pri" data-a="new">＋ 新增<span class="lg">聯絡人</span></button><button class="btn" data-a="import">⬆ 匯入</button><button class="btn" data-a="export">⬇ 匯出</button><button class="btn gear" data-a="stats" title="人數統計">📊<span class="lg"> 統計</span></button><button class="btn gear" data-a="settings" title="公司與部門">⚙️<span class="lg"> 公司與部門</span></button>`
+      : `<button class="btn" data-a="export">⬇ 存到手機通訊錄</button><button class="btn" data-a="stats">📊 人數統計</button>`;
     let list = view.dept === '🚪' ? goneHit : hit;
     if (view.dept === '🚪') { /* 已離職 */ } else if (view.dept === '★') list = list.filter((p) => F.includes(p.id));
     else if (view.dept === '🎂') list = list.filter(isBdMonth);
+    else if (view.dept === '🔔') list = list.filter(hasRem);
     else if (view.dept) list = list.filter((p) => ((p.d || '').trim() || NONE) === view.dept);
     let h;
     if (!all.length) {
       h = `<div class="empty">📇 通訊錄還是空的。<br>${isAdmin() ? '按「＋ 新增聯絡人」一筆一筆加，或按「⬆ 匯入」從 Excel 貼上整份名單。' : token() ? '管理者還沒有建立通訊錄。' : '請先到首頁登入。'}</div>`;
     } else if (!list.length) {
-      h = `<div class="empty">${view.dept === '★' && !q ? '還沒有常用的聯絡人。<br>點開聯絡人按「☆ 加到常用」，以後在這裡和首頁一眼就找到。' : view.dept === '🎂' && !q ? `${MON()} 月沒有人生日。` : view.dept === '🚪' && !q ? '沒有已離職的人。' : `找不到「${esc(q)}」`}</div>`;
+      h = `<div class="empty">${view.dept === '★' && !q ? '還沒有常用的聯絡人。<br>點開聯絡人按「☆ 加到常用」，以後在這裡和首頁一眼就找到。' : view.dept === '🎂' && !q ? `${MON()} 月沒有人生日。` : view.dept === '🚪' && !q ? '沒有已離職的人。' : view.dept === '🔔' && !q ? '最近沒有生日、到職週年或試用期到期的人。' : `找不到「${esc(q)}」`}</div>`;
     } else {
-      const groups = view.dept === '🚪' ? [['🚪 已離職', list]] : view.dept === '★' ? [['★ 常用', list]] : view.dept === '🎂' ? [[`🎂 ${MON()} 月壽星`, list]] : deptOrder(list).map((d) => [d, list.filter((p) => ((p.d || '').trim() || NONE) === d)]);
-      h = groups.map(([d, ps]) => `<div class="grp">${esc(d)} <small>${ps.length} 人</small></div><div class="list">${ps.sort(view.dept === '🎂' ? (a, b) => KB.parse(a.b).d - KB.parse(b.b).d || byName(a, b) : byName).map((p) => rowHtml(p, q, F)).join('')}</div>`).join('');
+      const groups = view.dept === '🚪' ? [['🚪 已離職', list]] : view.dept === '🔔' ? [['🔔 近期提醒（生日、到職週年 7 天內，試用期 14 天內）', list]] : view.dept === '★' ? [['★ 常用', list]] : view.dept === '🎂' ? [[`🎂 ${MON()} 月壽星`, list]] : deptOrder(list).map((d) => [d, list.filter((p) => ((p.d || '').trim() || NONE) === d)]);
+      h = groups.map(([d, ps]) => `<div class="grp">${esc(d)} <small>${ps.length} 人</small></div><div class="list">${ps.sort(view.dept === '🎂' ? (a, b) => KB.parse(a.b).d - KB.parse(b.b).d || byName(a, b) : view.dept === '🔔' ? (a, b) => remDays(a) - remDays(b) || byName(a, b) : byName).map((p) => rowHtml(p, q, F)).join('')}</div>`).join('');
       if (q) h = `<p class="count">找到 ${list.length} 位</p>` + h;
     }
     // 搜尋時已離職的人也符合：在最下面提示（平常的名單不混在一起）
@@ -327,7 +343,7 @@
     const bi = isLeft(p) ? null : KB.info(p.b), lb = isLeft(p) ? KB.info(p.b) : null;
     const sub = isLeft(p) ? [lb ? `🎂 ${lb.m}/${lb.d}・${lb.age} 歲・${lb.animalEmo}屬${lb.animal}` : '', `離職${p.lv ? ' ' + ymdTxt(p.lv) : ''}`, p.d, p.m || p.tel || ''].filter(Boolean) : view.dept === '🎂' && bi ? [`${bi.m}/${bi.d}`, (bi.days === 0 || bi.days > 31 ? `${bi.age} 歲` : `滿 ${bi.turn} 歲`), `${bi.starSym} ${bi.star}`, p.d]
       : [p.m || p.tel ? (p.m || p.tel) + (p.ext && !p.m ? ` #${p.ext}` : '') : '', p.ext && p.m ? `分機 ${p.ext}` : '', view.dept === '★' ? p.d : '', p.s].filter(Boolean);
-    const badge = bi && bi.days === 0 ? '<i class="bdg today">🎂 今天生日</i>' : bi && bi.days <= 7 ? `<i class="bdg">🎂 ${bi.days} 天後</i>` : '';
+    const badge = reminders(p).map((x) => `<i class="bdg ${x.k}${x.days === 0 ? ' today' : ''}">${x.txt}</i>`).join('');
     return `<div class="pc${isLeft(p) ? ' left' : ''}" data-id="${esc(p.id)}">
       <div class="av" style="--c:${colorOf(p.n)}">${esc(initial(p.n))}</div>
       <div class="pi"><div class="nm"><span>${hl(p.n, q)}</span>${p.t ? `<em class="ttl">${hl(p.t, q)}</em>` : ''}${F.includes(p.id) ? '<i class="fav">★</i>' : ''}${badge}${isLeft(p) ? '<i class="bdg gone">已離職</i>' : ''}</div>
@@ -348,7 +364,7 @@
     const pc = e.target.closest('.pc[data-id]');
     if (pc && !e.target.closest('.modal')) { showPerson(pc.dataset.id); return; }
     const b = e.target.closest('#adm [data-a]');
-    if (b) ({ new: () => editPerson(), import: openImport, export: openExport, settings: openSettings })[b.dataset.a]();
+    if (b) ({ new: () => editPerson(), import: openImport, export: openExport, settings: openSettings, stats: openStats })[b.dataset.a]();
   });
 
   // ------------------------------------------------------------------ 聯絡人詳細
@@ -365,8 +381,8 @@
       ${!p.tel ? row('分機', p.ext, cp(p.ext, '分機')) : ''}
       ${row('LINE', p.line, cp(p.line, 'LINE ID') + lineBtn(p.line))}
       ${row('Email', p.mail, cp(p.mail, 'Email') + (DESK ? '' : `<a class="ab" href="mailto:${esc(p.mail)}" title="寄信">✉️</a>`))}
-      ${(() => { const t = KB.tenure(p.hd, isLeft(p) ? p.lv : ''); if (!t) return ''; const hd = KB.parse(p.hd), td = new Date(), anniv = !isLeft(p) && t.y >= 1 && hd.m === td.getMonth() + 1 && hd.d === td.getDate();
-        return `<div class="dt-row"><span class="k">到職</span><span class="v">${ymdTxt(p.hd)}${isLeft(p) && p.lv ? ` → ${ymdTxt(p.lv)}` : ''}<span class="bd-tags"><span class="tg ten">💼 ${t.future != null ? `${t.future} 天後到職` : `年資 ${t.text}`}</span>${anniv ? `<span class="tg today">🎉 到職 ${t.y} 週年</span>` : ''}</span></span></div>`; })()}
+      ${(() => { const t = KB.tenure(p.hd, isLeft(p) ? p.lv : ''); if (!t) return ''; const an = isLeft(p) ? null : KB.anniv(p.hd), pb = isLeft(p) ? null : KB.prob(p.hd, PROB());
+        return `<div class="dt-row"><span class="k">到職</span><span class="v">${ymdTxt(p.hd)}${isLeft(p) && p.lv ? ` → ${ymdTxt(p.lv)}` : ''}<span class="bd-tags"><span class="tg ten">💼 ${t.future != null ? `${t.future} 天後到職` : `年資 ${t.text}`}</span>${an && an.days <= 7 ? `<span class="tg ${an.days === 0 ? 'today' : 'soon'}">🎉 ${an.days === 0 ? '今天' : an.days + ' 天後'}到職滿 ${an.years} 年</span>` : ''}${pb && pb.days >= 0 ? `<span class="tg ${pb.days <= 14 ? 'soon' : 'pb'}">⏳ 試用期到 ${ymdTxt(pb.end)}（${pb.days === 0 ? '今天' : '還有 ' + pb.days + ' 天'}）</span>` : ''}</span></span></div>`; })()}
       ${(() => { const b = KB.info(p.b); if (!b) return ''; return `<div class="dt-row"><span class="k">生日</span><span class="v">${b.y}/${String(b.m).padStart(2, '0')}/${String(b.d).padStart(2, '0')}　<b>${b.age} 歲</b>
           <span class="bd-tags"><span class="tg">${b.starSym} ${b.star}</span><span class="tg">${b.animalEmo} 屬${b.animal}</span>${isLeft(p) ? '' : `<span class="tg ${b.days === 0 ? 'today' : b.days <= 7 ? 'soon' : ''}">${b.days === 0 ? '🎉 今天生日' : `🎂 還有 ${b.days} 天（滿 ${b.turn} 歲）`}</span>`}</span></span></div>`; })()}
       ${p.note ? `<div class="dt-row"><span class="k">備註</span><span class="v note">${esc(p.note)}</span></div>` : ''}
@@ -442,11 +458,37 @@
   }
 
   // ------------------------------------------------------------------ 公司名稱、部門順序（管理者）
+  // ------------------------------------------------------------------ 人數統計（只算在職的人；今年離職另外算）
+  function openStats() {
+    const all = people(), act = all.filter((p) => !isLeft(p)), Y = new Date().getFullYear();
+    const tens = act.map((p) => KB.tenure(p.hd)).filter((t) => t && t.future == null);
+    const ages = act.map((p) => KB.info(p.b)).filter(Boolean).map((b) => b.age);
+    const fmtM = (m) => { m = Math.round(m); const y = Math.floor(m / 12), r = m % 12; return `${y ? y + ' 年' : ''}${y && r ? ' ' : ''}${r ? r + ' 個月' : ''}` || '不到 1 個月'; };
+    const avgT = tens.length ? fmtM(tens.reduce((a, t) => a + t.months, 0) / tens.length) : '—';
+    const avgA = ages.length ? (ages.reduce((a, b) => a + b, 0) / ages.length).toFixed(1) : '—';
+    const inY = all.filter((p) => { const h = KB.parse(p.hd), t = KB.tenure(p.hd); return h && h.y === Y && t && t.future == null; }).length;
+    const outY = all.filter((p) => isLeft(p) && (KB.parse(p.lv) || {}).y === Y).length;
+    const cnt = (arr, lo, hi) => arr.filter((x) => x >= lo && x < hi).length;
+    const dept = deptOrder(act).map((d) => [d, act.filter((p) => ((p.d || '').trim() || NONE) === d).length]);
+    const tm = tens.map((t) => t.months);
+    const tenR = [['未滿 1 年', cnt(tm, 0, 12)], ['1–3 年', cnt(tm, 12, 36)], ['3–5 年', cnt(tm, 36, 60)], ['5–10 年', cnt(tm, 60, 120)], ['10 年以上', cnt(tm, 120, 1e9)]];
+    const ageR = [['未滿 20', cnt(ages, 0, 20)], ['20–29', cnt(ages, 20, 30)], ['30–39', cnt(ages, 30, 40)], ['40–49', cnt(ages, 40, 50)], ['50–59', cnt(ages, 50, 60)], ['60 以上', cnt(ages, 60, 999)]];
+    const bars = (rows, unk) => { const mx = Math.max(1, ...rows.map((r) => r[1])); return `<div class="st-bars">${rows.map(([l, n]) => `<div class="st-r" title="${esc(l)}：${n} 人"><span class="l">${esc(l)}</span><span class="b"><i style="width:${(n / mx) * 100}%"></i></span><b>${n}</b></div>`).join('')}</div>${unk ? `<p class="hint">另有 ${unk} 人沒填${unk === 1 ? '' : ''}資料，沒算進來。</p>` : ''}`; };
+    const kpi = (l, v, u = '') => `<div class="st-k"><small>${l}</small><b>${v}</b>${u ? `<i>${u}</i>` : ''}</div>`;
+    const bg = modal(`<h3>📊 人數統計 <small class="muted">（在職 ${act.length} 人）</small></h3>
+      <div class="st-kpis">${kpi('在職', act.length, '人')}${kpi('平均年資', avgT)}${kpi('平均年齡', avgA, avgA === '—' ? '' : '歲')}${kpi(`${Y} 年到職`, inY, '人')}${kpi(`${Y} 年離職`, outY, '人')}</div>
+      ${act.length ? `<h4 class="st-t">各部門人數</h4>${bars(dept, 0)}
+      <h4 class="st-t">年資分布</h4>${bars(tenR, act.length - tens.length)}
+      <h4 class="st-t">年齡分布</h4>${bars(ageR, act.length - ages.length)}` : '<p class="hint">還沒有在職的人。</p>'}
+      <div class="mf"><span class="sp"></span><button class="btn" data-x="close">關閉</button></div>`, true);
+    return bg;
+  }
   function openSettings() {
     const c = conf(), depts = deptOrder(people()).filter((d) => d !== NONE);
     let ord = [...depts];
     const bg = modal(`<h3>⚙️ 公司與部門</h3>
-      <div class="fg"><label class="full">公司名稱（顯示在標題，例：水灣企業）<input id="co" value="${esc(c.co || '')}" maxlength="30" placeholder="水灣企業"></label></div>
+      <div class="fg"><label class="full">公司名稱（顯示在標題，例：水灣企業）<input id="co" value="${esc(c.co || '')}" maxlength="30" placeholder="水灣企業"></label>
+        <label class="full">試用期幾個月（到期前 14 天提醒；0＝不提醒）<input id="prob" type="number" inputmode="numeric" min="0" max="24" step="1" value="${PROB()}"></label></div>
       <h3 style="margin-top:16px;font-size:15px">部門順序與名稱</h3><div id="dl"></div>
       <p class="hint">部門在新增聯絡人時直接輸入就會出現。改名會把這個部門的人一起改過去。</p>
       ${token() ? '<p class="hint" style="margin-top:10px"><button class="btn" data-x="pull">👥 帶入系統人員</button>　把「人員與權限」裡還不在通訊錄的人加進來（只填姓名，電話再自己補）。</p>' : ''}
@@ -462,7 +504,7 @@
       if (x && x.dataset.x === 'pull') pullPeople(x);
       if (x && x.dataset.x === 'ok') {
         for (const p of people()) { const nd = ren[(p.d || '').trim()]; if (nd) { const o = { ...kv()['p:' + p.id], d: nd }; put('p:' + p.id, o); } }
-        put('cf:main', { ...c, co: $('#co', bg).value.trim().slice(0, 30), depts: [...new Set(ord.map((o) => ren[o] || o))] });
+        put('cf:main', { ...c, co: $('#co', bg).value.trim().slice(0, 30), prob: Math.min(24, Math.max(0, Math.round(+$('#prob', bg).value || 0))), depts: [...new Set(ord.map((o) => ren[o] || o))] });
         bg.close(); paint(); toast('已儲存');
       }
     });
