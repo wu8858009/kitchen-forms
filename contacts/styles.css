@@ -106,7 +106,7 @@ input[type=date]::-webkit-calendar-picker-indicator { filter: invert(.8); cursor
 .dt-foot .sp { flex: 1; }
 
 /* 管理者工具列 */
-.adm { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.ct-tb { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 
 /* 表單、視窗 */
 .modal-bg { position: fixed; inset: 0; background: rgba(2, 6, 16, .66); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; backdrop-filter: blur(3px); }
@@ -161,10 +161,10 @@ textarea { resize: vertical; min-height: 70px; }
   .sh-f .pri { flex: 1; padding: 12px; font-size: 16px; border-radius: 12px; }
   .sh-f .danger { padding: 12px 14px; border-radius: 12px; }
   body:has(.sheet-bg) .toast { bottom: calc(84px + env(safe-area-inset-bottom)); } /* 不要蓋住儲存鈕 */
-  .adm { flex-wrap: nowrap; gap: 6px; }
-  .adm .btn { flex: 1; padding: 7px 8px; }
-  .adm .btn.gear { flex: none; width: 42px; }
-  .adm .lg { display: none; }
+  .ct-tb { flex-wrap: nowrap; gap: 6px; }
+  .ct-tb .btn { flex: 1; padding: 7px 8px; }
+  .ct-tb .btn.gear { flex: none; width: 42px; }
+  .ct-tb .lg { display: none; }
   .status { font-size: 11px; }
   .tools { padding-top: 10px; }
 }

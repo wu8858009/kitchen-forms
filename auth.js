@@ -149,15 +149,23 @@
     document.body.append(e);
     if (ms) setTimeout(() => e.remove(), ms);
   }
+  // 自動更新前判斷「是不是正在用」：在輸入框打字（空白的搜尋框不算）、或開著視窗。
+  // 但放著 10 分鐘都沒動（例如開著視窗就走開）就照樣更新，不然會一直停在舊版
+  let lastAct = Date.now();
+  ['keydown', 'input', 'pointerdown', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => { lastAct = Date.now(); }, { capture: true, passive: true }));
+  const IDLE_MS = 10 * 60 * 1000;
+  function inUse() {
+    if (Date.now() - lastAct > IDLE_MS) return false;
+    const a = document.activeElement;
+    const typing = a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable) && !a.closest('.auth-screen')
+      && !(a.tagName === 'INPUT' && a.type === 'search' && !a.value) && !(a.tagName === 'INPUT' && Date.now() - lastAct > 60 * 1000 && !a.closest('.modal-bg, body > .adm, dialog[open], #modal'));
+    return !!(typing || document.querySelector('.modal-bg, body > .adm, dialog[open], #modal .modal'));
+  }
   let beforeReload = null; // 各系統頁面：更新前先存好資料（kitchen-nav.js 透過 KitchenUpdate.start 設定）
   const Update = (() => {
     const assets = (html) => new Set([...html.matchAll(/(?:src|href)="([^"]*\?v=[^"]*)"/g)].map((m) => m[1]));
     const mine = () => new Set([...document.querySelectorAll('script[src], link[href]')].map((e) => e.getAttribute('src') || e.getAttribute('href')).filter((x) => x && x.includes('?v=')));
-    const busyUi = () => {
-      const a = document.activeElement;
-      if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true;
-      return !!document.querySelector('.modal-bg, .adm, .auth-screen, dialog[open], #modal .modal');
-    };
+    const busyUi = () => inUse() || (!!document.querySelector('.auth-screen') && Date.now() - lastAct < 60 * 1000);
     let running = false, last = 0;
     async function check(force) {
       if (DESK || !/^https?:$/.test(location.protocol) || running) return;
@@ -195,8 +203,6 @@
   let updBox = null;
   window.__kfUpdate = (ver, notes, secs) => {
     if (updBox) return;
-    const typing = () => { const a = document.activeElement; return !!(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable) && !a.closest('.auth-screen')); };
-    const modalOpen = () => !!document.querySelector('.modal-bg, .adm, dialog[open], #modal .modal');
     let left = Math.max(5, +secs || 30), snooze = false;
     updBox = document.createElement('div');
     updBox.style.cssText = 'position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99999;background:#0f172a;color:#fff;border:1px solid #334155;padding:12px 14px;border-radius:14px;font:14px system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:92vw';
@@ -218,7 +224,7 @@
     };
     const iv = setInterval(() => {
       if (snooze) return;
-      if (typing() || modalOpen() || document.hidden) { t.textContent = '等你用完目前的畫面後自動更新（資料會先存好）'; return; }
+      if (inUse() || document.hidden) { t.textContent = '等你用完目前的畫面後自動更新（資料會先存好）'; return; }
       left--;
       t.textContent = left + ' 秒後自動重新啟動，資料會先存好';
       if (left <= 0) go();
