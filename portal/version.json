@@ -1,8 +1,8 @@
 {
-  "version": "1.30.1",
-  "notes": "企業通訊錄：離職人員名單和詳細資料也顯示生日、歲數、星座、生肖",
+  "version": "1.30.2",
+  "notes": "自動更新改善：停在企業通訊錄時也會自動換新版，不用再重開；電腦版每 5 分鐘檢查新版",
   "date": "2026-12-03",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.30.1/KitchenForms-1.30.1.exe",
-  "sha256": "aae871e000dce8e3dca92410c578355f5928c0d2101f77cd7d5b293dfeb9f67c",
-  "size": 22458793
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.30.2/KitchenForms-1.30.2.exe",
+  "sha256": "dd15d0dced4d6e1b73d9dfbe31d8d522fe248bc9dbc72ca1733385aba6d377d9",
+  "size": 22458873
 }
