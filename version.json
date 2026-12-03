@@ -1,8 +1,8 @@
 {
-  "version": "1.33.0",
-  "notes": "通訊錄人數統計新增：離職率、新人留任率、試用期通過率、部門比較與人數趨勢、門市與職稱分布、資料缺漏與重複檢查、人事月報與年度報告 PDF、全部統計匯出 Excel",
+  "version": "1.33.1",
+  "notes": "通訊錄人數統計：補完資料或別台裝置修改後，統計畫面即時更新",
   "date": "2026-12-03",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.33.0/KitchenForms-1.33.0.exe",
-  "sha256": "b383478458453abd750d837aad5b97c9f076c893bc58b0e7500decc07ee816ca",
-  "size": 22495102
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.33.1/KitchenForms-1.33.1.exe",
+  "sha256": "709f60df080ab2817ac6462414a8c4646cc2a1b61b37a296648805bdd7c36160",
+  "size": 22495280
 }
