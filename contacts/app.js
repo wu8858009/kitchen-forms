@@ -3,7 +3,7 @@
  * 「常用」星號只記在這台裝置（每個人自己的）。 */
 (() => {
   'use strict';
-  const VERSION = '1.7.0';
+  const VERSION = '1.7.1';
   const KB = window.KBirth; // birth.js：歲數、星座、生肖
   const DESK = new URLSearchParams(location.search).has('desktop');
 
@@ -209,6 +209,7 @@
   setInterval(pollSync, 15 * 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) pollSync(); });
   function rerender() {
+    window.dispatchEvent(new Event('ct-data'));
     if ($('.modal-bg')) { sync.pendingRender = true; return; }
     sync.pendingRender = false; paint();
   }
@@ -345,6 +346,7 @@
     // 搜尋時已離職的人也符合：在最下面提示（平常的名單不混在一起）
     if (q && view.dept !== '🚪' && goneHit.length) h += `<p class="count gone-hint">另有 ${goneHit.length} 位已離職的人符合，<button class="lnk" data-dept="🚪">查看</button></p>`;
     $('#list').innerHTML = h;
+    window.dispatchEvent(new Event('ct-data'));
   }
   function phoneBtn(n, ext, cls = 'call', ic = '📞', label = '') {
     if (!n) return '';
@@ -489,17 +491,28 @@
   const MILE = [1, 3, 5, 10, 15, 20, 25, 30];
   const csvOf = (rows) => '\ufeff' + rows.map((l) => l.map((c) => { const x = String(c ?? ''); return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; }).join(',')).join('\r\n');
   function openStats() {
-    const all = people(), act = all.filter((p) => !isLeft(p)), now = new Date(), Y = now.getFullYear();
+    let all = people(), act = all.filter((p) => !isLeft(p)), now = new Date(), Y = now.getFullYear();
     const st = { tab: 'sum', y: Y, m: now.getMonth() + 1, ry: Y, rm: `${Y}-${pad(now.getMonth() + 1)}` };
     const bg = modal(`<div class="st-h"><h3>📊 人數統計</h3><div class="st-tabs" role="tablist">${STAT_TABS.map(([k, t]) => `<button data-tab="${k}">${t}</button>`).join('')}</div></div>
       <div id="stb"></div><div class="mf"><span class="sp"></span><button class="btn" data-x="close">關閉</button></div>`, true);
-    const draw = () => {
+    const draw = (keep) => {
+      all = people(); act = all.filter((p) => !isLeft(p)); now = new Date();
+      const box = $('.modal', bg), top = box ? box.scrollTop : 0, open = keep ? $$('#stb details', bg).map((d) => d.open) : [];
       $$('[data-tab]', bg).forEach((t) => { t.classList.toggle('on', t.dataset.tab === st.tab); t.setAttribute('aria-selected', t.dataset.tab === st.tab); });
       $('#stb', bg).innerHTML = st.tab === 'sum' ? statsSum(all, act, Y) : st.tab === 'trend' ? statsTrend(all, now) : st.tab === 'flow' ? statsFlow(all, now)
         : st.tab === 'dept' ? statsDept(all, act, now) : st.tab === 'data' ? statsData(all, act, now) : st.tab === 'rep' ? statsRep(st, now) : statsLists(act, st);
+      if (keep) { $$('#stb details', bg).forEach((d, i) => { if (open[i]) d.open = true; }); if (box) box.scrollTop = top; return; }
       const ab = $('.st-tabs .on', bg); if (ab && ab.scrollIntoView) ab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     };
     draw();
+    // 補資料（點名字→編輯→儲存）或別台裝置改了，統計馬上跟著更新
+    let sig = JSON.stringify(kv());
+    const onData = () => {
+      if (!document.body.contains(bg)) { window.removeEventListener('ct-data', onData); return; }
+      const s2 = JSON.stringify(kv()); if (s2 === sig) return;
+      sig = s2; draw(true);
+    };
+    window.addEventListener('ct-data', onData);
     bg.addEventListener('click', (e) => {
       const t = e.target.closest('[data-tab]'); if (t) { st.tab = t.dataset.tab; draw(); return; }
       const pid = e.target.closest('[data-pid]'); if (pid) { showPerson(pid.dataset.pid); return; }
