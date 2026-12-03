@@ -1,8 +1,8 @@
 {
-  "version": "1.29.0",
-  "notes": "企業通訊錄：到職日與年資（已離職算到離職日、到職週年提示）",
-  "date": "2026-12-02",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.29.0/KitchenForms-1.29.0.exe",
-  "sha256": "53af3ba269c73c52c56f24c9e115ea2eef94bb0e0f7de9868ab6e5b6156361e1",
-  "size": 22458632
+  "version": "1.30.0",
+  "notes": "企業通訊錄：手機、市話輸入時自動加「-」（0939-974-772、02-2211-3344），匯入時自動整理；在職時不再顯示離職日期",
+  "date": "2026-12-03",
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.30.0/KitchenForms-1.30.0.exe",
+  "sha256": "cd642a2a7b3b10a60101ff66048cfb7e115cb160eb8e54a93f91582c529c0443",
+  "size": 22460047
 }
