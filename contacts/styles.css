@@ -352,3 +352,11 @@ html:not(.kf-light) .sx.m { color: #7dd3fc; } html:not(.kf-light) .sx.f { color:
 .sxi { font-style: normal; font-weight: 700; font-size: 13px; line-height: 1; flex: none; }
 .sxi.m { color: #0284c7; } .sxi.f { color: #db2777; }
 html:not(.kf-light) .sxi.m { color: #7dd3fc; } html:not(.kf-light) .sxi.f { color: #f9a8d4; }
+/* 短期打工 */
+.bdg.pt { background: rgba(52, 211, 153, .16); color: #6ee7b7; }
+html.kf-light .bdg.pt { background: #d1fae5; color: #065f46; }
+.chip.pt:not(.on) { color: #6ee7b7; } html.kf-light .chip.pt:not(.on) { color: #047857; }
+.tg.pt { background: rgba(52, 211, 153, .16); color: #6ee7b7; } html.kf-light .tg.pt { background: #d1fae5; color: #065f46; }
+.pt-n { display: block; margin-top: 4px; }
+.fg label.ckl { flex-direction: row; align-items: center; gap: 10px; color: inherit; font-size: 14px; cursor: pointer; padding: 6px 0; }
+.fg label.ckl input { width: 20px; height: 20px; margin: 0; flex: none; }
