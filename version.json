@@ -1,8 +1,8 @@
 {
-  "version": "1.37.1",
-  "notes": "人數統計「統計」分頁：數字卡顯示和上月底比較；點數字卡、長條或「沒填資料」人數就列出那些人，可點名字編輯、複製名單",
+  "version": "1.37.2",
+  "notes": "通訊錄：電腦版新增／編輯聯絡人改成寬視窗、分段卡片排版（左邊基本資料，右邊電話與短期打工，下面其他），不用捲動",
   "date": "2026-12-04",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.37.1/KitchenForms-1.37.1.exe",
-  "sha256": "b05c2e734e70ba6ec11736c73ca218a124a4cf21851bda15ffc69f741b0dfba4",
-  "size": 22517845
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.37.2/KitchenForms-1.37.2.exe",
+  "sha256": "14d5b4c263a81ba8c78b18a27dbb76ab05dce619f47500325a909a356859fb03",
+  "size": 22517901
 }
