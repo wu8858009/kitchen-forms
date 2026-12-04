@@ -1,8 +1,8 @@
 {
-  "version": "1.33.2",
-  "notes": "人數統計修正：還沒到職的人不算在職、留任率與試用期通過率不算離職沒填日期的人、同一人手機重複不再誤判、Excel 與月報細節",
-  "date": "2026-12-03",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.33.2/KitchenForms-1.33.2.exe",
-  "sha256": "5936b7931483d7822b3a66b2ee708aeb75ef1f7da0c46a7fdd508c2741bcb90b",
-  "size": 22495429
+  "version": "1.33.3",
+  "notes": "通訊錄：人數統計「資料」分頁提醒離職日期要確認（很多人同一天離職、沒填離職日）；設為離職時先問離職日期，可選不知道",
+  "date": "2026-12-04",
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.33.3/KitchenForms-1.33.3.exe",
+  "sha256": "f2119096d1c7ade39bbd4466acaf76361525e8a76278c9e165f6735c8c6fb394",
+  "size": 22495395
 }
