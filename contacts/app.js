@@ -3,7 +3,7 @@
  * 「常用」星號只記在這台裝置（每個人自己的）。 */
 (() => {
   'use strict';
-  const VERSION = '1.8.1';
+  const VERSION = '1.8.2';
   const KB = window.KBirth; // birth.js：歲數、星座、生肖
   const DESK = new URLSearchParams(location.search).has('desktop');
 
@@ -592,9 +592,11 @@
       sig = s2; draw(true);
     };
     window.addEventListener('ct-data', onData);
+    bg.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; const sl = e.target.closest('.st-r[data-sl]'); if (sl) { e.preventDefault(); sumList(sl.dataset.sl); } });
     bg.addEventListener('click', (e) => {
       const t = e.target.closest('[data-tab]'); if (t) { st.tab = t.dataset.tab; draw(); return; }
       const pid = e.target.closest('[data-pid]'); if (pid) { showPerson(pid.dataset.pid); return; }
+      const sl = e.target.closest('[data-sl]'); if (sl) { sumList(sl.dataset.sl); return; }
       const fx = e.target.closest('[data-fixlv]'); if (fx) { fixLeaveDates(fx.dataset.fixlv); return; }
       if (e.target.closest('[data-fixsex]')) { fixSex(); return; }
       const r = e.target.closest('[data-r]');
@@ -632,28 +634,77 @@
     grid.querySelectorAll('.st-sec').forEach((x) => { const t = x.querySelector('table'); if (x.querySelector('table.cross, .tr-dept, [data-full]') || (t && t.querySelectorAll('thead th').length >= 6)) x.classList.add('full'); });
     box.append(grid);
   }
+  // 統計分頁：數字卡（和上個月底比較）、長條；數字卡、長條、「沒填資料」都可以點開看名單
+  const TEN_B = [[0, 12, '未滿 1 年'], [12, 36, '1–3 年'], [36, 60, '3–5 年'], [60, 120, '5–10 年'], [120, 1e9, '10 年以上']];
+  const AGE_B = [[0, 20, '未滿 20'], [20, 30, '20–29'], [30, 40, '30–39'], [40, 50, '40–49'], [50, 60, '50–59'], [60, 999, '60 以上']];
+  const fmtM = (m) => { m = Math.round(m); const y = Math.floor(m / 12), r = m % 12; return `${y ? y + ' 年' : ''}${y && r ? ' ' : ''}${r ? r + ' 個月' : ''}` || '不到 1 個月'; };
+  const avgOf = (a) => (a.length ? a.reduce((q, v) => q + v, 0) / a.length : null);
   function statsSum(all, act, Y) {
-    const tens = act.map((p) => KB.tenure(p.hd)).filter((t) => t && t.future == null);
+    const now = new Date(), T = ymdOf(now), M0 = `${T.slice(0, 7)}-01`;
+    const tm = act.map((p) => KB.tenure(p.hd)).filter((t) => t && t.future == null).map((t) => t.months);
     const ages = act.map((p) => KB.info(p.b)).filter(Boolean).map((b) => b.age);
-    const fmtM = (m) => { m = Math.round(m); const y = Math.floor(m / 12), r = m % 12; return `${y ? y + ' 年' : ''}${y && r ? ' ' : ''}${r ? r + ' 個月' : ''}` || '不到 1 個月'; };
-    const avgT = tens.length ? fmtM(tens.reduce((a, t) => a + t.months, 0) / tens.length) : '—';
-    const avgA = ages.length ? (ages.reduce((a, b) => a + b, 0) / ages.length).toFixed(1) : '—';
-    const inY = all.filter((p) => { const h = KB.parse(p.hd), t = KB.tenure(p.hd); return h && h.y === Y && t && t.future == null; }).length;
+    const avgT = avgOf(tm), avgA = avgOf(ages);
+    const inY = all.filter((p) => { const h = KB.parse(p.hd); return h && h.y === Y && p.hd <= T; }).length;
     const outY = all.filter((p) => isLeft(p) && (KB.parse(p.lv) || {}).y === Y).length;
     const cnt = (arr, lo, hi) => arr.filter((x) => x >= lo && x < hi).length;
-    const dept = deptOrder(act).map((d) => [d, act.filter((p) => ((p.d || '').trim() || NONE) === d).length]);
-    const tm = tens.map((t) => t.months);
-    const tenR = [['未滿 1 年', cnt(tm, 0, 12)], ['1–3 年', cnt(tm, 12, 36)], ['3–5 年', cnt(tm, 36, 60)], ['5–10 年', cnt(tm, 60, 120)], ['10 年以上', cnt(tm, 120, 1e9)]];
-    const ageR = [['未滿 20', cnt(ages, 0, 20)], ['20–29', cnt(ages, 20, 30)], ['30–39', cnt(ages, 30, 40)], ['40–49', cnt(ages, 40, 50)], ['50–59', cnt(ages, 50, 60)], ['60 以上', cnt(ages, 60, 999)]];
-    const bars = (rows, unk) => { const mx = Math.max(1, ...rows.map((r) => r[1])); return `<div class="st-bars">${rows.map(([l, n]) => `<div class="st-r" title="${esc(l)}：${n} 人"><span class="l">${esc(l)}</span><span class="b"><i style="width:${(n / mx) * 100}%"></i></span><b>${n}</b></div>`).join('')}</div>${unk ? `<p class="hint">另有 ${unk} 人沒填資料，沒算進來。</p>` : ''}`; };
-    const kpi = (l, v, u = '') => `<div class="st-k"><small>${l}</small><b>${v}</b>${u ? `<i>${u}</i>` : ''}</div>`;
-    const pend = pendingN(all);
+    const dept = deptOrder(act).map((d) => [d, act.filter((p) => ((p.d || '').trim() || NONE) === d).length, `d:${d}`]);
+    const tenR = TEN_B.map(([lo, hi, l], i) => [l, cnt(tm, lo, hi), `t:${i}`]), ageR = AGE_B.map(([lo, hi, l], i) => [l, cnt(ages, lo, hi), `a:${i}`]);
     const sexR = [['男', act.filter((p) => sexOf(p) === '男').length], ['女', act.filter((p) => sexOf(p) === '女').length]], sexK = sexR[0][1] + sexR[1][1];
-    return `${lvWarn(all)}<div class="st-kpis">${kpi('在職', act.length, '人')}${kpi('平均年資', avgT)}${kpi('平均年齡', avgA, avgA === '—' ? '' : '歲')}${kpi('男／女', `${sexR[0][1]} / ${sexR[1][1]}`, '人')}${kpi(`${Y} 年到職`, inY, '人')}${kpi(`${Y} 年離職`, outY, '人')}</div>${pend ? `<p class="hint">另有 ${pend} 人還沒到職（到職日在今天以後），不算在統計裡。</p>` : ''}
-      ${act.length ? `<h4 class="st-t">性別</h4>${bars(sexR.map(([l, n], i) => [`${l}${sexK ? `（${i ? 100 - Math.round((sexR[0][1] / sexK) * 100) : Math.round((n / sexK) * 100)}%）` : ''}`, n]), act.length - sexK)}
+    // 上個月底
+    const pe = ymdOf(new Date(now.getFullYear(), now.getMonth(), 0)), [py, pm, pd] = pe.split('-').map(Number), pD = new Date(py, pm - 1, pd), pact = activeAt(all, pe);
+    const pT = avgOf(pact.filter((p) => KB.parse(p.hd)).map((p) => monthsBetween(p.hd, pe)).filter((v) => v != null));
+    const pA = avgOf(pact.map((p) => KB.parse(p.b)).filter(Boolean).map((bb) => KB.age(bb, pD)));
+    const pM = pact.filter((p) => sexOf(p) === '男').length, pF = pact.filter((p) => sexOf(p) === '女').length;
+    const inM = hiredIn(all, M0, T).length, outM = leftIn(all, M0, T).length;
+    const sg = (v, u, cls) => (!v ? ['和上月底一樣', ''] : [`比上月底 ${v > 0 ? '▲ ' + v : '▼ ' + -v}${u}`, cls ? (v > 0 ? 'up' : 'dn') : '']);
+    const dAct = sg(act.length - pact.length, ' 人', 1);
+    const dT = avgT != null && pT != null ? sg(Math.round(avgT) - Math.round(pT), ' 個月') : ['', ''];
+    const dA = avgA != null && pA != null ? sg(+(+avgA.toFixed(1) - +pA.toFixed(1)).toFixed(1), ' 歲') : ['', ''];
+    const sx = (v) => (v > 0 ? `+${v}` : v < 0 ? `${v}` : '±0'), dS = sexR[0][1] - pM || sexR[1][1] - pF ? [`比上月底 男 ${sx(sexR[0][1] - pM)}、女 ${sx(sexR[1][1] - pF)}`, ''] : ['和上月底一樣', ''];
+    const bars = (rows, unk, unkKey) => { const mx = Math.max(1, ...rows.map((r) => r[1])); return `<div class="st-bars">${rows.map(([l, n, k]) => `<div class="st-r sk" data-sl="${esc(k)}" role="button" tabindex="0" title="${esc(l)}：${n} 人（點一下看名單）"><span class="l">${esc(l)}</span><span class="b"><i style="width:${(n / mx) * 100}%"></i></span><b>${n}</b></div>`).join('')}</div>${unk ? `<p class="hint">另有 <button class="lnk" data-sl="${unkKey}">${unk} 人</button>沒填資料，沒算進來。</p>` : ''}`; };
+    const kpi = (l, v, u, [sub, cls], key) => `<button type="button" class="st-k sk" data-sl="${key}" title="點一下看名單"><small>${l}</small><b>${v}</b>${u ? `<i>${u}</i>` : ''}${sub ? `<em class="${cls}">${sub}</em>` : ''}</button>`;
+    const pend = pendingN(all);
+    return `${lvWarn(all)}<div class="st-kpis">${kpi('在職', act.length, '人', dAct, 'act')}${kpi('平均年資', avgT == null ? '—' : fmtM(avgT), '', dT, 'ten')}${kpi('平均年齡', avgA == null ? '—' : avgA.toFixed(1), avgA == null ? '' : '歲', dA, 'age')}${kpi('男／女', `${sexR[0][1]} / ${sexR[1][1]}`, '人', dS, 'sex')}${kpi(`${Y} 年到職`, inY, '人', [`本月 ${inM} 人`, ''], 'in')}${kpi(`${Y} 年離職`, outY, '人', [`本月 ${outM} 人`, ''], 'out')}</div>
+      <p class="hint">${pend ? `另有 ${pend} 人還沒到職（到職日在今天以後），不算在統計裡。` : ''}點數字卡或長條可以看是哪些人；「比上月底」是和 ${ymdTxt(pe)} 比。</p>
+      ${act.length ? `<h4 class="st-t">性別</h4>${bars(sexR.map(([l, n], i) => [`${l}${sexK ? `（${i ? 100 - Math.round((sexR[0][1] / sexK) * 100) : Math.round((n / sexK) * 100)}%）` : ''}`, n, `g:${l}`]), act.length - sexK, 'g:none')}
       <h4 class="st-t">各部門人數</h4>${bars(dept, 0)}
-      <h4 class="st-t">年資分布</h4>${bars(tenR, act.length - tens.length)}
-      <h4 class="st-t">年齡分布</h4>${bars(ageR, act.length - ages.length)}` : '<p class="hint">還沒有在職的人。</p>'}`;
+      <h4 class="st-t">年資分布</h4>${bars(tenR, act.length - tm.length, 't:none')}
+      <h4 class="st-t">年齡分布</h4>${bars(ageR, act.length - ages.length, 'a:none')}` : '<p class="hint">還沒有在職的人。</p>'}`;
+  }
+  // 點數字卡、長條 → 名單
+  function sumListData(key) {
+    const all = people(), now = new Date(), T = ymdOf(now), Y = now.getFullYear(), act = all.filter((p) => isOn(p, T));
+    const i = key.indexOf(':'), k = i < 0 ? key : key.slice(0, i), v = i < 0 ? '' : key.slice(i + 1);
+    const tenM = (p) => { const t = KB.tenure(p.hd); return t && t.future == null ? t.months : null; };
+    const ageOf = (p) => { const b = KB.info(p.b); return b ? b.age : null; };
+    const inB = (x, B) => x != null && x >= B[0] && x < B[1];
+    let ps, title, sort = byName, out = false;
+    if (k === 'act') { ps = act; title = `在職 ${ps.length} 人`; }
+    else if (k === 'ten') { ps = act.filter((p) => tenM(p) != null); sort = (a, b) => tenM(b) - tenM(a) || byName(a, b); title = `有填到職日的 ${ps.length} 人（平均年資 ${ps.length ? fmtM(avgOf(ps.map(tenM))) : '—'}，年資高的排前面）`; }
+    else if (k === 'age') { ps = act.filter((p) => ageOf(p) != null); sort = (a, b) => ageOf(b) - ageOf(a) || byName(a, b); title = `有填生日的 ${ps.length} 人（平均 ${ps.length ? avgOf(ps.map(ageOf)).toFixed(1) : '—'} 歲，年紀大的排前面）`; }
+    else if (k === 'sex') { ps = act; const o = { 男: 0, 女: 1, '': 2 }; sort = (a, b) => o[sexOf(a)] - o[sexOf(b)] || byName(a, b); title = `在職 ${ps.length} 人（男 ${ps.filter((p) => sexOf(p) === '男').length}、女 ${ps.filter((p) => sexOf(p) === '女').length}、沒填 ${ps.filter((p) => !sexOf(p)).length}）`; }
+    else if (k === 'in') { ps = all.filter((p) => KB.parse(p.hd) && +p.hd.slice(0, 4) === Y && p.hd <= T); sort = (a, b) => (a.hd < b.hd ? -1 : a.hd > b.hd ? 1 : byName(a, b)); title = `${Y} 年到職 ${ps.length} 人（含後來離職的）`; }
+    else if (k === 'out') { ps = all.filter((p) => isLeft(p) && KB.parse(p.lv) && +p.lv.slice(0, 4) === Y); sort = (a, b) => (a.lv < b.lv ? -1 : a.lv > b.lv ? 1 : byName(a, b)); title = `${Y} 年離職 ${ps.length} 人`; out = true; }
+    else if (k === 'g') { ps = act.filter((p) => (v === 'none' ? !sexOf(p) : sexOf(p) === v)); title = `${v === 'none' ? '性別沒填' : v} ${ps.length} 人`; }
+    else if (k === 'd') { ps = act.filter((p) => ((p.d || '').trim() || NONE) === v); title = `${v} ${ps.length} 人`; }
+    else if (k === 't') { ps = v === 'none' ? act.filter((p) => tenM(p) == null) : act.filter((p) => inB(tenM(p), TEN_B[+v])); if (v !== 'none') sort = (a, b) => tenM(b) - tenM(a) || byName(a, b); title = `${v === 'none' ? '沒填到職日' : '年資 ' + TEN_B[+v][2]} ${ps.length} 人`; }
+    else if (k === 'a') { ps = v === 'none' ? act.filter((p) => ageOf(p) == null) : act.filter((p) => inB(ageOf(p), AGE_B[+v])); if (v !== 'none') sort = (a, b) => ageOf(b) - ageOf(a) || byName(a, b); title = `${v === 'none' ? '沒填生日' : AGE_B[+v][2] + (+v === 0 || +v === 5 ? '歲' : ' 歲')} ${ps.length} 人`; }
+    else return null;
+    ps = [...ps].sort(sort);
+    const head = out ? ['姓名', '性別', '部門', '職稱', '到職日', '離職日', '在職多久'] : ['姓名', '性別', '部門', '職稱', '到職日', '年資', '年齡'];
+    const rows = ps.map((p) => ({ pid: p.id, c: out ? [p.n, sexOf(p), p.d || '', p.t || '', ymdTxt(p.hd || '') || '—', ymdTxt(p.lv), KB.parse(p.hd) ? ((KB.tenure(p.hd, p.lv) || {}).text || '') : '—']
+      : [p.n, sexOf(p), p.d || '', p.t || '', ymdTxt(p.hd || '') || '—', (() => { const t = KB.tenure(p.hd); return t ? (t.future != null ? '還沒到職' : t.text) : '—'; })(), ageOf(p) == null ? '—' : `${ageOf(p)} 歲`] }));
+    return { title, head, rows };
+  }
+  function sumList(key) {
+    const L = sumListData(key); if (!L) return;
+    const m = modal(`<div class="sh-h"><h3>👥 ${esc(L.title)}</h3><button class="x" type="button" data-x="close" aria-label="關閉">✕</button></div>
+      ${L.rows.length ? `<div class="st-scroll"><table class="st-tbl"><thead><tr>${L.head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${L.rows.map((r) => `<tr>${r.c.map((c, i) => `<td>${i === 0 ? `<button class="lnk" data-pid="${esc(r.pid)}">${esc(c)}</button>` : esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<p class="hint">沒有人。</p>'}
+      <div class="mf"><button class="btn" data-x="cp"${L.rows.length ? '' : ' disabled'}>📋 複製名單</button><span class="sp"></span><button class="btn" data-x="close">關閉</button></div>`, true, 'sl');
+    m.addEventListener('click', (e) => {
+      const pid = e.target.closest('[data-pid]'); if (pid) { showPerson(pid.dataset.pid); return; }
+      if (e.target.closest('[data-x=cp]')) copy([L.title, L.head.join('　'), ...L.rows.map((r) => r.c.join('　'))].join('\n'), '名單');
+    });
   }
   // 近 12 個月：每月底在職人數（沒填到職日的人當作一直都在）、當月到職、當月離職
   function trendData(all, now) {
