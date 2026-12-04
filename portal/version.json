@@ -1,8 +1,8 @@
 {
-  "version": "1.36.0",
-  "notes": "人數統計「趨勢」分頁大升級：期間切換、重點摘要、下個月預估、每月淨增減、離職率、和一年前同月比較、各部門、男女、平均年資、平均年齡、季節性、新人留存表",
+  "version": "1.37.0",
+  "notes": "人數統計「名單」分頁：年資獎勵（依月份、獎金合計）、近 30 天週年、生日禮金（禮金合計、慶生會建議）、整年生日表、試用期到期、新進人員、離職人員、短期打工；每份名單可複製、匯出 Excel 企業版、產生有簽核欄的 PDF",
   "date": "2026-12-04",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.36.0/KitchenForms-1.36.0.exe",
-  "sha256": "5cdb7e6a25fcfb301c3a0969b547a944a8367cd514a3c3a923926302211f130b",
-  "size": 22509893
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.37.0/KitchenForms-1.37.0.exe",
+  "sha256": "a408c420e0671f06219effc08ab6b40bc43352a1815d7862d55da68b7052ca67",
+  "size": 22515265
 }
