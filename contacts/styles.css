@@ -446,3 +446,23 @@ html.kf-light .st-k em.up { color: #15803d; } html.kf-light .st-k em.dn { color:
 .st-r.sk:hover .b i { background: var(--brand-2); }
 .st-r.sk:focus-visible { outline: 2px solid var(--brand-2); outline-offset: 2px; }
 .modal.sl { width: min(860px, 100%); }
+
+/* 新增／編輯聯絡人：分段 */
+.pf .fsec + .fsec { margin-top: 14px; }
+@media (min-width: 900px) {
+  /* 電腦版：寬視窗，左邊基本資料，右邊電話＋短期打工，下面其他；每段一張卡片 */
+  .modal.sheet:has(#pf) { width: min(1080px, 100%); max-height: calc(100dvh - 48px); }
+  .sheet:has(#pf) .sh-h { padding: 18px 24px 12px; border-bottom: 1px solid var(--line); }
+  .sheet:has(#pf) .sh-h h3 { font-size: 20px; }
+  .sheet:has(#pf) .sh-b { padding: 16px 24px; }
+  .sheet:has(#pf) .sh-f { padding: 12px 24px 16px; border-top: 1px solid var(--line); }
+  .pf { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-areas: "basic tel" "basic pt" "etc etc"; gap: 14px 18px; align-items: start; }
+  .pf .fsec + .fsec { margin-top: 0; }
+  .pf .fsec { background: rgba(255, 255, 255, .03); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px 16px; gap: 12px; align-content: start; }
+  .pf .fs-basic { grid-area: basic; align-self: stretch; } .pf .fs-tel { grid-area: tel; } .pf .fs-pt { grid-area: pt; } .pf .fs-etc { grid-area: etc; }
+  .pf .fs-t { font-size: 13px; margin: 0 0 2px; }
+  .pf label { font-size: 13.5px; }
+  .pf .fs-etc .s6:not(:has(textarea)) { grid-column: span 3; }
+  .pf .fs-etc textarea { min-height: 60px; }
+}
+html.kf-light .pf .fsec { background: #f8fafc; }

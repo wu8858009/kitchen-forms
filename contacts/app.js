@@ -3,7 +3,7 @@
  * 「常用」星號只記在這台裝置（每個人自己的）。 */
 (() => {
   'use strict';
-  const VERSION = '1.8.2';
+  const VERSION = '1.8.3';
   const KB = window.KBirth; // birth.js：歲數、星座、生肖
   const DESK = new URLSearchParams(location.search).has('desktop');
 
@@ -509,6 +509,7 @@
     ['m', '手機', 'tel', '0912-345-678', 3, '電話'], ['m2', '手機 2', 'tel', '', 3], ['tel', '市話', 'tel', '02-2211-3344', 4], ['ext', '分機', 'tel', '', 2],
     ['pt', '🙋 可以找來短期打工（缺人時聯絡；離職的人也可以勾）', 'chk', '', 6, '短期打工'], ['ptn', '可以上班的時段、能做什麼', 'text', '假日、晚班、寒暑假；會洗碗、會外場', 6],
     ['line', 'LINE ID', 'text', '', 6, '其他'], ['mail', 'Email', 'email', '', 6], ['note', '備註', 'area', '', 6]];
+  const SECS = { 基本資料: 'basic', 電話: 'tel', 短期打工: 'pt', 其他: 'etc' };
   function editPerson(id) {
     if (!isAdmin()) return;
     const p = id ? people().find((x) => x.id === id) : null;
@@ -516,9 +517,9 @@
     const f = (k) => (p ? p[k] ?? '' : k === 'd' && view.dept && view.dept !== '★' && view.dept !== NONE ? view.dept : '');
     // 手機：整頁的表單（上面標題列有 ✕，下面固定「儲存」）；電腦：置中的視窗
     const bg = modal(`<div class="sh-h"><h3>${p ? '✏️ 編輯聯絡人' : '＋ 新增聯絡人'}</h3><button class="x" type="button" data-x="close" aria-label="關閉">✕</button></div>
-      <div class="sh-b"><form class="fg g6" id="pf" autocomplete="off">
-      ${FIELDS.map(([k, l, t, ph, w, sec]) => (sec ? `<div class="fs-t">${sec}</div>` : '') + (t === 'chk' ? `<label class="s${w} ckl"><input type="checkbox" name="${k}" value="1"${f(k) ? ' checked' : ''}><span>${l}</span></label>` : t === 'sex' ? `<label class="s${w}">${l}<select name="${k}"><option value="">—</option>${SEXES.map((x) => `<option${f(k) === x ? ' selected' : ''}>${x}</option>`).join('')}</select></label>` : t === 'sel' ? `<label class="s${w}">${l}<select name="${k}"><option value="">✅ 在職</option><option value="left"${f(k) === 'left' ? ' selected' : ''}>🚪 已離職</option></select></label>` : t === 'area' ? `<label class="s6">${l}<textarea name="${k}" maxlength="500" rows="2" placeholder="${ph}">${esc(f(k))}</textarea></label>`
-        : `<label class="s${w}"${k === 'lv' && f('st') !== 'left' ? ' hidden' : ''}>${l}<input name="${k}" type="${t === 'tel' ? 'tel' : t === 'email' ? 'email' : t === 'date' ? 'date' : 'text'}" value="${esc(f(k))}" placeholder="${ph}"${t === 'date' && k === 'hd' ? ' min="1950-01-01"' : t === 'date' ? ` min="1900-01-01" max="${(() => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`; })()}"` : ' maxlength="60"'}${t !== 'text' || k === 'line' ? ' autocapitalize="off" autocorrect="off" spellcheck="false"' : ''}${k === 'd' ? ' list="dl-d"' : k === 's' ? ' list="dl-s"' : ''}${k === 'n' ? ' required' : ''} enterkeyhint="${k === 'mail' ? 'done' : 'next'}"></label>`)).join('')}
+      <div class="sh-b"><form class="pf" id="pf" autocomplete="off">
+      ${FIELDS.map(([k, l, t, ph, w, sec], i) => (sec ? `${i ? '</div>' : ''}<div class="fg g6 fsec fs-${SECS[sec]}"><div class="fs-t">${sec}</div>` : '') + (t === 'chk' ? `<label class="s${w} ckl"><input type="checkbox" name="${k}" value="1"${f(k) ? ' checked' : ''}><span>${l}</span></label>` : t === 'sex' ? `<label class="s${w}">${l}<select name="${k}"><option value="">—</option>${SEXES.map((x) => `<option${f(k) === x ? ' selected' : ''}>${x}</option>`).join('')}</select></label>` : t === 'sel' ? `<label class="s${w}">${l}<select name="${k}"><option value="">✅ 在職</option><option value="left"${f(k) === 'left' ? ' selected' : ''}>🚪 已離職</option></select></label>` : t === 'area' ? `<label class="s6">${l}<textarea name="${k}" maxlength="500" rows="2" placeholder="${ph}">${esc(f(k))}</textarea></label>`
+        : `<label class="s${w}"${k === 'lv' && f('st') !== 'left' ? ' hidden' : ''}>${l}<input name="${k}" type="${t === 'tel' ? 'tel' : t === 'email' ? 'email' : t === 'date' ? 'date' : 'text'}" value="${esc(f(k))}" placeholder="${ph}"${t === 'date' && k === 'hd' ? ' min="1950-01-01"' : t === 'date' ? ` min="1900-01-01" max="${(() => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`; })()}"` : ' maxlength="60"'}${t !== 'text' || k === 'line' ? ' autocapitalize="off" autocorrect="off" spellcheck="false"' : ''}${k === 'd' ? ' list="dl-d"' : k === 's' ? ' list="dl-s"' : ''}${k === 'n' ? ' required' : ''} enterkeyhint="${k === 'mail' ? 'done' : 'next'}"></label>`)).join('')}</div>
       <datalist id="dl-d">${depts.map((d) => `<option value="${esc(d)}">`).join('')}</datalist><datalist id="dl-s">${stores.map((d) => `<option value="${esc(d)}">`).join('')}</datalist>
       </form></div><div class="mf sh-f">${p ? '<button class="btn danger" data-x="del">🗑 刪除</button>' : ''}<span class="sp"></span><button class="btn cx" data-x="close">取消</button><button class="btn pri" data-x="ok">💾 儲存</button></div>`, true, 'sheet');
     setTimeout(() => { const i = $('#pf [name=n]'); if (i && !p) i.focus(); }, 50);
