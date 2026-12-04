@@ -388,3 +388,25 @@ html.kf-light .bdg.pt { background: #d1fae5; color: #065f46; }
 }
 html.kf-light .stm .st-sec { background: #f8fafc; }
 @media (min-width: 900px) { .stm .ls-h { flex-wrap: nowrap; } .stm .ls-h select { width: auto; flex: none; min-width: 96px; } .stm .ls-h .st-t { white-space: nowrap; } }
+/* 趨勢分頁：期間、摘要、多條線、淨增減、新人留存 */
+:root { --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c; --s7: #9085e9; --s8: #e66767; }
+html.kf-light { --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948; }
+.tp-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 6px; font-size: 14px; }
+.tp-bar select, .tp-bar input { padding: 5px 8px; font-size: 14px; width: auto; }
+.tp-bar .muted { font-size: 13px; }
+.tr-sum { display: grid; gap: 10px; }
+.tr-sum ul { margin: 0; padding-left: 20px; line-height: 1.75; font-size: 14px; color: var(--ink-2); }
+.tr-sum b.up { color: #22c55e; } .tr-sum b.dn { color: #f87171; }
+html.kf-light .tr-sum b.up { color: #15803d; } html.kf-light .tr-sum b.dn { color: #dc2626; }
+.tr-fc { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: rgba(57, 135, 229, .08); }
+.tr-fc small { display: block; color: var(--muted); font-size: 12.5px; } .tr-fc b { font-size: 22px; } .tr-fc em { display: block; font-style: normal; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.sw.dash { background: none !important; width: 16px; height: 0; border-top: 2px dashed var(--muted); border-radius: 0; vertical-align: 4px; }
+.tr-leg { flex-wrap: wrap; margin-bottom: 2px; }
+.tr-net .tr-grp { position: relative; }
+.tr-g.zero { border-top-color: rgba(148, 163, 184, .35); }
+.nb { position: absolute; left: 50%; transform: translateX(-50%); width: min(12px, 45%); }
+.nb.up { bottom: 50%; background: var(--s3); border-radius: 4px 4px 0 0; } .nb.dn { top: 50%; background: var(--s2); border-radius: 0 0 4px 4px; }
+.nb em { position: absolute; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 10.5px; color: var(--ink-2); white-space: nowrap; }
+.nb.up em { bottom: 100%; } .nb.dn em { top: 100%; }
+.st-tbl.coh td small { color: var(--muted); font-size: 11.5px; margin-left: 2px; }
+@media (min-width: 900px) { .stm .tr-sum { grid-template-columns: 1fr 260px; align-items: start; } }
