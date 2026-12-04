@@ -339,3 +339,13 @@ html.kf-light .st-tbl .up { color: #15803d; } html.kf-light .st-tbl .dn { color:
 .flv input[type=checkbox] { width: 18px; height: 18px; }
 .flv .unk { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; font-size: 13px; white-space: nowrap; cursor: pointer; }
 @media (max-width: 560px) { .flv th:nth-child(2), .flv td:nth-child(2) { display: none; } .flv input[type=date] { min-width: 0; width: 100%; } .flv .unk { margin: 4px 0 0; display: flex; } .flv th, .flv td { padding-left: 4px; padding-right: 4px; } }
+/* 性別 */
+.sx { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; vertical-align: 3px; }
+.sx.m { color: #0284c7; background: rgba(2, 132, 199, .14); } .sx.f { color: #db2777; background: rgba(219, 39, 119, .14); }
+html:not(.kf-light) .sx.m { color: #7dd3fc; } html:not(.kf-light) .sx.f { color: #f9a8d4; }
+.fsx .seg { display: inline-flex; gap: 6px; }
+.fsx .seg label { cursor: pointer; } .fsx .seg input { position: absolute; opacity: 0; pointer-events: none; }
+.fsx .seg span { display: inline-block; min-width: 44px; padding: 6px 10px; text-align: center; border-radius: 9px; border: 1px solid var(--line); font-weight: 600; }
+.fsx .seg input:checked + span { background: var(--brand); border-color: var(--brand); color: #fff; }
+.fsx .seg input:focus-visible + span { outline: 2px solid var(--brand-2); outline-offset: 2px; }
+@media (max-width: 560px) { .fsx th:nth-child(2), .fsx td:nth-child(2) { display: none; } .fsx .seg span { min-width: 38px; padding: 6px 8px; } .fsx th, .fsx td { padding-left: 4px; padding-right: 4px; } }
