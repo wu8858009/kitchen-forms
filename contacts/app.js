@@ -3,7 +3,7 @@
  * 「常用」星號只記在這台裝置（每個人自己的）。 */
 (() => {
   'use strict';
-  const VERSION = '1.8.3';
+  const VERSION = '1.8.4';
   const KB = window.KBirth; // birth.js：歲數、星座、生肖
   const DESK = new URLSearchParams(location.search).has('desktop');
 
@@ -1286,15 +1286,16 @@
   function openSettings() {
     const c = conf(), depts = deptOrder(people()).filter((d) => d !== NONE);
     let ord = [...depts];
-    const bg = modal(`<h3>⚙️ 公司與部門</h3>
-      <div class="fg"><label class="full">公司名稱（顯示在標題，例：水灣企業）<input id="co" value="${esc(c.co || '')}" maxlength="30" placeholder="水灣企業"></label>
+    const cnt = {}; people().forEach((p) => { const k = (p.d || '').trim(); if (k) cnt[k] = cnt[k] || [0, 0]; if (k) cnt[k][isLeft(p) ? 1 : 0]++; });
+    const bg = modal(`<h3>⚙️ 公司與部門</h3><div class="cf-g"><section class="cf-s">
+      <h4 class="cf-t">🏢 公司資料</h4><div class="fg"><label class="full">公司名稱（顯示在標題，例：水灣企業）<input id="co" value="${esc(c.co || '')}" maxlength="30" placeholder="水灣企業"></label>
         <label class="full">試用期幾個月（到期前 14 天提醒；0＝不提醒）<input id="prob" type="number" inputmode="numeric" min="0" max="24" step="1" value="${PROB()}"></label></div>
-      <h3 style="margin-top:16px;font-size:15px">部門順序與名稱</h3><div id="dl"></div>
-      <p class="hint">部門在新增聯絡人時直接輸入就會出現。改名會把這個部門的人一起改過去。</p>
-      ${token() ? '<p class="hint" style="margin-top:10px"><button class="btn" data-x="pull">👥 帶入系統人員</button>　把「人員與權限」裡還不在通訊錄的人加進來（只填姓名，電話再自己補）。</p>' : ''}
-      <div class="mf"><span class="sp"></span><button class="btn" data-x="close">取消</button><button class="btn pri" data-x="ok">儲存</button></div>`);
+      ${token() ? '<p class="hint cf-pull"><button class="btn" data-x="pull">👥 帶入系統人員</button>　把「人員與權限」裡還不在通訊錄的人加進來（只填姓名，電話再自己補）。</p>' : ''}</section>
+      <section class="cf-s cf-dp"><h4 class="cf-t">🗂 部門順序與名稱</h4><div id="dl"></div>
+      <p class="hint">部門在新增聯絡人時直接輸入就會出現。改名會把這個部門的人一起改過去；改成已經有的部門名稱，就會合併成同一個。</p></section></div>
+      <div class="mf"><span class="sp"></span><button class="btn" data-x="close">取消</button><button class="btn pri" data-x="ok">儲存</button></div>`, false, 'cfm');
     const ren = {};
-    const draw = () => { $('#dl', bg).innerHTML = ord.length ? ord.map((d, i) => `<div class="drow"><span>${esc(ren[d] || d)}</span><button class="btn" data-up="${i}" ${i ? '' : 'disabled'}>▲</button><button class="btn" data-dn="${i}" ${i < ord.length - 1 ? '' : 'disabled'}>▼</button><button class="btn" data-rn="${i}">改名</button></div>`).join('') : '<p class="hint">還沒有部門。</p>'; };
+    const draw = () => { $('#dl', bg).innerHTML = ord.length ? ord.map((d, i) => `<div class="drow"><span>${esc(ren[d] || d)}${ren[d] ? `<s>${esc(d)}</s>` : ''}<em class="dc">${cnt[d] ? `${cnt[d][0]} 人${cnt[d][1] ? `<i>（離職 ${cnt[d][1]}）</i>` : ''}` : '0 人'}</em></span><button class="btn" data-up="${i}" ${i ? '' : 'disabled'}>▲</button><button class="btn" data-dn="${i}" ${i < ord.length - 1 ? '' : 'disabled'}>▼</button><button class="btn" data-rn="${i}">改名</button></div>`).join('') : '<p class="hint">還沒有部門。</p>'; };
     draw();
     bg.addEventListener('click', async (e) => {
       const u = e.target.closest('[data-up]'), d = e.target.closest('[data-dn]'), r = e.target.closest('[data-rn]'), x = e.target.closest('[data-x]');

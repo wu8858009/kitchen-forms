@@ -466,3 +466,26 @@ html.kf-light .st-k em.up { color: #15803d; } html.kf-light .st-k em.dn { color:
   .pf .fs-etc textarea { min-height: 60px; }
 }
 html.kf-light .pf .fsec { background: #f8fafc; }
+
+/* 公司與部門 */
+.cf-t { margin: 0 0 10px; font-size: 15px; }
+.cf-s + .cf-s { margin-top: 18px; }
+.cf-pull { margin-top: 12px; }
+.drow span { min-width: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.drow s { color: var(--muted); font-size: 12.5px; }
+.drow .dc { font-style: normal; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.drow .dc i { font-style: normal; opacity: .8; }
+@media (min-width: 900px) {
+  /* 電腦版：寬視窗，左邊公司資料，右邊部門清單（太多時自己捲動），上下列固定 */
+  .modal.cfm { width: min(980px, 100%); max-height: calc(100dvh - 48px); padding: 0; display: flex; flex-direction: column; }
+  .cfm > h3 { margin: 0; padding: 18px 24px 14px; font-size: 20px; border-bottom: 1px solid var(--line); }
+  .cfm .cf-g { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 18px; padding: 18px 24px; flex: 1; min-height: 0; overflow: auto; align-items: start; }
+  .cfm .cf-s { background: rgba(255, 255, 255, .03); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px 16px; }
+  .cfm .cf-s + .cf-s { margin-top: 0; }
+  .cfm .cf-t { font-size: 15.5px; }
+  .cfm .fg { gap: 14px; } .cfm .fg label { font-size: 13.5px; }
+  .cfm #dl { max-height: calc(100dvh - 320px); overflow: auto; margin: 0 -4px; padding: 0 4px; }
+  .cfm .drow { padding: 7px 0; }
+  .cfm .mf { margin: 0; padding: 12px 24px 16px; border-top: 1px solid var(--line); }
+}
+html.kf-light .cfm .cf-s { background: #f8fafc; }
