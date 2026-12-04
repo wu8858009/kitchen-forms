@@ -1,8 +1,8 @@
 {
-  "version": "1.34.0",
-  "notes": "通訊錄新增男女性別：新增／編輯、詳細資料、匯入匯出、人數統計（男女比例）、部門男女人數、月報年報、Excel；資料分頁可以一次補性別",
+  "version": "1.34.1",
+  "notes": "通訊錄名單每個人名字後面顯示 ♂／♀；首頁企業通訊錄卡片顯示男女人數，提醒和常用聯絡人名字旁也有 ♂／♀",
   "date": "2026-12-04",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.34.0/KitchenForms-1.34.0.exe",
-  "sha256": "963098f5482f92f0b637575bedf2d47ffc29318731844ea71b59603a567db03b",
-  "size": 22498890
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.34.1/KitchenForms-1.34.1.exe",
+  "sha256": "3c94eb9b9322b62494d2f4005e18f6d31ec4cdbd6c95ae4620141a2657f8ac8f",
+  "size": 22498791
 }
