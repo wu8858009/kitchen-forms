@@ -355,3 +355,8 @@ html:not(.kf-light) .ct-bdr.ev.pb.today { background: linear-gradient(135deg, rg
 .ct-bdr.ev.today em { font-weight: 700; }
 html:not(.kf-light) .ct-bdr.ev.today em { color: #fff; }
 
+/* 通訊錄卡片：性別 */
+.sxi { font-style: normal; font-weight: 700; font-size: .85em; margin: 0 2px 0 4px; }
+.kpi .v .sxi { margin: 0 2px 0 0; font-size: .7em; vertical-align: 2px; }
+.sxi.m { color: #0284c7; } .sxi.f { color: #db2777; }
+html:not(.kf-light) .sxi.m { color: #7dd3fc; } html:not(.kf-light) .sxi.f { color: #f9a8d4; }

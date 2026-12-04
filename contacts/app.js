@@ -3,7 +3,7 @@
  * 「常用」星號只記在這台裝置（每個人自己的）。 */
 (() => {
   'use strict';
-  const VERSION = '1.7.5';
+  const VERSION = '1.7.6';
   const KB = window.KBirth; // birth.js：歲數、星座、生肖
   const DESK = new URLSearchParams(location.search).has('desktop');
 
@@ -370,7 +370,7 @@
     const badge = reminders(p).map((x) => `<i class="bdg ${x.k}${x.days === 0 ? ' today' : ''}">${x.txt}</i>`).join('');
     return `<div class="pc${isLeft(p) ? ' left' : ''}" data-id="${esc(p.id)}">
       <div class="av" style="--c:${colorOf(p.n)}">${esc(initial(p.n))}</div>
-      <div class="pi"><div class="nm"><span>${hl(p.n, q)}</span>${p.t ? `<em class="ttl">${hl(p.t, q)}</em>` : ''}${F.includes(p.id) ? '<i class="fav">★</i>' : ''}${badge}${isLeft(p) ? '<i class="bdg gone">已離職</i>' : ''}</div>
+      <div class="pi"><div class="nm"><span>${hl(p.n, q)}</span>${sexOf(p) ? `<i class="sxi ${sexOf(p) === '男' ? 'm' : 'f'}" title="${sexOf(p)}" aria-label="${sexOf(p)}">${sexOf(p) === '男' ? '♂' : '♀'}</i>` : ''}${p.t ? `<em class="ttl">${hl(p.t, q)}</em>` : ''}${F.includes(p.id) ? '<i class="fav">★</i>' : ''}${badge}${isLeft(p) ? '<i class="bdg gone">已離職</i>' : ''}</div>
         <div class="sub">${sub.filter(Boolean).map((x) => hl(x, q)).join('・') || '<span class="muted">沒有電話</span>'}</div></div>
       <div class="acts">${lineBtn(p.line)}${phoneBtn(p.m || p.tel, p.m ? '' : p.ext)}</div>
     </div>`;

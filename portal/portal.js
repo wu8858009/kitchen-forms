@@ -1,7 +1,7 @@
 ﻿/* 廚房專用表格系統 — 首頁儀表板：冰箱溫度、備料交接、菜品銷售、員工餐四個系統的入口與今日重點 */
 (() => {
   'use strict';
-  const VERSION = '1.34.0';
+  const VERSION = '1.34.1';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const Q = DESK ? '?desktop=1' : '';
   const $ = (s, r = document) => r.querySelector(s);
@@ -435,18 +435,20 @@
     // 7 天內生日（今天的排最前面）
     const KB = window.KBirth;
     const bd = KB ? ps.map((p) => ({ p, b: KB.info(p.b) })).filter((x) => x.b && x.b.days <= 7).sort((a, b) => a.b.days - b.b.days || String(a.p.n).localeCompare(String(b.p.n), 'zh-Hant'))
-      .map(({ p, b }) => ({ n: p.n, d: p.d || '', days: b.days, m: b.m, dd: b.d, age: b.days === 0 ? b.age : b.turn })) : [];
+      .map(({ p, b }) => ({ n: p.n, g: p.g, d: p.d || '', days: b.days, m: b.m, dd: b.d, age: b.days === 0 ? b.age : b.turn })) : [];
     // 7 天內到職週年、14 天內試用期到期
     const pv = (db.kv['cf:main'] || {}).prob, pm = pv == null || pv === '' ? 3 : Math.max(0, +pv || 0);
     const ev = [];
     if (KB && KB.anniv) ps.forEach((p) => {
       const an = KB.anniv(p.hd), pb = KB.prob(p.hd, pm);
-      if (an && an.days <= 7) ev.push({ n: p.n, d: p.d || '', k: 'an', days: an.days, y: an.years });
-      if (pb && pb.started && pb.days >= 0 && pb.days <= 14) ev.push({ n: p.n, d: p.d || '', k: 'pb', days: pb.days, end: pb.end });
+      if (an && an.days <= 7) ev.push({ n: p.n, g: p.g, d: p.d || '', k: 'an', days: an.days, y: an.years });
+      if (pb && pb.started && pb.days >= 0 && pb.days <= 14) ev.push({ n: p.n, g: p.g, d: p.d || '', k: 'pb', days: pb.days, end: pb.end });
     });
     ev.sort((a, b) => a.days - b.days || String(a.n).localeCompare(String(b.n), 'zh-Hant'));
-    return { n: ps.length, depts: new Set(ps.map((p) => (p.d || '').trim()).filter(Boolean)).size, fav, favN: F.filter((id) => ps.some((p) => p.id === id)).length, co, bd, ev };
+    const male = ps.filter((p) => p.g === '男').length, female = ps.filter((p) => p.g === '女').length;
+    return { n: ps.length, male, female, depts: new Set(ps.map((p) => (p.d || '').trim()).filter(Boolean)).size, fav, favN: F.filter((id) => ps.some((p) => p.id === id)).length, co, bd, ev };
   }
+  const sxMark = (g) => (g === '男' ? '<i class="sxi m" title="男">♂</i>' : g === '女' ? '<i class="sxi f" title="女">♀</i>' : '');
   function contactsCard(s) {
     const admin = !AUTH.on || AUTH.isAdmin();
     const tel = (n, ext) => { const d = String(n || '').replace(/[^\d+]/g, ''); return d ? `tel:${d}${ext ? ',' + String(ext).replace(/\D/g, '') : ''}` : ''; };
@@ -460,10 +462,10 @@
     if (!s || !s.n) body = `<p class="note">公司同事的電話、分機、LINE、Email 都在這裡，可以搜尋、一點就撥打，也能整份存到手機通訊錄。${admin ? '點「開啟」新增聯絡人，或從 Excel 貼上整份名單。' : '管理者建立後就會出現。'}</p>`;
     else {
       body = `<div class="kpis"><div class="kpi"><div class="l">聯絡人</div><div class="v">${s.n}<small> 位</small></div></div>
-          <div class="kpi"><div class="l">部門</div><div class="v">${s.depts}<small> 個</small></div></div></div>`
-        + (s.bd.length ? `<div class="ct-bd">${s.bd.map((x) => `<a class="ct-bdr ${x.days === 0 ? 'today' : ''}" href="contacts/index.html${Q}#/bday" data-mod="contacts"><span>🎂 <b>${esc(x.n)}</b>${x.d ? `<small>${esc(x.d)}</small>` : ''}</span><em>${x.days === 0 ? `今天生日・${x.age} 歲 🎉` : `${x.m}/${x.dd}（${x.days === 1 ? '明天' : x.days + ' 天後'}）滿 ${x.age} 歲`}</em></a>`).join('')}</div>` : '')
-        + (s.ev && s.ev.length ? `<div class="ct-bd">${s.ev.map((x) => `<a class="ct-bdr ev ${x.k} ${x.days === 0 ? 'today' : ''}" href="contacts/index.html${Q}#/ev" data-mod="contacts"><span>${x.k === 'an' ? '🎉' : '⏳'} <b>${esc(x.n)}</b>${x.d ? `<small>${esc(x.d)}</small>` : ''}</span><em>${x.k === 'an' ? (x.days === 0 ? `今天到職滿 ${x.y} 年` : `${x.days === 1 ? '明天' : x.days + ' 天後'}滿 ${x.y} 年`) : (x.days === 0 ? '今天試用期滿' : `試用期 ${x.days} 天後到期`)}</em></a>`).join('')}</div>` : '')
-        + (s.fav.length ? `<div class="ct-fav">${s.fav.map((p) => `<div class="ct-row"><span class="ct-n"><b>${esc(p.n)}</b><small>${esc([p.t, p.d].filter(Boolean).join('・'))}</small></span>${call(p)}</div>`).join('')}</div>`
+          <div class="kpi"><div class="l">部門</div><div class="v">${s.depts}<small> 個</small></div></div>${s.male || s.female ? `<div class="kpi"><div class="l">男／女</div><div class="v"><span class="sxi m">♂</span>${s.male}<small> / </small><span class="sxi f">♀</span>${s.female}</div></div>` : ''}</div>`
+        + (s.bd.length ? `<div class="ct-bd">${s.bd.map((x) => `<a class="ct-bdr ${x.days === 0 ? 'today' : ''}" href="contacts/index.html${Q}#/bday" data-mod="contacts"><span>🎂 <b>${esc(x.n)}</b>${sxMark(x.g)}${x.d ? `<small>${esc(x.d)}</small>` : ''}</span><em>${x.days === 0 ? `今天生日・${x.age} 歲 🎉` : `${x.m}/${x.dd}（${x.days === 1 ? '明天' : x.days + ' 天後'}）滿 ${x.age} 歲`}</em></a>`).join('')}</div>` : '')
+        + (s.ev && s.ev.length ? `<div class="ct-bd">${s.ev.map((x) => `<a class="ct-bdr ev ${x.k} ${x.days === 0 ? 'today' : ''}" href="contacts/index.html${Q}#/ev" data-mod="contacts"><span>${x.k === 'an' ? '🎉' : '⏳'} <b>${esc(x.n)}</b>${sxMark(x.g)}${x.d ? `<small>${esc(x.d)}</small>` : ''}</span><em>${x.k === 'an' ? (x.days === 0 ? `今天到職滿 ${x.y} 年` : `${x.days === 1 ? '明天' : x.days + ' 天後'}滿 ${x.y} 年`) : (x.days === 0 ? '今天試用期滿' : `試用期 ${x.days} 天後到期`)}</em></a>`).join('')}</div>` : '')
+        + (s.fav.length ? `<div class="ct-fav">${s.fav.map((p) => `<div class="ct-row"><span class="ct-n"><b>${esc(p.n)}${sxMark(p.g)}</b><small>${esc([p.t, p.d].filter(Boolean).join('・'))}</small></span>${call(p)}</div>`).join('')}</div>`
           : '<p class="note">點開聯絡人按「☆ 加到常用」，常打的人就會顯示在這裡，一鍵撥打。</p>');
     }
     return card('contacts', '📇', '企業通訊錄', `${s && s.co ? esc(s.co) + '・' : ''}電話・分機・LINE・搜尋撥打`, body,
