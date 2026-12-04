@@ -331,3 +331,11 @@ html.kf-light .st-tbl .up { color: #15803d; } html.kf-light .st-tbl .dn { color:
 .lv-unk { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font-size: 14px; cursor: pointer; }
 .lv-unk input { width: 18px; height: 18px; margin: 0; }
 .fg input:disabled { opacity: .45; }
+/* 離職日期可疑提醒、一次補離職日 */
+.st-warn { margin: 0 0 12px; padding: 9px 12px; border-radius: 10px; font-size: 13px; line-height: 1.5; background: color-mix(in srgb, var(--warn) 14%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); }
+.st-warn .lnk { margin-left: 4px; font-weight: 600; }
+.flv input[type=date] { font: inherit; padding: 5px 6px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; min-width: 130px; }
+.flv input[type=date]:disabled { opacity: .4; }
+.flv input[type=checkbox] { width: 18px; height: 18px; }
+.flv .unk { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; font-size: 13px; white-space: nowrap; cursor: pointer; }
+@media (max-width: 560px) { .flv th:nth-child(2), .flv td:nth-child(2) { display: none; } .flv input[type=date] { min-width: 0; width: 100%; } .flv .unk { margin: 4px 0 0; display: flex; } .flv th, .flv td { padding-left: 4px; padding-right: 4px; } }

@@ -3,7 +3,7 @@
  * 「常用」星號只記在這台裝置（每個人自己的）。 */
 (() => {
   'use strict';
-  const VERSION = '1.7.3';
+  const VERSION = '1.7.4';
   const KB = window.KBirth; // birth.js：歲數、星座、生肖
   const DESK = new URLSearchParams(location.search).has('desktop');
 
@@ -422,6 +422,31 @@
       }
     });
   }
+  // 一次補離職日：同一天離職（lv＝那天）或沒填離職日（lv＝''）的人，一個畫面逐一改
+  function fixLeaveDates(lv0) {
+    const T = todayStr(), ps = people().filter((p) => isLeft(p) && (lv0 ? p.lv === lv0 : !KB.parse(p.lv))).sort((a, b) => ((a.hd || '') < (b.hd || '') ? -1 : 1) || byName(a, b));
+    if (!ps.length) { toast('沒有要補的人'); return; }
+    const m = modal(`<div class="sh-h"><h3>✏️ 一次補離職日</h3><button class="x" type="button" data-x="close" aria-label="關閉">✕</button></div>
+      <p class="hint">${lv0 ? `這 ${ps.length} 人的離職日都是 ${ymdTxt(lv0)}。` : `這 ${ps.length} 人沒填離職日。`}請填實際的離職日；真的不知道就勾「不知道」（不算進離職率和每年離職人數）。只會儲存有改的人。</p>
+      <div class="st-scroll"><table class="st-tbl flv"><thead><tr><th>姓名</th><th>部門</th><th>到職日</th><th>離職日</th></tr></thead><tbody>${ps.map((p) => `<tr data-id="${esc(p.id)}"><td>${esc(p.n)}</td><td>${esc(p.d || '')}</td><td>${esc(ymdTxt(p.hd || '')) || '—'}</td>
+        <td><input type="date" value="${esc(KB.parse(p.lv) ? p.lv : '')}" min="${KB.parse(p.hd) ? p.hd : '1900-01-01'}" max="${T}"${KB.parse(p.lv) ? '' : ' disabled'}><label class="unk"><input type="checkbox"${KB.parse(p.lv) ? '' : ' checked'}> 不知道</label></td></tr>`).join('')}</tbody></table></div>
+      <div class="mf"><span class="sp"></span><button class="btn" data-x="close">取消</button><button class="btn pri" data-x="fxok">儲存</button></div>`, true);
+    m.addEventListener('change', (e) => { if (e.target.type === 'checkbox') { const d = e.target.closest('tr').querySelector('input[type=date]'); d.disabled = e.target.checked; if (!e.target.checked && !d.value) d.focus(); } });
+    m.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-x=fxok]')) return;
+      const ch = [];
+      for (const tr of $$('tbody tr', m)) {
+        const p = ps.find((x) => x.id === tr.dataset.id), d = $('input[type=date]', tr), unk = $('input[type=checkbox]', tr).checked, lv = unk ? '' : d.value;
+        if (!unk) {
+          const bad = !KB.parse(lv) ? '請選日期或勾「不知道」' : lv > T ? '離職日期不能是以後的日子' : KB.parse(p.hd) && lv < p.hd ? '離職日期不能早於到職日' : '';
+          if (bad) { toast(`「${p.n}」：${bad}`); d.focus(); return; }
+        }
+        if (lv !== (KB.parse(p.lv) ? p.lv : '')) ch.push([p, lv]);
+      }
+      ch.forEach(([p, lv]) => { const o = { ...kv()['p:' + p.id] }; if (lv) o.lv = lv; else delete o.lv; put('p:' + p.id, o); });
+      m.close(); paintList(); toast(ch.length ? `已更新 ${ch.length} 人的離職日` : '沒有變更');
+    });
+  }
   // 設為離職：問離職日期（回呼 lv＝日期，''＝不知道）
   function askLeave(p, done) {
     const T = todayStr(), mn = KB.parse(p.hd) ? p.hd : '1900-01-01';
@@ -477,7 +502,7 @@
     $('#pf [name=st]').addEventListener('change', (e) => {
       const on = e.target.value === 'left', lv = $('#pf [name=lv]');
       lv.closest('label').hidden = !on;
-      if (on && !lv.value) lv.value = todayStr();
+      if (on && !lv.value) { lv.value = todayStr(); toast('離職日期先帶今天；補登以前離職的人，請改成實際離職日', 5000); }
     });
     const submit = () => {
       const fd = new FormData($('#pf')), o = {};
@@ -486,6 +511,8 @@
       if (o.b && !KB.parse(o.b)) { toast('生日格式不對'); return; }
       if (o.st !== 'left') { delete o.st; delete o.lv; }
       if (o.hd && !KB.parse(o.hd)) { toast('到職日格式不對'); return; }
+      if (o.lv && !KB.parse(o.lv)) { toast('離職日期格式不對'); return; }
+      if (o.lv && o.lv > todayStr()) { toast('離職日期不能是以後的日子'); return; }
       if (o.hd && o.lv && o.lv < o.hd) { toast('離職日期不能早於到職日'); return; }
       if (!o.n) { toast('請輸入姓名'); $('#pf [name=n]').focus(); return; }
       if (p && p.o != null) o.o = p.o;
@@ -541,6 +568,7 @@
     bg.addEventListener('click', (e) => {
       const t = e.target.closest('[data-tab]'); if (t) { st.tab = t.dataset.tab; draw(); return; }
       const pid = e.target.closest('[data-pid]'); if (pid) { showPerson(pid.dataset.pid); return; }
+      const fx = e.target.closest('[data-fixlv]'); if (fx) { fixLeaveDates(fx.dataset.fixlv); return; }
       const r = e.target.closest('[data-r]');
       if (r) { r.disabled = true; const done = () => { r.disabled = false; }; (r.dataset.r === 'month' ? reportPdf('month', st.rm) : r.dataset.r === 'year' ? reportPdf('year', st.ry) : exportStatsXlsx()).finally(done); return; }
       const x = e.target.closest('[data-l]'); if (!x) return;
@@ -578,7 +606,7 @@
     const bars = (rows, unk) => { const mx = Math.max(1, ...rows.map((r) => r[1])); return `<div class="st-bars">${rows.map(([l, n]) => `<div class="st-r" title="${esc(l)}：${n} 人"><span class="l">${esc(l)}</span><span class="b"><i style="width:${(n / mx) * 100}%"></i></span><b>${n}</b></div>`).join('')}</div>${unk ? `<p class="hint">另有 ${unk} 人沒填資料，沒算進來。</p>` : ''}`; };
     const kpi = (l, v, u = '') => `<div class="st-k"><small>${l}</small><b>${v}</b>${u ? `<i>${u}</i>` : ''}</div>`;
     const pend = pendingN(all);
-    return `<div class="st-kpis">${kpi('在職', act.length, '人')}${kpi('平均年資', avgT)}${kpi('平均年齡', avgA, avgA === '—' ? '' : '歲')}${kpi(`${Y} 年到職`, inY, '人')}${kpi(`${Y} 年離職`, outY, '人')}</div>${pend ? `<p class="hint">另有 ${pend} 人還沒到職（到職日在今天以後），不算在統計裡。</p>` : ''}
+    return `${lvWarn(all)}<div class="st-kpis">${kpi('在職', act.length, '人')}${kpi('平均年資', avgT)}${kpi('平均年齡', avgA, avgA === '—' ? '' : '歲')}${kpi(`${Y} 年到職`, inY, '人')}${kpi(`${Y} 年離職`, outY, '人')}</div>${pend ? `<p class="hint">另有 ${pend} 人還沒到職（到職日在今天以後），不算在統計裡。</p>` : ''}
       ${act.length ? `<h4 class="st-t">各部門人數</h4>${bars(dept, 0)}
       <h4 class="st-t">年資分布</h4>${bars(tenR, act.length - tens.length)}
       <h4 class="st-t">年齡分布</h4>${bars(ageR, act.length - ages.length)}` : '<p class="hint">還沒有在職的人。</p>'}`;
@@ -708,7 +736,7 @@
   function statsFlow(all, now) {
     const F = flowData(all, now), Y = now.getFullYear();
     const r3 = F.ret[0];
-    return `<div class="st-kpis">${kpiBox(`${Y} 離職率`, rateTxt(F.ty), '', `離職 ${F.ty.n} 人`)}${kpiBox(`${Y - 1} 離職率`, rateTxt(F.ly), '', `離職 ${F.ly.n} 人`)}${kpiBox('離職前平均做', fmtMon(F.avgStay), '', `${F.stayN} 人計算`)}${kpiBox('3 個月留任率', pct(r3.a, r3.b), '', `${r3.a}/${r3.b} 人`)}${kpiBox('試用期通過率', F.PM ? pct(F.pco.length - F.pfail.length, F.pco.length) : '—', '', F.PM ? `${F.pco.length - F.pfail.length}/${F.pco.length} 人` : '沒設定試用期')}</div>
+    return `${lvWarn(all)}<div class="st-kpis">${kpiBox(`${Y} 離職率`, rateTxt(F.ty), '', `離職 ${F.ty.n} 人`)}${kpiBox(`${Y - 1} 離職率`, rateTxt(F.ly), '', `離職 ${F.ly.n} 人`)}${kpiBox('離職前平均做', fmtMon(F.avgStay), '', `${F.stayN} 人計算`)}${kpiBox('3 個月留任率', pct(r3.a, r3.b), '', `${r3.a}/${r3.b} 人`)}${kpiBox('試用期通過率', F.PM ? pct(F.pco.length - F.pfail.length, F.pco.length) : '—', '', F.PM ? `${F.pco.length - F.pfail.length}/${F.pco.length} 人` : '沒設定試用期')}</div>
       <p class="hint">離職率＝期間離職人數 ÷ 平均在職人數（期初＋期末）÷ 2。沒填到職日的人當作一直在職；離職沒填日期的人不算。</p>
       <h4 class="st-t">近 12 個月每月離職率</h4>${barRows(F.mr.map((x) => [`${x.y}/${x.m}`, x.t.rate || 0, `${x.y}/${x.m}：離職 ${x.t.n} 人，平均在職 ${x.t.avg} 人，離職率 ${rateTxt(x.t)}`]), (v) => (v ? `${(v * 100).toFixed(1)}%` : '0'))}
       <h4 class="st-t">新人留任率</h4>${barRows(F.ret.map((r) => [`滿 ${r.n} 個月`, r.b ? r.a / r.b : 0, `到職滿 ${r.n} 個月的 ${r.b} 人中，有 ${r.a} 人做滿`]), (v) => `${(v * 100).toFixed(0)}%`)}
@@ -724,7 +752,9 @@
   // ---------- 9～14 部門、門市、職稱
   function deptData(all, act, now) {
     const T = ymdOf(now), A = ymdOf(new Date(now.getFullYear() - 1, now.getMonth(), now.getDate() + 1));
-    const dOf = (p) => (p.d || '').trim() || NONE, depts = deptOrder(act.length ? act : all);
+    const dOf = (p) => (p.d || '').trim() || NONE;
+    const m0 = ymdOf(new Date(now.getFullYear(), now.getMonth() - 10, 0)), inWin = [...act, ...leftIn(all, A, T), ...activeAt(all, m0)];
+    const depts = deptOrder(inWin.length ? inWin : all);
     const rows = depts.map((d) => {
       const ps = act.filter((p) => dOf(p) === d), ten = ps.map((p) => KB.tenure(p.hd)).filter((t) => t && t.future == null), ages = ps.map((p) => KB.info(p.b)).filter(Boolean).map((b) => b.age);
       const sub = all.filter((p) => dOf(p) === d), t = turnover(sub, A, T);
@@ -756,6 +786,11 @@
 
   // ---------- 19～21 資料完整度
   const SAME_LV = 5; // 同一天離職幾人以上要提醒確認
+  function lvWarn(all) {
+    const n = new Map(); all.forEach((p) => { if (isLeft(p) && KB.parse(p.lv)) n.set(p.lv, (n.get(p.lv) || 0) + 1); });
+    const sus = [...n.values()].filter((c) => c >= SAME_LV).reduce((a, b) => a + b, 0);
+    return sus ? `<div class="st-warn">⚠️ 有 ${sus} 人的離職日期是同一天，可能是補登時自動帶入，離職人數和離職率會不準。<button class="lnk" data-tab="data">到「資料」分頁一次補正 →</button></div>` : '';
+  }
   function dataCheck(all, act, now) {
     const miss = [['生日', (p) => !KB.parse(p.b)], ['到職日', (p) => !KB.parse(p.hd)], ['手機或市話', (p) => !p.m && !p.tel], ['部門', (p) => !(p.d || '').trim()], ['職稱', (p) => !(p.t || '').trim()]]
       .map(([l, f]) => ({ l, ps: act.filter(f) }));
@@ -779,7 +814,7 @@
     const names = (ps) => (ps.length ? `<p class="names">${ps.sort(byName).map(nameBtn).join('、')}</p>` : '');
     return `<h4 class="st-t">資料缺漏（沒離職的 ${act.length} 人，含還沒到職）</h4>${C.miss.map((m) => `<details class="dq"${m.ps.length ? '' : ' disabled'}><summary><span>${m.l}</span><b class="${m.ps.length ? 'warn' : 'ok'}">${m.ps.length ? `${m.ps.length} 人沒填` : '✓ 都有填'}</b></summary>${names(m.ps)}</details>`).join('')}
       <p class="hint">點名字可以直接打開那個人，按「編輯」補上。</p>
-      <h4 class="st-t">離職日期要確認</h4>${C.sameLv.length || C.noLv.length ? `${C.sameLv.map((g) => `<details class="dq"><summary><span>${esc(ymdTxt(g.d))} 同一天離職</span><b class="warn">${g.ps.length} 人</b></summary>${names(g.ps)}</details>`).join('')}${C.noLv.length ? `<details class="dq"><summary><span>已離職但沒填離職日</span><b class="muted">${C.noLv.length} 人</b></summary>${names(C.noLv)}</details>` : ''}
+      <h4 class="st-t">離職日期要確認</h4>${C.sameLv.length || C.noLv.length ? `${C.sameLv.map((g) => `<details class="dq"><summary><span>${esc(ymdTxt(g.d))} 同一天離職</span><b class="warn">${g.ps.length} 人</b></summary>${names(g.ps)}${isAdmin() ? `<p><button class="btn sm" data-fixlv="${esc(g.d)}">✏️ 一次補離職日</button></p>` : ''}</details>`).join('')}${C.noLv.length ? `<details class="dq"><summary><span>已離職但沒填離職日</span><b class="muted">${C.noLv.length} 人</b></summary>${names(C.noLv)}${isAdmin() ? '<p><button class="btn sm" data-fixlv="">✏️ 一次補離職日</button></p>' : ''}</details>` : ''}
       <p class="hint">${C.sameLv.length ? `很多人同一天離職，通常是補登舊員工時離職日自動帶成當天。請點名字→「編輯」改成實際離職日；真的不知道就把離職日清空。` : ''}沒填離職日的人不算進離職率和每年離職人數。</p>` : '<p class="hint">沒有問題。</p>'}
       <h4 class="st-t">可能重複的資料</h4>${C.dup.length ? C.dup.map((g) => `<div class="dq-dup"><small>${esc(g.why)}</small>${g.ps.map((p) => `${nameBtn(p)}${isLeft(p) ? '<span class="muted">（已離職）</span>' : ''}`).join('、')}</div>`).join('') : '<p class="hint">沒有同名或同一支手機的資料。</p>'}
       <h4 class="st-t">超過 1 年沒更新</h4>${C.old.length ? tbl(['姓名', '部門', '最後修改'], C.old.map((p) => [nameBtn(p), esc(p.d || ''), esc(ymdTxt(p.u))])) : '<p class="hint">沒有超過 1 年沒更新的資料。</p>'}
@@ -834,7 +869,7 @@
       const mrows = [];
       for (let m = 1; m <= 12; m++) { const a = `${y}-${pad(m)}-01`, e = ymdOf(new Date(y, m, 0)); if (a > T) break; const b = e < T ? e : T; mrows.push([`${m} 月`, `${activeAt(all, b).length}`, `${hiredIn(all, a, b).length}`, `${leftIn(all, a, b).length}`]); }
       const dOf = (p) => (p.d || '').trim() || NONE;
-      const drows = deptOrder(s1.length ? s1 : all).map((d) => [d, `${s0.filter((p) => dOf(p) === d).length}`, `${s1.filter((p) => dOf(p) === d).length}`, `${hi.filter((p) => dOf(p) === d).length}`, `${lo.filter((p) => dOf(p) === d).length}`]);
+      const drows = deptOrder([...s0, ...s1, ...hi, ...lo].length ? [...s0, ...s1, ...hi, ...lo] : all).map((d) => [d, `${s0.filter((p) => dOf(p) === d).length}`, `${s1.filter((p) => dOf(p) === d).length}`, `${hi.filter((p) => dOf(p) === d).length}`, `${lo.filter((p) => dOf(p) === d).length}`]);
       const mile = s1.filter((p) => { const h = KB.parse(p.hd); return h && MILE.includes(y - h.y); }).sort((a, b) => (a.hd < b.hd ? -1 : 1)).map((p) => { const h = KB.parse(p.hd); return [p.n, p.d || '', ymdTxt(p.hd), `${y - h.y} 年`]; });
       title = `${y} 年度人事報告`;
       body = kp([['年初在職', `${s0.length} 人`], [y === now.getFullYear() ? '目前在職' : '年底在職', `${s1.length} 人`], ['全年到職', `${hi.length} 人`], ['全年離職', `${lo.length} 人`], ['離職率', rateTxt(t)], ['平均年資', fmtMon(ten.length ? ten.reduce((a, x) => a + x.months, 0) / ten.length : null)]])
@@ -894,7 +929,7 @@
         { name: '部門×職稱', cols: [14, ...D.titleNames.map(() => 10)], freeze: 1, rows: [[B('部門'), ...D.titleNames.map(B)], ...D.cross] },
         { name: '年資年齡分布', cols: [14, 8, 4, 14, 8], rows: [[B('年資'), B('人數'), '', B('年齡'), B('人數')], ...[['未滿 1 年', cnt(tm, 0, 12)], ['1–3 年', cnt(tm, 12, 36)], ['3–5 年', cnt(tm, 36, 60)], ['5–10 年', cnt(tm, 60, 120)], ['10 年以上', cnt(tm, 120, 1e9)], ['', '']].map((r, i) => [...r, '', ...([['未滿 20', cnt(ages, 0, 20)], ['20–29', cnt(ages, 20, 30)], ['30–39', cnt(ages, 30, 40)], ['40–49', cnt(ages, 40, 50)], ['50–59', cnt(ages, 50, 60)], ['60 以上', cnt(ages, 60, 999)]][i] || ['', ''])])] },
         { name: '到職離職明細', cols: [12, 12, 12, 12, 12, 8, 12], freeze: 1, rows: [[B('姓名'), B('部門'), B('職稱'), B('到職日'), B('離職日'), B('狀態'), B('在職（月）')], ...all.filter((p) => KB.parse(p.hd) || isLeft(p)).sort((a, b) => ((a.hd || '') < (b.hd || '') ? 1 : -1)).map((p) => [p.n, p.d || '', p.t || '', p.hd || '', p.lv || '', isLeft(p) ? '離職' : '在職', KB.parse(p.hd) && (!isLeft(p) || KB.parse(p.lv)) ? (monthsBetween(p.hd, isLeft(p) ? p.lv : '') ?? '') : ''])] },
-        { name: '資料缺漏', cols: [14, 8, 60], rows: [[B('項目'), B('人數'), B('名單')], ...C.miss.map((m) => [m.l + '沒填', m.ps.length, m.ps.map((p) => p.n).join('、')]), ['可能重複', C.dup.length, C.dup.map((g) => `${g.why}：${g.ps.map((p) => p.n).join('、')}`).join('；')], ['超過 1 年沒更新', C.old.length, C.old.map((p) => p.n).join('、')]] },
+        { name: '資料缺漏', cols: [14, 8, 60], rows: [[B('項目'), B('人數'), B('名單')], ...C.miss.map((m) => [m.l + '沒填', m.ps.length, m.ps.map((p) => p.n).join('、')]), ['可能重複', C.dup.length, C.dup.map((g) => `${g.why}：${g.ps.map((p) => p.n).join('、')}`).join('；')], ['超過 1 年沒更新', C.old.length, C.old.map((p) => p.n).join('、')], ...C.sameLv.map((g) => [`${ymdTxt(g.d)} 同一天離職（請確認）`, g.ps.length, g.ps.map((p) => p.n).join('、')]), ...(C.noLv.length ? [['已離職沒填離職日', C.noLv.length, C.noLv.map((p) => p.n).join('、')]] : [])] },
       ];
       const bytes = window.XLSXW.build(sheets), co = coName();
       await saveFile(bytes, `${co || '人事'}_人數統計_${T.replace(/-/g, '')}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
