@@ -1,8 +1,8 @@
 {
-  "version": "1.37.2",
-  "notes": "通訊錄：電腦版新增／編輯聯絡人改成寬視窗、分段卡片排版（左邊基本資料，右邊電話與短期打工，下面其他），不用捲動",
+  "version": "1.37.3",
+  "notes": "通訊錄：電腦版「公司與部門」改成寬視窗雙卡片；每個部門顯示人數；改名成已有部門會合併（可修正打錯字的部門）",
   "date": "2026-12-04",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.37.2/KitchenForms-1.37.2.exe",
-  "sha256": "14d5b4c263a81ba8c78b18a27dbb76ab05dce619f47500325a909a356859fb03",
-  "size": 22517901
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.37.3/KitchenForms-1.37.3.exe",
+  "sha256": "9b89916c0dca52d975f8a2ec7b3a1a4a29c6519a20d905693d0e34578a69dda6",
+  "size": 22518047
 }
