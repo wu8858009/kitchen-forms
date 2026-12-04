@@ -1,8 +1,8 @@
 {
-  "version": "1.34.1",
-  "notes": "通訊錄名單每個人名字後面顯示 ♂／♀；首頁企業通訊錄卡片顯示男女人數，提醒和常用聯絡人名字旁也有 ♂／♀",
+  "version": "1.35.0",
+  "notes": "通訊錄新增「可找短期打工」標記：編輯時勾選並填可上班時段，在職、已離職都可以標；名單多「🙋 短期打工」篩選，可撥號、匯出；匯入匯出支援短期打工欄",
   "date": "2026-12-04",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.34.1/KitchenForms-1.34.1.exe",
-  "sha256": "3c94eb9b9322b62494d2f4005e18f6d31ec4cdbd6c95ae4620141a2657f8ac8f",
-  "size": 22498791
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.35.0/KitchenForms-1.35.0.exe",
+  "sha256": "c2dd4007783b3e61f0972ab02b3a684b9b4d040f3ead731dee6854cd7691c3d1",
+  "size": 22499659
 }
