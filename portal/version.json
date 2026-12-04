@@ -1,8 +1,8 @@
 {
-  "version": "1.37.0",
-  "notes": "人數統計「名單」分頁：年資獎勵（依月份、獎金合計）、近 30 天週年、生日禮金（禮金合計、慶生會建議）、整年生日表、試用期到期、新進人員、離職人員、短期打工；每份名單可複製、匯出 Excel 企業版、產生有簽核欄的 PDF",
+  "version": "1.37.1",
+  "notes": "人數統計「統計」分頁：數字卡顯示和上月底比較；點數字卡、長條或「沒填資料」人數就列出那些人，可點名字編輯、複製名單",
   "date": "2026-12-04",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.37.0/KitchenForms-1.37.0.exe",
-  "sha256": "a408c420e0671f06219effc08ab6b40bc43352a1815d7862d55da68b7052ca67",
-  "size": 22515265
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.37.1/KitchenForms-1.37.1.exe",
+  "sha256": "b05c2e734e70ba6ec11736c73ca218a124a4cf21851bda15ffc69f741b0dfba4",
+  "size": 22517845
 }
