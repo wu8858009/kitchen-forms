@@ -360,3 +360,31 @@ html.kf-light .bdg.pt { background: #d1fae5; color: #065f46; }
 .pt-n { display: block; margin-top: 4px; }
 .fg label.ckl { flex-direction: row; align-items: center; gap: 10px; color: inherit; font-size: 14px; cursor: pointer; padding: 6px 0; }
 .fg label.ckl input { width: 20px; height: 20px; margin: 0; flex: none; }
+/* 人數統計：電腦版排版（寬版視窗、兩欄、標題列固定） */
+.st-sec { min-width: 0; }
+@media (min-width: 900px) {
+  .modal.stm { width: min(1200px, 100%); height: calc(100dvh - 48px); max-height: 900px; padding: 0 24px; display: flex; flex-direction: column; overflow: auto; }
+  .stm .st-h { position: sticky; top: 0; z-index: 3; margin: 0 -24px; padding: 18px 24px 12px; background: inherit; border-bottom: 1px solid var(--line); }
+  .stm .st-h h3 { font-size: 20px; }
+  .stm .st-tabs button { padding: 7px 18px; font-size: 14.5px; }
+  .stm #stb { flex: 1; padding: 16px 0 8px; }
+  .stm .mf { position: sticky; bottom: 0; z-index: 3; margin: 0 -24px; padding: 12px 24px; background: inherit; border-top: 1px solid var(--line); }
+  .stm .st-kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 8px; }
+  .stm .st-k { padding: 12px 14px; border-radius: 14px; }
+  .stm .st-k small { font-size: 13px; } .stm .st-k b { font-size: 24px; }
+  .stm .st-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 22px; align-items: start; }
+  .stm .st-sec { background: var(--card-2); border: 1px solid var(--line); border-radius: 14px; padding: 4px 16px 14px; margin-top: 12px; }
+  .stm .st-sec.full { grid-column: 1 / -1; }
+  .stm .st-sec > .st-t:first-child, .stm .st-sec > .ls-h:first-child { margin-top: 12px; }
+  .stm .st-sec > .ls-h:first-child .st-t { margin: 0; }
+  .stm .st-r { grid-template-columns: 120px 1fr 44px; font-size: 14px; }
+  .stm .st-r .b { height: 16px; }
+  .stm .tr-plot { height: 190px; } .stm .tr-plot.short { height: 140px; }
+  .stm .st-tbl { font-size: 14px; }
+  .stm .rp { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .stm .rp-c { display: flex; flex-direction: column; padding: 16px 18px; }
+  .stm .rp-c .rp-r { margin-top: auto; padding-top: 10px; }
+  .stm .st-warn { font-size: 14px; }
+}
+html.kf-light .stm .st-sec { background: #f8fafc; }
+@media (min-width: 900px) { .stm .ls-h { flex-wrap: nowrap; } .stm .ls-h select { width: auto; flex: none; min-width: 96px; } .stm .ls-h .st-t { white-space: nowrap; } }

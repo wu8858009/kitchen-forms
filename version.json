@@ -1,8 +1,8 @@
 {
-  "version": "1.35.1",
-  "notes": "通訊錄匯出改成企業版 Excel：在職依部門分組、標題與表頭、已離職、部門人數、完整資料（可再匯入），A4 橫印每頁有表頭與頁碼",
+  "version": "1.35.2",
+  "notes": "人數統計視窗電腦版排版：寬版視窗、標題列與分頁固定、數字卡一排、內容兩欄卡片；手機維持一欄",
   "date": "2026-12-04",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.35.1/KitchenForms-1.35.1.exe",
-  "sha256": "eb1989b2e10a3276a548f7fb27313afa2e125316ee429da8648c19db03ed40ac",
-  "size": 22504440
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.35.2/KitchenForms-1.35.2.exe",
+  "sha256": "ef6e9f3c143faeeca105b7f65d8efcf3c2c2e4382b5be8b901bb16e674d867ca",
+  "size": 22505647
 }
