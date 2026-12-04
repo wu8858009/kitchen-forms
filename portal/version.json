@@ -1,8 +1,8 @@
 {
-  "version": "1.33.3",
-  "notes": "通訊錄：人數統計「資料」分頁提醒離職日期要確認（很多人同一天離職、沒填離職日）；設為離職時先問離職日期，可選不知道",
+  "version": "1.33.4",
+  "notes": "通訊錄：部門比較與年度報告會列出整個部門都離職的部門；新增「一次補離職日」；離職日很多人同一天時在統計上方提醒；編輯時離職日不能是以後的日子",
   "date": "2026-12-04",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.33.3/KitchenForms-1.33.3.exe",
-  "sha256": "f2119096d1c7ade39bbd4466acaf76361525e8a76278c9e165f6735c8c6fb394",
-  "size": 22495395
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.33.4/KitchenForms-1.33.4.exe",
+  "sha256": "ce310a5c9fb2386f259e24c5c4f411dc3c5dbe35004d8f108506b91827bd996e",
+  "size": 22498232
 }
