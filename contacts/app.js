@@ -3,7 +3,7 @@
  * 「常用」星號只記在這台裝置（每個人自己的）。 */
 (() => {
   'use strict';
-  const VERSION = '1.7.7';
+  const VERSION = '1.7.8';
   const KB = window.KBirth; // birth.js：歲數、星座、生肖
   const DESK = new URLSearchParams(location.search).has('desktop');
 
@@ -940,7 +940,7 @@
   }
   async function exportStatsXlsx() {
     try {
-      await loadJs('xlsx.js?v=1');
+      await loadJs('xlsx.js?v=2');
       const all = people(), now = new Date(), T = ymdOf(now), Y = now.getFullYear(), act = all.filter((p) => isOn(p, T));
       const B = (v) => ({ v, s: 1 }), P = (v) => (v == null ? '' : { v, s: 3 });
       const F = flowData(all, now), D = deptData(all, act, now), C = dataCheck(all, all.filter((p) => !isLeft(p)), now), TR = trendData(all, now);
@@ -1087,19 +1087,81 @@
     if (view.dept === '🚪' || view.dept === '🙋') { /* */ } else if (view.dept === '★') l = l.filter((p) => F.includes(p.id)); else if (view.dept === '🎂') l = l.filter(isBdMonth); else if (view.dept) l = l.filter((p) => ((p.d || '').trim() || NONE) === view.dept);
     return l.sort(byName);
   }
+  // 企業版通訊錄 Excel：在職（依部門分組）、已離職、部門人數、完整資料（可再匯入）
+  async function exportBookXlsx() {
+    try {
+      await loadJs('xlsx.js?v=2');
+      const every = people(), T = todayStr(), co = coName(), name = `${co ? co + ' ' : ''}企業通訊錄`;
+      const act = every.filter((p) => !isLeft(p)), gone = every.filter(isLeft).sort((a, b) => ((a.lv || '') < (b.lv || '') ? 1 : -1) || byName(a, b));
+      const col = (i) => { let r = ''; i++; while (i) { const m = (i - 1) % 26; r = String.fromCharCode(65 + m) + r; i = Math.floor((i - 1) / 26); } return r; };
+      const V = (v, s) => ({ v: v == null ? '' : v, s });
+      const telOf = (p) => (p.tel ? p.tel + (p.ext ? ` #${p.ext}` : '') : p.ext ? `分機 ${p.ext}` : '');
+      const ptOf = (p) => (isPt(p) ? `可以${p.ptn ? '（' + p.ptn + '）' : ''}` : '');
+      const tenOf = (p) => ((KB.tenure(p.hd, isLeft(p) ? p.lv : '') || {}).text || '');
+      // [標題, 寬度, 置中, 取值]
+      const C1 = [['序號', 6, 1], ['姓名', 12], ['性別', 6, 1, (p) => sexOf(p)], ['職稱', 12, 0, (p) => p.t], ['門市／地點', 14, 0, (p) => p.s], ['手機', 15, 1, (p) => p.m], ['手機 2', 15, 1, (p) => p.m2],
+        ['市話／分機', 18, 0, telOf], ['LINE', 14, 0, (p) => p.line], ['Email', 26, 0, (p) => p.mail], ['生日', 12, 1, (p) => ymdTxt(p.b || '')], ['到職日', 12, 1, (p) => ymdTxt(p.hd || '')],
+        ['年資', 13, 1, tenOf], ['短期打工', 18, 0, ptOf], ['備註', 30, 0, (p) => p.note]];
+      const W = C1.length, last = col(W - 1);
+      const head = (title, sub, cols) => ({ rows: [[V(title, 5), ...Array(cols.length - 1).fill(V('', 5))], [V(sub, 6), ...Array(cols.length - 1).fill(V('', 6))], [], cols.map((c) => V(c[0], 7))], merges: [`A1:${col(cols.length - 1)}1`, `A2:${col(cols.length - 1)}2`], heights: { 0: 36, 1: 22, 2: 8, 3: 24 } });
+      const sheetOpts = (title) => ({ freeze: 4, grid: false, landscape: true, fit: true, printTitles: '4:4', footer: `&L${title}&C第 &P 頁，共 &N 頁&R匯出 ${ymdTxt(T)}` });
+      const NOTE = '本通訊錄含員工個人資料，僅供公司內部聯絡使用，請勿外流或轉傳。';
+      // ① 在職：依部門分組
+      const depts = deptOrder(act), H1 = head(name, `在職 ${act.length} 人　｜　${depts.length} 個部門　｜　匯出日期 ${ymdTxt(T)}`, C1);
+      let no = 0;
+      depts.forEach((d) => {
+        const ps = act.filter((p) => ((p.d || '').trim() || NONE) === d).sort(byName);
+        H1.merges.push(`A${H1.rows.length + 1}:${last}${H1.rows.length + 1}`); H1.heights[H1.rows.length] = 22;
+        H1.rows.push([V(`${d}　${ps.length} 人`, 12), ...Array(W - 1).fill(V('', 12))]);
+        ps.forEach((p, i) => { const z = i % 2; no++; H1.rows.push(C1.map((c, ci) => V(ci === 0 ? no : ci === 1 ? p.n : c[3](p) || '', c[2] ? (z ? 11 : 10) : (z ? 9 : 8)))); });
+      });
+      if (!act.length) H1.rows.push([V('（沒有在職人員）', 14)]);
+      H1.rows.push([], [V(NOTE, 14)]);
+      const sheets = [{ name: '在職通訊錄', cols: C1.map((c) => c[1]), tab: '1F4E79', ...H1, ...sheetOpts(name) }];
+      // ② 已離職
+      if (gone.length) {
+        const C2 = [['序號', 6, 1], ['姓名', 12], ['性別', 6, 1, (p) => sexOf(p)], ['部門', 12, 0, (p) => p.d], ['職稱', 12, 0, (p) => p.t], ['手機', 15, 1, (p) => p.m || p.m2], ['市話／分機', 18, 0, telOf],
+          ['LINE', 14, 0, (p) => p.line], ['到職日', 12, 1, (p) => ymdTxt(p.hd || '')], ['離職日', 12, 1, (p) => ymdTxt(p.lv || '')], ['在職多久', 13, 1, (p) => (KB.parse(p.hd) && KB.parse(p.lv) ? tenOf(p) : '')], ['短期打工', 18, 0, ptOf], ['備註', 30, 0, (p) => p.note]];
+        const H2 = head(`${name}（已離職）`, `已離職 ${gone.length} 人　｜　依離職日由近到遠　｜　匯出日期 ${ymdTxt(T)}`, C2);
+        gone.forEach((p, i) => { const z = i % 2; H2.rows.push(C2.map((c, ci) => V(ci === 0 ? i + 1 : ci === 1 ? p.n : c[3](p) || '', c[2] ? (z ? 18 : 16) : (z ? 17 : 13)))); });
+        H2.rows.push([], [V(NOTE, 14)]);
+        sheets.push({ name: '已離職', cols: C2.map((c) => c[1]), tab: '94A3B8', ...H2, ...sheetOpts(`${name}（已離職）`) });
+      }
+      // ③ 部門人數
+      const C3 = [['部門', 16], ['在職人數', 11, 1], ['男', 8, 1], ['女', 8, 1], ['性別未填', 10, 1], ['可找短期打工', 14, 1]];
+      const H3 = head(`${name}　部門人數`, `統計日期 ${ymdTxt(T)}（只算在職）`, C3);
+      const cnt = (ps) => [ps.length, ps.filter((p) => sexOf(p) === '男').length, ps.filter((p) => sexOf(p) === '女').length, ps.filter((p) => !sexOf(p)).length, ps.filter(isPt).length];
+      depts.forEach((d, i) => { const z = i % 2; H3.rows.push([V(d, z ? 9 : 8), ...cnt(act.filter((p) => ((p.d || '').trim() || NONE) === d)).map((n) => V(n, z ? 11 : 10))]); });
+      H3.rows.push([V('合計', 15), ...cnt(act).map((n) => V(n, 15))]);
+      sheets.push({ name: '部門人數', cols: C3.map((c) => c[1]), tab: '2E7D32', ...H3, freeze: 4, grid: false, fit: true });
+      // ④ 完整資料（標題和匯入時認得的欄位一樣，可以整份複製貼回「⬆ 匯入」）
+      const C4 = [['姓名', 12, 'n'], ['性別', 6, 'g'], ['部門', 12, 'd'], ['職稱', 12, 't'], ['門市', 14, 's'], ['手機', 15, 'm'], ['手機2', 15, 'm2'], ['市話', 15, 'tel'], ['分機', 7, 'ext'], ['LINE', 14, 'line'], ['Email', 26, 'mail'], ['備註', 30, 'note'],
+        ['生日', 12, 'b'], ['到職日', 12, 'hd'], ['狀態', 8, 'st'], ['離職日期', 12, 'lv'], ['短期打工', 10, 'pt'], ['打工時段', 18, 'ptn']];
+      const R4 = [C4.map((c) => V(c[0], 7))];
+      [...every].sort((a, b) => Number(isLeft(a)) - Number(isLeft(b)) || byName(a, b)).forEach((p, i) => {
+        const z = i % 2;
+        R4.push(C4.map(([, , k]) => V(k === 'st' ? (isLeft(p) ? '離職' : '在職') : k === 'pt' ? (isPt(p) ? '是' : '') : k === 'g' ? sexOf(p) : p[k] || '', z ? 9 : 8)));
+      });
+      sheets.push({ name: '完整資料（可匯入）', cols: C4.map((c) => c[1]), tab: '64748B', rows: R4, heights: { 0: 22 }, freeze: 1, filter: `A1:${col(C4.length - 1)}${R4.length}`, landscape: true, fit: true, printTitles: '1:1' });
+      const bytes = window.XLSXW.build(sheets);
+      await saveFile(bytes, `${co || '企業'}_通訊錄_${T.replace(/-/g, '')}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      if (!DESK) toast('已匯出 Excel');
+    } catch (e) { toast('匯出失敗：' + (e.message || e), 6000); }
+  }
   function openExport() {
     const every = people().sort(byName), all = every.filter((p) => !isLeft(p)), sh = shownList(), d = new Date(), stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
     const part = sh.length !== all.length;
     const bg = modal(`<h3>⬇ 匯出通訊錄</h3>
-      <p class="hint">📲 vCard（.vcf）：手機打開就能「全部加入聯絡人」（iPhone、Android 都可以）。<br>📊 CSV：用 Excel 打開、列印或備份。</p>
+      <p class="hint">📲 vCard（.vcf）：手機打開就能「全部加入聯絡人」（iPhone、Android 都可以）。<br>📊 Excel 企業版：依部門排好、有標題和表頭，可以直接列印（A4 橫印、每頁都有表頭）；另含已離職、部門人數、完整資料。<br>📄 CSV：純文字備份。</p>
       <div class="mf" style="justify-content:flex-start">
         <button class="btn pri" data-x="v-all">📲 在職 ${all.length} 位存到手機</button>${part ? `<button class="btn" data-x="v-sh">📲 目前顯示的 ${sh.length} 位</button>` : ''}
-        ${isAdmin() ? `<button class="btn" data-x="csv">📊 匯出 CSV（Excel）</button>` : ''}</div>
+        ${isAdmin() ? `<button class="btn" data-x="xlsx">📊 匯出 Excel（企業版）</button><button class="btn" data-x="csv">📄 CSV</button>` : ''}</div>
       <div class="mf"><button class="btn" data-x="close">關閉</button></div>`);
     bg.addEventListener('click', (e) => {
       const x = e.target.closest('[data-x]'); if (!x || x.dataset.x === 'close') return;
       if (x.dataset.x === 'v-all') saveVcf(all, `通訊錄_${stamp}.vcf`);
       if (x.dataset.x === 'v-sh') saveVcf(sh, `通訊錄_${stamp}.vcf`);
+      if (x.dataset.x === 'xlsx') { x.disabled = true; exportBookXlsx().finally(() => { x.disabled = false; }); return; }
       if (x.dataset.x === 'csv') {
         const head = ['姓名', '性別', '部門', '職稱', '門市', '手機', '手機2', '市話', '分機', 'LINE', 'Email', '備註', '生日', '到職日', '年資', '狀態', '離職日期', '短期打工', '打工時段'], ks = ['n', 'g', 'd', 't', 's', 'm', 'm2', 'tel', 'ext', 'line', 'mail', 'note', 'b', 'hd', 'ten', 'st', 'lv', 'pt', 'ptn'];
         const csv = '\ufeff' + [head].concat(every.map((p) => ks.map((k) => (k === 'pt' ? (isPt(p) ? '是' : '') : k === 'st' ? (isLeft(p) ? '離職' : '在職') : k === 'ten' ? ((KB.tenure(p.hd, isLeft(p) ? p.lv : '') || {}).text || '') : p[k] || '')))).map((l) => l.map((c) => { const s = String(c); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n');

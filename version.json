@@ -1,8 +1,8 @@
 {
-  "version": "1.35.0",
-  "notes": "通訊錄新增「可找短期打工」標記：編輯時勾選並填可上班時段，在職、已離職都可以標；名單多「🙋 短期打工」篩選，可撥號、匯出；匯入匯出支援短期打工欄",
+  "version": "1.35.1",
+  "notes": "通訊錄匯出改成企業版 Excel：在職依部門分組、標題與表頭、已離職、部門人數、完整資料（可再匯入），A4 橫印每頁有表頭與頁碼",
   "date": "2026-12-04",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.35.0/KitchenForms-1.35.0.exe",
-  "sha256": "c2dd4007783b3e61f0972ab02b3a684b9b4d040f3ead731dee6854cd7691c3d1",
-  "size": 22499659
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.35.1/KitchenForms-1.35.1.exe",
+  "sha256": "eb1989b2e10a3276a548f7fb27313afa2e125316ee429da8648c19db03ed40ac",
+  "size": 22504440
 }
