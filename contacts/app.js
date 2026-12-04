@@ -3,7 +3,7 @@
  * 「常用」星號只記在這台裝置（每個人自己的）。 */
 (() => {
   'use strict';
-  const VERSION = '1.7.8';
+  const VERSION = '1.7.9';
   const KB = window.KBirth; // birth.js：歲數、星座、生肖
   const DESK = new URLSearchParams(location.search).has('desktop');
 
@@ -572,13 +572,14 @@
     let all = people(), act = all.filter((p) => isOn(p, todayStr())), now = new Date(), Y = now.getFullYear();
     const st = { tab: 'sum', y: Y, m: now.getMonth() + 1, ry: Y, rm: `${Y}-${pad(now.getMonth() + 1)}` };
     const bg = modal(`<div class="st-h"><h3>📊 人數統計</h3><div class="st-tabs" role="tablist">${STAT_TABS.map(([k, t]) => `<button data-tab="${k}">${t}</button>`).join('')}</div></div>
-      <div id="stb"></div><div class="mf"><span class="sp"></span><button class="btn" data-x="close">關閉</button></div>`, true);
+      <div id="stb"></div><div class="mf"><span class="sp"></span><button class="btn" data-x="close">關閉</button></div>`, true, 'stm');
     const draw = (keep) => {
       all = people(); act = all.filter((p) => isOn(p, todayStr())); now = new Date();
       const box = $('.modal', bg), top = box ? box.scrollTop : 0, open = keep ? $$('#stb details', bg).map((d) => d.open) : [];
       $$('[data-tab]', bg).forEach((t) => { t.classList.toggle('on', t.dataset.tab === st.tab); t.setAttribute('aria-selected', t.dataset.tab === st.tab); });
       $('#stb', bg).innerHTML = st.tab === 'sum' ? statsSum(all, act, Y) : st.tab === 'trend' ? statsTrend(all, now) : st.tab === 'flow' ? statsFlow(all, now)
         : st.tab === 'dept' ? statsDept(all, act, now) : st.tab === 'data' ? statsData(all, all.filter((p) => !isLeft(p)), now) : st.tab === 'rep' ? statsRep(st, now) : statsLists(act, st);
+      layoutStats($('#stb', bg));
       if (keep) { $$('#stb details', bg).forEach((d, i) => { if (open[i]) d.open = true; }); if (box) box.scrollTop = top; return; }
       const ab = $('.st-tabs .on', bg); if (ab && ab.scrollIntoView) ab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     };
@@ -616,6 +617,18 @@
     bg.addEventListener('pointerover', tip); bg.addEventListener('click', tip);
     bg.addEventListener('pointerleave', () => { $$('.tr-tip', bg).forEach((t) => { t.hidden = true; }); $$('.tr-col.on', bg).forEach((x) => x.classList.remove('on')); }, true);
     return bg;
+  }
+  // 每個小標題（和它下面的內容）包成一區；電腦版兩欄排，寬表格、交叉表佔滿整列；手機還是一欄
+  function layoutStats(box) {
+    const grid = document.createElement('div'); grid.className = 'st-grid';
+    let sec = null;
+    [...box.children].forEach((el) => {
+      if (el.matches('h4.st-t, .ls-h')) { sec = document.createElement('section'); sec.className = 'st-sec'; grid.append(sec); }
+      if (sec) sec.append(el);
+    });
+    if (!grid.children.length) return;
+    grid.querySelectorAll('.st-sec').forEach((x) => { const t = x.querySelector('table'); if (x.querySelector('table.cross, .tr-dept') || (t && t.querySelectorAll('thead th').length >= 6)) x.classList.add('full'); });
+    box.append(grid);
   }
   function statsSum(all, act, Y) {
     const tens = act.map((p) => KB.tenure(p.hd)).filter((t) => t && t.future == null);
