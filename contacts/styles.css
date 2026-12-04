@@ -410,3 +410,29 @@ html.kf-light .tr-sum b.up { color: #15803d; } html.kf-light .tr-sum b.dn { colo
 .nb.up em { bottom: 100%; } .nb.dn em { top: 100%; }
 .st-tbl.coh td small { color: var(--muted); font-size: 11.5px; margin-left: 2px; }
 @media (min-width: 900px) { .stm .tr-sum { grid-template-columns: 1fr 260px; align-items: start; } }
+/* 名單分頁 */
+.lk-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 6px; }
+.lk-chips .chip { font-size: 13.5px; }
+.lk-tbl tr.lk-g td { background: rgba(57, 135, 229, .10); color: var(--ink); font-weight: 700; font-size: 13px; }
+html.kf-light .lk-tbl tr.lk-g td { background: #e8f0fb; }
+.lk-tbl tr.lk-t td { font-weight: 700; color: var(--ink); border-bottom: 0; padding-top: 10px; }
+.lk-party { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font-size: 14px; }
+.lk-party ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.8; }
+.lk-mon { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; margin: 4px 0 10px; }
+.lk-mon span { border: 1px solid var(--line); border-radius: 10px; padding: 6px 4px; text-align: center; }
+.lk-mon small { display: block; color: var(--muted); font-size: 11.5px; } .lk-mon b { font-size: 17px; }
+@media (max-width: 719px) { .lk-mon { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.lk-set { margin-top: 14px; border: 1px dashed var(--line); border-radius: 12px; padding: 8px 12px; }
+.lk-set summary { cursor: pointer; color: var(--ink-2); font-size: 14px; }
+.lk-pay { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 4px; }
+.lk-pay label { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--muted); }
+.lk-pay input { width: 110px; font-size: 14px; padding: 6px 8px; }
+.ls-h input[type=month] { padding: 5px 8px; font-size: 14px; width: auto; }
+@media (min-width: 900px) { .stm .ls-h { flex-wrap: wrap; } }
+/* PDF：分組、合計、簽核欄 */
+.r-doc tr.r-g td { background: #e8f0fb; font-weight: 700; }
+.r-total { margin: 8px 0 0; font-weight: 700; font-size: 13.5px; color: #0f172a; }
+.r-ul { margin: 0; padding-left: 18px; line-height: 1.8; }
+.r-sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 26px; }
+.r-sign div { border: 1px solid #94a3b8; border-radius: 6px; height: 74px; position: relative; }
+.r-sign span { position: absolute; top: 6px; left: 10px; font-size: 12px; color: #475569; font-weight: 700; }
