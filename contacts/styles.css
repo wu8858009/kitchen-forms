@@ -326,3 +326,8 @@ html.kf-light .tools { background: linear-gradient(var(--bg) 82%, transparent); 
 .r-doc footer { margin-top: 18px; padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 10.5px; color: #94a3b8; }
 html.kf-light .st-tbl .up { color: #15803d; } html.kf-light .st-tbl .dn { color: #dc2626; }
 .st-scroll .st-tbl th, .st-scroll .st-tbl td { white-space: nowrap; }
+
+/* 設為離職：不知道日期 */
+.lv-unk { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font-size: 14px; cursor: pointer; }
+.lv-unk input { width: 18px; height: 18px; margin: 0; }
+.fg input:disabled { opacity: .45; }

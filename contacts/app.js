@@ -3,7 +3,7 @@
  * 「常用」星號只記在這台裝置（每個人自己的）。 */
 (() => {
   'use strict';
-  const VERSION = '1.7.2';
+  const VERSION = '1.7.3';
   const KB = window.KBirth; // birth.js：歲數、星座、生肖
   const DESK = new URLSearchParams(location.search).has('desktop');
 
@@ -418,10 +418,32 @@
       if (x.dataset.x === 'st') {
         const o = { ...kv()['p:' + id] };
         if (isLeft(o)) { delete o.st; delete o.lv; put('p:' + id, o); bg.close(); paintList(); toast(`「${p.n}」已恢復在職`); return; }
-        if (!confirm(`把「${p.n}」設為已離職？\n（平常的名單不會再顯示，到「🚪 已離職」還看得到）`)) return;
-        o.st = 'left'; o.lv = todayStr(); put('p:' + id, o); bg.close(); paintList(); toast(`「${p.n}」已設為離職`);
+        askLeave(p, (lv) => { o.st = 'left'; if (lv) o.lv = lv; else delete o.lv; put('p:' + id, o); bg.close(); paintList(); toast(`「${p.n}」已設為離職`); });
       }
     });
+  }
+  // 設為離職：問離職日期（回呼 lv＝日期，''＝不知道）
+  function askLeave(p, done) {
+    const T = todayStr(), mn = KB.parse(p.hd) ? p.hd : '1900-01-01';
+    const m = modal(`<h3>🚪 設為離職</h3><p class="hint">「${esc(p.n)}」設為離職後，平常的名單不會再顯示，到「🚪 已離職」還看得到。</p>
+      <div class="fg"><label class="full">離職日期<input id="lvd" type="date" min="${mn}" max="${T}" value="${T}"></label></div>
+      <p class="hint">⚠️ 補登以前就離職的人，請改成實際的離職日，不然會被算成今天離職，人數統計的離職率會不準。</p>
+      <label class="lv-unk"><input id="lvu" type="checkbox"> 不知道離職日期（不算進離職率和每年離職人數）</label>
+      <div class="mf"><span class="sp"></span><button class="btn" data-x="close">取消</button><button class="btn pri" data-x="lvok">設為離職</button></div>`);
+    const d = $('#lvd', m), u = $('#lvu', m);
+    u.addEventListener('change', () => { d.disabled = u.checked; });
+    m.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-x=lvok]')) return;
+      let lv = '';
+      if (!u.checked) {
+        lv = d.value;
+        if (!KB.parse(lv)) { toast('請選離職日期，或勾「不知道離職日期」'); return; }
+        if (lv > T) { toast('離職日期不能是以後的日子'); return; }
+        if (KB.parse(p.hd) && lv < p.hd) { toast('離職日期不能早於到職日'); return; }
+      }
+      m.close(); done(lv);
+    });
+    setTimeout(() => d.focus(), 50);
   }
   const HX_F = { d: '部門', t: '職稱', s: '門市' };
   function hxLine(h) {
@@ -733,6 +755,7 @@
   }
 
   // ---------- 19～21 資料完整度
+  const SAME_LV = 5; // 同一天離職幾人以上要提醒確認
   function dataCheck(all, act, now) {
     const miss = [['生日', (p) => !KB.parse(p.b)], ['到職日', (p) => !KB.parse(p.hd)], ['手機或市話', (p) => !p.m && !p.tel], ['部門', (p) => !(p.d || '').trim()], ['職稱', (p) => !(p.t || '').trim()]]
       .map(([l, f]) => ({ l, ps: act.filter(f) }));
@@ -745,13 +768,19 @@
     const dup = [...grp].filter(([, ps]) => ps.length > 1).map(([k, ps]) => ({ why: k.startsWith('n:') ? '同名' : `同一支手機 ${ps[0].m && digits(ps[0].m) === k.slice(2) ? ps[0].m : k.slice(2)}`, ps }));
     const cut = ymdOf(new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()));
     const old = act.filter((p) => p.u && p.u < cut).sort((a, b) => (a.u < b.u ? -1 : 1)), noU = act.filter((p) => !p.u);
-    return { miss, dup, old, noU };
+    const lvG = new Map();
+    all.filter((p) => isLeft(p) && KB.parse(p.lv)).forEach((p) => { if (!lvG.has(p.lv)) lvG.set(p.lv, []); lvG.get(p.lv).push(p); });
+    const sameLv = [...lvG].filter(([, ps]) => ps.length >= SAME_LV).sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? 1 : -1)).map(([d, ps]) => ({ d, ps }));
+    const noLv = all.filter((p) => isLeft(p) && !KB.parse(p.lv));
+    return { miss, dup, old, noU, sameLv, noLv };
   }
   function statsData(all, act, now) {
     const C = dataCheck(all, act, now);
     const names = (ps) => (ps.length ? `<p class="names">${ps.sort(byName).map(nameBtn).join('、')}</p>` : '');
     return `<h4 class="st-t">資料缺漏（沒離職的 ${act.length} 人，含還沒到職）</h4>${C.miss.map((m) => `<details class="dq"${m.ps.length ? '' : ' disabled'}><summary><span>${m.l}</span><b class="${m.ps.length ? 'warn' : 'ok'}">${m.ps.length ? `${m.ps.length} 人沒填` : '✓ 都有填'}</b></summary>${names(m.ps)}</details>`).join('')}
       <p class="hint">點名字可以直接打開那個人，按「編輯」補上。</p>
+      <h4 class="st-t">離職日期要確認</h4>${C.sameLv.length || C.noLv.length ? `${C.sameLv.map((g) => `<details class="dq"><summary><span>${esc(ymdTxt(g.d))} 同一天離職</span><b class="warn">${g.ps.length} 人</b></summary>${names(g.ps)}</details>`).join('')}${C.noLv.length ? `<details class="dq"><summary><span>已離職但沒填離職日</span><b class="muted">${C.noLv.length} 人</b></summary>${names(C.noLv)}</details>` : ''}
+      <p class="hint">${C.sameLv.length ? `很多人同一天離職，通常是補登舊員工時離職日自動帶成當天。請點名字→「編輯」改成實際離職日；真的不知道就把離職日清空。` : ''}沒填離職日的人不算進離職率和每年離職人數。</p>` : '<p class="hint">沒有問題。</p>'}
       <h4 class="st-t">可能重複的資料</h4>${C.dup.length ? C.dup.map((g) => `<div class="dq-dup"><small>${esc(g.why)}</small>${g.ps.map((p) => `${nameBtn(p)}${isLeft(p) ? '<span class="muted">（已離職）</span>' : ''}`).join('、')}</div>`).join('') : '<p class="hint">沒有同名或同一支手機的資料。</p>'}
       <h4 class="st-t">超過 1 年沒更新</h4>${C.old.length ? tbl(['姓名', '部門', '最後修改'], C.old.map((p) => [nameBtn(p), esc(p.d || ''), esc(ymdTxt(p.u))])) : '<p class="hint">沒有超過 1 年沒更新的資料。</p>'}
       ${C.noU.length ? `<details class="dq"><summary><span>不知道最後修改時間</span><b class="muted">${C.noU.length} 人</b></summary><p class="hint" style="margin:6px 0">v1.33.0 以前建立、之後還沒改過的資料，改過一次就會開始記。</p>${names(C.noU)}</details>` : ''}`;
