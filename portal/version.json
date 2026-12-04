@@ -1,8 +1,8 @@
 {
-  "version": "1.35.2",
-  "notes": "人數統計視窗電腦版排版：寬版視窗、標題列與分頁固定、數字卡一排、內容兩欄卡片；手機維持一欄",
+  "version": "1.36.0",
+  "notes": "人數統計「趨勢」分頁大升級：期間切換、重點摘要、下個月預估、每月淨增減、離職率、和一年前同月比較、各部門、男女、平均年資、平均年齡、季節性、新人留存表",
   "date": "2026-12-04",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.35.2/KitchenForms-1.35.2.exe",
-  "sha256": "ef6e9f3c143faeeca105b7f65d8efcf3c2c2e4382b5be8b901bb16e674d867ca",
-  "size": 22505647
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.36.0/KitchenForms-1.36.0.exe",
+  "sha256": "5cdb7e6a25fcfb301c3a0969b547a944a8367cd514a3c3a923926302211f130b",
+  "size": 22509893
 }
