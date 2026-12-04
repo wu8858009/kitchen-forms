@@ -436,3 +436,13 @@ html.kf-light .lk-tbl tr.lk-g td { background: #e8f0fb; }
 .r-sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 26px; }
 .r-sign div { border: 1px solid #94a3b8; border-radius: 6px; height: 74px; position: relative; }
 .r-sign span { position: absolute; top: 6px; left: 10px; font-size: 12px; color: #475569; font-weight: 700; }
+/* 統計分頁：可以點的數字卡、長條 */
+button.st-k { font: inherit; color: inherit; text-align: left; width: 100%; cursor: pointer; transition: border-color .15s, background .15s; }
+button.st-k:hover, button.st-k:focus-visible { border-color: var(--brand); background: rgba(57, 135, 229, .08); outline: none; }
+.st-k em.up { color: #22c55e; } .st-k em.dn { color: #f87171; }
+html.kf-light .st-k em.up { color: #15803d; } html.kf-light .st-k em.dn { color: #dc2626; }
+.st-r.sk { cursor: pointer; border-radius: 6px; }
+.st-r.sk:hover .l, .st-r.sk:focus-visible .l { color: var(--brand-2); text-decoration: underline; text-underline-offset: 3px; }
+.st-r.sk:hover .b i { background: var(--brand-2); }
+.st-r.sk:focus-visible { outline: 2px solid var(--brand-2); outline-offset: 2px; }
+.modal.sl { width: min(860px, 100%); }
