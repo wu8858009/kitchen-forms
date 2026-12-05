@@ -22,13 +22,15 @@ MODULES = {
     "mileage": VSCODE / "公里及油資資紀錄系統" / "web",  # 資料夾名稱原本就是「資資」
     "pay": ROOT / "pay",  # 薪資與班表（本系統自己的）
     "contacts": ROOT / "contacts",  # 企業通訊錄（本系統自己的）
+    "journal": VSCODE / "工程代辦",  # 工作週誌（線上版 GitHub Pages 的網頁檔案；資料在它自己的 Google 試算表）
 }
 # 原封不動放進來的系統：不套統一暗色主題、不改 iPhone 狀態列，只加「首頁」按鈕與權限檢查
-RAW = {"taxid", "mileage"}
+RAW = {"taxid", "mileage", "journal"}
 # 只複製網頁需要的檔案（沒列的系統整個資料夾都複製）
-ONLY = {"equip": ["index.html", "manifest.webmanifest", "sw.js", "css", "js", "icons"], "energy": ["index.html", "manifest.json", "icons"]}
+ONLY = {"equip": ["index.html", "manifest.webmanifest", "sw.js", "css", "js", "icons"], "energy": ["index.html", "manifest.json", "icons"],
+        "journal": ["index.html", "manifest.json", "icon.svg", "styles.css", "config.js", "data.js", "app.js", "features.js", "offline.js", "sw.js"]}
 # auth.js：人員權限（沒有權限的人由 kitchen-nav.js 送回首頁）
-NAV_TAG = '<script src="../auth.js?v=20"></script>\n<script src="../kitchen-nav.js?v=22"></script>'
+NAV_TAG = '<script src="../auth.js?v=21"></script>\n<script src="../kitchen-nav.js?v=23"></script>\n<script src="../kf-date.js?v=1"></script>'
 # 電腦版首頁的背景同步框架（iframe）裡沒有 pywebview：借用首頁的，並告訴電腦版程式是哪一個系統的資料
 # （要放在 <head> 最前面，比各系統自己的程式先執行）
 DESK_SHIM = (
