@@ -1,8 +1,8 @@
 {
-  "version": "1.37.3",
-  "notes": "通訊錄：電腦版「公司與部門」改成寬視窗雙卡片；每個部門顯示人數；改名成已有部門會合併（可修正打錯字的部門）",
-  "date": "2026-12-04",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.37.3/KitchenForms-1.37.3.exe",
-  "sha256": "9b89916c0dca52d975f8a2ec7b3a1a4a29c6519a20d905693d0e34578a69dda6",
-  "size": 22518047
+  "version": "1.38.0",
+  "notes": "主頁加入「工作週誌」；電腦版所有系統的日期選單改用新版：上個月、下個月的日子淡化顯示，有清除、今天按鈕",
+  "date": "2026-12-05",
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.38.0/KitchenForms-1.38.0.exe",
+  "sha256": "47a5dae60e53a60e26abbbcbebda01fb45eb4d2d7f292108803b4b682111c052",
+  "size": 22606037
 }
