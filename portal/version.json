@@ -1,8 +1,8 @@
 {
-  "version": "1.38.0",
-  "notes": "主頁加入「工作週誌」；電腦版所有系統的日期選單改用新版：上個月、下個月的日子淡化顯示，有清除、今天按鈕",
+  "version": "1.39.0",
+  "notes": "主頁加入「出勤管理系統」（跟原本的出勤網站同一份資料，用它自己的帳號登入）",
   "date": "2026-12-05",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.38.0/KitchenForms-1.38.0.exe",
-  "sha256": "47a5dae60e53a60e26abbbcbebda01fb45eb4d2d7f292108803b4b682111c052",
-  "size": 22606037
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.39.0/KitchenForms-1.39.0.exe",
+  "sha256": "2dede696648623ca6d1906e17562840949b01713738b85f812a5f3b39b7c9bdd",
+  "size": 27502242
 }
