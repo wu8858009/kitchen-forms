@@ -1,8 +1,8 @@
 {
-  "version": "1.40.0",
-  "notes": "出勤管理系統排班有新名字時，通訊錄自動加入並帶入到職日",
+  "version": "1.41.0",
+  "notes": "出勤排班沒有的人，通訊錄自動設為離職並帶入離職日；排班回來恢復在職",
   "date": "2026-12-06",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.40.0/KitchenForms-1.40.0.exe",
-  "sha256": "ad6b12184b02367dc2bcacf12e6d034cab6b39b740850f3a58c1192363290a4d",
-  "size": 27505123
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.41.0/KitchenForms-1.41.0.exe",
+  "sha256": "a91902698b7573fecf567095e0c07cec79489f8e9afda9baa7a3aaa20fc750fc",
+  "size": 27505372
 }
