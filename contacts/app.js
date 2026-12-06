@@ -3,7 +3,7 @@
  * 「常用」星號只記在這台裝置（每個人自己的）。 */
 (() => {
   'use strict';
-  const VERSION = '1.8.4';
+  const VERSION = '1.9.0';
   const KB = window.KBirth; // birth.js：歲數、星座、生肖
   const DESK = new URLSearchParams(location.search).has('desktop');
 
@@ -1290,6 +1290,8 @@
     const bg = modal(`<h3>⚙️ 公司與部門</h3><div class="cf-g"><section class="cf-s">
       <h4 class="cf-t">🏢 公司資料</h4><div class="fg"><label class="full">公司名稱（顯示在標題，例：水灣企業）<input id="co" value="${esc(c.co || '')}" maxlength="30" placeholder="水灣企業"></label>
         <label class="full">試用期幾個月（到期前 14 天提醒；0＝不提醒）<input id="prob" type="number" inputmode="numeric" min="0" max="24" step="1" value="${PROB()}"></label></div>
+      <div class="fg cf-att"><label class="full ckl"><input type="checkbox" id="attOn"${attOn() ? ' checked' : ''}><span>⏰ 出勤管理系統的排班有新名字時，自動加入通訊錄（帶到職日）</span></label></div>
+      <p class="hint"><span id="attSt">${esc(attStatus())}</span>　<button class="btn sm" data-x="attnow">🔄 立即檢查</button></p>
       ${token() ? '<p class="hint cf-pull"><button class="btn" data-x="pull">👥 帶入系統人員</button>　把「人員與權限」裡還不在通訊錄的人加進來（只填姓名，電話再自己補）。</p>' : ''}</section>
       <section class="cf-s cf-dp"><h4 class="cf-t">🗂 部門順序與名稱</h4><div id="dl"></div>
       <p class="hint">部門在新增聯絡人時直接輸入就會出現。改名會把這個部門的人一起改過去；改成已經有的部門名稱，就會合併成同一個。</p></section></div>
@@ -1303,13 +1305,114 @@
       if (d) { const i = +d.dataset.dn; [ord[i + 1], ord[i]] = [ord[i], ord[i + 1]]; draw(); }
       if (r) { const o = ord[+r.dataset.rn], n = (prompt('新的部門名稱', ren[o] || o) || '').trim().slice(0, 30); if (n && n !== o) { ren[o] = n; draw(); } }
       if (x && x.dataset.x === 'pull') pullPeople(x);
+      if (x && x.dataset.x === 'attnow') {
+        x.disabled = true; $('#attSt', bg).textContent = '檢查中…';
+        const r = await attLink(true);
+        $('#attSt', bg).textContent = attStatus() + (r ? (r.added.length ? `　新加入：${r.added.join('、')}` : '　沒有新名字。') + (r.filled.length ? `　補上到職日：${r.filled.join('、')}` : '') : '');
+        x.disabled = false;
+      }
       if (x && x.dataset.x === 'ok') {
         for (const p of people()) { const nd = ren[(p.d || '').trim()]; if (nd) { const o = { ...kv()['p:' + p.id], d: nd }; put('p:' + p.id, o); } }
-        put('cf:main', { ...c, co: $('#co', bg).value.trim().slice(0, 30), prob: Math.min(24, Math.max(0, Math.round(+$('#prob', bg).value || 0))), depts: [...new Set(ord.map((o) => ren[o] || o))] });
+        put('cf:main', { ...c, co: $('#co', bg).value.trim().slice(0, 30), prob: Math.min(24, Math.max(0, Math.round(+$('#prob', bg).value || 0))), depts: [...new Set(ord.map((o) => ren[o] || o))], att: $('#attOn', bg).checked ? undefined : false });
         bg.close(); paint(); toast('已儲存');
+        if ($('#attOn', bg).checked) setTimeout(() => attLink(), 500);
       }
     });
   }
+  // ------------------------------------------------------------------ 出勤管理系統的排班 → 通訊錄（新名字自動加入，帶到職日）
+  // 用這台裝置登入出勤管理系統的帳號（同網域共用 att_token）讀員工名單；只有管理者會寫入，寫入後照常用 ct_sync 同步到雲端。
+  // cf:att.m = { 出勤員工id: { p: 通訊錄id, hd: 我們帶入的到職日 } }：通訊錄刪掉的人不會再被加回；管理者自己改過的到職日不覆蓋。
+  const ATT_PROD = 'https://script.google.com/macros/s/AKfycbw9NeMYaL-oQ6yAVjGEJDZ_zbKB6zOxhyLisWECsz0707LQO4EvZCzSJOx2vCp0mU3C/exec';
+  const attUrl = () => { if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) { try { const o = localStorage.getItem('kitchenforms-att-url'); if (o) return o; } catch (e) { /* */ } } return ATT_PROD; };
+  const att = { busy: false, at: 0, err: '', last: null };
+  const attOn = () => conf().att !== false;
+  const nameKey = (s) => String(s || '').replace(/\s+/g, '');
+  const ymdOk = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+  async function attCall(action) {
+    let tk = ''; try { tk = localStorage.getItem('att_token') || ''; } catch (e) { /* */ }
+    if (!tk) throw { code: 'noatt' };
+    const ctl = new AbortController(), stop = setTimeout(() => ctl.abort(), action === 'load' ? 90000 : 20000);
+    try {
+      const res = await fetch(attUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, token: tk }), redirect: 'follow', signal: ctl.signal });
+      const d = await res.json();
+      if (d.error === 'auth') throw { code: 'noatt' };
+      if (d.error) throw { code: 'err', error: d.message || d.error };
+      return d;
+    } finally { clearTimeout(stop); }
+  }
+  function applyAtt(emps, shifts) {
+    const first = {};
+    for (const s of shifts || []) if (s && !s.isOff && ymdOk(s.date) && (!first[s.empId] || s.date < first[s.empId])) first[s.empId] = s.date;
+    const map = { ...((kv()['cf:att'] || {}).m || {}) };
+    const linked = new Set(Object.values(map).map((l) => l.p));
+    const byName = new Map();
+    people().forEach((p) => { const k = nameKey(p.n); if (k && !byName.has(k) && !linked.has(p.id)) byName.set(k, p); });
+    const added = [], filled = [];
+    let changed = false, n = 0;
+    for (const e of emps || []) {
+      if (!e || !e.id || !nameKey(e.name)) continue;
+      const hd = ymdOk(e.hireDate) ? e.hireDate : first[e.id] || '';
+      const link = map[e.id];
+      if (link) {
+        const p = kv()['p:' + link.p];
+        if (!p) continue; // 管理者在通訊錄刪掉了：不再加回
+        // 出勤系統的到職日改了（例如照片讀到更早的上班日），而通訊錄還是我們帶入的那天 → 跟著改
+        if (hd && hd !== (link.hd || '') && (!p.hd || (link.hd && p.hd === link.hd))) { put('p:' + link.p, { ...p, hd }); map[e.id] = { ...link, hd }; filled.push(p.n); changed = true; }
+        continue;
+      }
+      const p = byName.get(nameKey(e.name));
+      if (p) { // 通訊錄已經有這個名字：連起來，沒填到職日的補上
+        byName.delete(nameKey(e.name));
+        if (!p.hd && hd) { put('p:' + p.id, { ...kv()['p:' + p.id], hd }); filled.push(p.n); }
+        map[e.id] = { p: p.id, hd: !p.hd && hd ? hd : '' }; // hd 只記「我們帶入的」，原本就有的到職日以後也不會被改
+        changed = true;
+        continue;
+      }
+      if (e.isActive === false) continue; // 出勤系統裡已離職的舊員工不加
+      const id = uid() + (n++);
+      put('p:' + id, { n: String(e.name).trim().slice(0, 30), ...(hd ? { hd } : {}) });
+      map[e.id] = { p: id, hd };
+      added.push(String(e.name).trim());
+      changed = true;
+    }
+    if (changed) put('cf:att', { m: map });
+    return { added, filled, changed };
+  }
+  async function attLink(manual) {
+    if (!isAdmin() || att.busy || (!manual && (!attOn() || document.hidden))) return null;
+    if (authOn() && !token()) return null;
+    if (token() && (!db._sync || db._sync.who !== meName())) return null; // 先等第一次雲端同步，才不會重複加人
+    att.busy = true;
+    let out = null;
+    try {
+      const r0 = await attCall('rev');
+      let seen = ''; try { seen = localStorage.getItem('kitchenforms-att-rev') || ''; } catch (e) { /* */ }
+      if (!manual && seen && seen === String(r0.rev)) { att.at = Date.now(); att.err = ''; return null; }
+      if (token()) await syncNow(); // 先拿到別台電腦剛加的人
+      const d = await attCall('load');
+      out = applyAtt(d.employees, d.shiftSchedule);
+      try { localStorage.setItem('kitchenforms-att-rev', String(d.rev)); } catch (e) { /* */ }
+      att.at = Date.now(); att.err = ''; att.last = out;
+      if (out.changed) {
+        rerender();
+        const bgFrame = /[?&]bg=/.test(location.search);
+        if (!bgFrame && (out.added.length || out.filled.length)) toast([out.added.length ? `已從出勤排班加入 ${out.added.length} 人：${out.added.join('、')}` : '', out.filled.length ? `補上到職日：${out.filled.join('、')}` : ''].filter(Boolean).join('；'), 6000);
+      }
+    } catch (e) {
+      att.err = e && e.code === 'noatt' ? 'noatt' : (e && (e.error || e.message)) || '讀不到出勤管理系統';
+    } finally { att.busy = false; }
+    return out;
+  }
+  function attStatus() {
+    if (att.err === 'noatt') return '這台裝置還沒登入出勤管理系統：到首頁開一次「出勤管理系統」並登入（勾記住我），之後就會自動帶入。';
+    if (att.err) return '⚠ ' + att.err;
+    const m = (kv()['cf:att'] || {}).m || {}, cnt = Object.values(m).filter((l) => kv()['p:' + l.p]).length;
+    if (!att.at) return cnt ? `已連結 ${cnt} 位出勤系統員工。` : '還沒檢查過。';
+    const t = new Date(att.at);
+    return `已連結 ${cnt} 位出勤系統員工，上次檢查 ${pad(t.getHours())}:${pad(t.getMinutes())}。`;
+  }
+  setInterval(() => { attLink(); }, 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => attLink(), 1500); });
   async function pullPeople(btn) {
     btn.disabled = true;
     try {
@@ -1508,8 +1611,8 @@
     paint();
     if (/^#\/new/.test(location.hash) && isAdmin()) { history.replaceState(null, '', location.pathname + location.search); editPerson(); }
     else if (!/[?&]bg=/.test(location.search) && !matchMedia('(pointer: coarse)').matches) $('#q').focus();
-    if (token()) syncNow();
+    if (token()) syncNow().then(() => setTimeout(() => attLink(), 1500)); else setTimeout(() => attLink(), 1500);
   }
-  window.__ct = { fmtPhone, get db() { return db; }, flush, syncNow, poll: pollSync, VERSION };
+  window.__ct = { fmtPhone, get db() { return db; }, flush, syncNow, poll: pollSync, attLink, VERSION };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
