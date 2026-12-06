@@ -1,7 +1,7 @@
 ﻿/* 廚房專用表格系統 — 首頁儀表板：冰箱溫度、備料交接、菜品銷售、員工餐四個系統的入口與今日重點 */
 (() => {
   'use strict';
-  const VERSION = '1.41.0';
+  const VERSION = '1.42.0';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const Q = DESK ? '?desktop=1' : '';
   const $ = (s, r = document) => r.querySelector(s);
@@ -49,10 +49,10 @@
   async function loadLocal() {
     if (DESK) {
       const r = parse(await (await api()).dash()) || {};
-      return { fridge: parse(r.fridge), dish: parse(r.dish), prep: parse(r.prep), sop: parse(r.sop), equip: parse(r.equip), taxid: parse(r.taxid), mileage: parse(r.mileage), pay: parse(r.pay), contacts: parse(r.contacts), ctFav: lsGet(LS_CTFAV), meal: parse(r.meal), mealInfo: r.meal_info || {} };
+      return { fridge: parse(r.fridge), dish: parse(r.dish), prep: parse(r.prep), sop: parse(r.sop), equip: parse(r.equip), taxid: parse(r.taxid), mileage: parse(r.mileage), pay: parse(r.pay), contacts: parse(r.contacts), stock: parse(r.stock), ctFav: lsGet(LS_CTFAV), meal: parse(r.meal), mealInfo: r.meal_info || {} };
     }
-    const [f, d, p, so, eq, py, ct] = await Promise.all([idbGet('fridgetemp'), idbGet('dishsales'), idbGet('kitchenprep'), idbGet('kitchen-sop'), idbGet('shebei-guanjia', 'sg_db'), idbGet('kitchenpay'), idbGet('kitchencontacts')]);
-    return { fridge: parse(f), dish: parse(d), prep: parse(p), sop: parse(so), equip: parse(eq), taxid: parse(lsGet('taxid.db')), mileage: parse(lsGet('mileage.db')), pay: parse(py), contacts: parse(ct), ctFav: lsGet(LS_CTFAV) };
+    const [f, d, p, so, eq, py, ct, sk] = await Promise.all([idbGet('fridgetemp'), idbGet('dishsales'), idbGet('kitchenprep'), idbGet('kitchen-sop'), idbGet('shebei-guanjia', 'sg_db'), idbGet('kitchenpay'), idbGet('kitchencontacts'), idbGet('kitchenstock')]);
+    return { fridge: parse(f), dish: parse(d), prep: parse(p), sop: parse(so), equip: parse(eq), taxid: parse(lsGet('taxid.db')), mileage: parse(lsGet('mileage.db')), pay: parse(py), contacts: parse(ct), stock: parse(sk), ctFav: lsGet(LS_CTFAV) };
   }
   // 統編紀錄、公里及油資：資料存在 localStorage（跟它們原本的網站同一份）
   const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -518,8 +518,40 @@
       `<a class="btn" href="attend/index.html${Q}" data-mod="attend">開啟</a>`);
   }
 
+  // ------------------------------------------------------------------ 盤點系統（品項數、今天／最近一次盤點進度）
+  function stockSummary(db, now) {
+    if (!db || !db.kv) return null;
+    const s = AUTH.get(), me = s && s.me ? s.me.name : '';
+    if (db._sync && db._sync.who && me && db._sync.who !== me) return null; // 上一個人的資料
+    const kv = db.kv, its = Object.entries(kv).filter(([k, v]) => k.startsWith('it:') && v && v.n && !v.del && !v.off).map(([k]) => k.slice(3));
+    if (!its.length) return { n: 0 };
+    const has = (c) => !!c && ((c.b != null && c.b !== '') || (c.s != null && c.s !== ''));
+    const ds = [...new Set(Object.keys(kv).map((k) => (k.match(/^(?:ck|cs):(\d{4}-\d{2}-\d{2})/) || [])[1]).filter(Boolean))].sort().reverse();
+    const T = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const prog = (d) => ({ d, n: its.filter((id) => has(kv[`ck:${d}:${id}`])).length, done: (kv['cs:' + d] || {}).done || '' });
+    const last = ds.find((d) => d <= T) || ds[0];
+    return { n: its.length, today: prog(T), last: last ? prog(last) : null, times: ds.length, title: ((kv['cf:main'] || {}).title || '').trim() };
+  }
+  function stockCard(s) {
+    const md = (d) => { const x = new Date(d + 'T00:00:00'); return `${x.getMonth() + 1}/${x.getDate()}（${WD[x.getDay()]}）`; };
+    let body;
+    if (!s || !s.n) body = `<p class="note">照店裡的盤點表逐項輸入數量（大單位＋小單位），自動算加總、比上次，好幾個人可以同時盤；完成後匯出 Excel。${!AUTH.on || AUTH.isAdmin() ? '點「開始盤點」就會建立照片上的品項。' : '管理者建立品項後就會出現。'}</p>`;
+    else {
+      const t = s.today, l = s.last;
+      const cur = t.n || t.done ? t : l;
+      const pc = cur ? Math.round((cur.n / s.n) * 100) : 0;
+      body = `<div class="kpis"><div class="kpi"><div class="l">品項</div><div class="v">${s.n}<small> 項</small></div></div>
+          <div class="kpi"><div class="l">${cur ? (cur === t ? '今天盤點' : '最近 ' + md(cur.d)) : '盤點'}</div><div class="v">${cur ? `${cur.n}<small> / ${s.n}</small>` : '—'}</div></div>
+          <div class="kpi"><div class="l">狀態</div><div class="v" style="font-size:15px">${cur ? (cur.done ? '✅ 已完成' : `⏳ ${pc}%`) : '還沒盤點'}</div></div></div>`
+        + (cur && !cur.done ? `<div class="stk-bar"><i style="width:${pc}%"></i></div>` : '')
+        + `<p class="note">${s.times ? `共盤點過 ${s.times} 次。` : ''}${cur && cur.done ? `${md(cur.d)} 由 ${esc(cur.done)} 完成。` : ''}</p>`;
+    }
+    return card('stock', '📦', '盤點系統', `${s && s.title ? esc(s.title) + '・' : ''}品項數量・加總・比上次・Excel`, body,
+      `<a class="btn" href="stock/index.html${Q}#/count" data-mod="stock">開始盤點</a><a class="btn sub" href="stock/index.html${Q}#/hist" data-mod="stock">🗂 紀錄</a>`);
+  }
+
   // 預設名稱給「修改軟體與系統名稱」視窗用；管理者改過就顯示改過的名稱
-  const CARD_DEF = window.KitchenCardDefaults = { fridge: '冰箱溫度記錄表', prep: '備料交接日誌', dish: '菜品銷售紀錄', meal: '員工餐金額總計', sop: '廚房 SOP 食譜', equip: '設備管家', energy: '碧潭水電瓦斯抄表', taxid: '統編紀錄系統', mileage: '公里及油資紀錄系統', pay: '薪資與班表', contacts: '企業通訊錄', journal: '工作週誌', attend: '出勤管理系統' };
+  const CARD_DEF = window.KitchenCardDefaults = { fridge: '冰箱溫度記錄表', prep: '備料交接日誌', dish: '菜品銷售紀錄', meal: '員工餐金額總計', sop: '廚房 SOP 食譜', equip: '設備管家', energy: '碧潭水電瓦斯抄表', taxid: '統編紀錄系統', mileage: '公里及油資紀錄系統', pay: '薪資與班表', contacts: '企業通訊錄', journal: '工作週誌', attend: '出勤管理系統', stock: '盤點系統' };
   function card(cls, ic, title, sub, body, foot) {
     title = esc(AUTH.cardName(cls, CARD_DEF[cls] || title));
     return `<article class="card ${cls}" data-mod="${cls}"><div class="card-h"><div class="ic">${ic}</div><h2>${title}<small>${sub}</small></h2><button class="drag" type="button" aria-label="拖曳調整順序" title="按住拖曳，調整卡片順序">⠿</button></div>
@@ -569,6 +601,7 @@
       mileage: AUTH.can('mileage') && !!(d.mileage && d.mileage.cloud && d.mileage.cloud.on),
       pay: AUTH.can('pay') && !!AUTH.url && !!(s && s.token),
       contacts: AUTH.can('contacts') && !!AUTH.url && !!(s && s.token),
+      stock: AUTH.can('stock') && !!AUTH.url && !!(s && s.token),
     };
     // 一次只載入一個，前一個載入完 2 秒後再載下一個（同時載入好幾個系統，手機會變慢）
     let delay = bgStarted ? 0 : 2500;
@@ -588,7 +621,8 @@
     bgStarted = true;
   }
   // 只比資料本身（不比同步時間），沒變就不重畫
-  const snapOf = (d) => [d.fridge, d.dish, d.prep, d.sop, d.equip, d.taxid, d.mileage, d.pay, d.contacts, d.ctFav].map((x) => (x ? JSON.stringify(x, (k, v) => (k === 'cloud' || k === '_sync' || k === 'sync' || k === 'meAct' ? undefined : v)) : '-')).join('|');
+  const snapOf = (d) => [d.fridge, d.dish, d.prep, d.sop, d.equip, d.taxid, d.mileage, d.pay, d.contacts, d.ctFav, d.stock].map((x) => (x ? JSON.stringify(x, (k, v) => (k === 'cloud' || k === '_sync' || k === 'sync' || k === 'meAct' ? undefined : v)) : '-')).join('|')
+    + '|' + [d.contacts, d.stock].map((x) => (x && x._sync && x._sync.who) || '').join(','); // 換人登入後重新同步：資料一樣，但要換成這個人的
   // 每 3 秒看這台裝置的資料（原始文字沒變就不解析，很省電）；有變就更新首頁
   let lastRaw = '';
   // ------------------------------------------------------------------ 拖曳排列卡片
@@ -651,11 +685,11 @@
     try {
       if (DESK) { const d = await loadLocal(); if (snapOf(d) !== snap) render(); }
       else {
-        const raw = await Promise.all([idbGet('fridgetemp'), idbGet('dishsales'), idbGet('kitchenprep'), idbGet('kitchen-sop'), idbGet('shebei-guanjia', 'sg_db'), lsGet('taxid.db'), lsGet('mileage.db'), idbGet('kitchenpay'), idbGet('kitchencontacts'), lsGet(LS_CTFAV)]);
+        const raw = await Promise.all([idbGet('fridgetemp'), idbGet('dishsales'), idbGet('kitchenprep'), idbGet('kitchen-sop'), idbGet('shebei-guanjia', 'sg_db'), lsGet('taxid.db'), lsGet('mileage.db'), idbGet('kitchenpay'), idbGet('kitchencontacts'), lsGet(LS_CTFAV), idbGet('kitchenstock')]);
         const key = raw.map((x) => (x && typeof x === 'object' ? JSON.stringify(x) : x || '')).join('\u0001');
         if (key !== lastRaw) {
           lastRaw = key;
-          const d = { fridge: parse(raw[0]), dish: parse(raw[1]), prep: parse(raw[2]), sop: parse(raw[3]), equip: parse(raw[4]), taxid: parse(raw[5]), mileage: parse(raw[6]), pay: parse(raw[7]), contacts: parse(raw[8]), ctFav: raw[9] };
+          const d = { fridge: parse(raw[0]), dish: parse(raw[1]), prep: parse(raw[2]), sop: parse(raw[3]), equip: parse(raw[4]), taxid: parse(raw[5]), mileage: parse(raw[6]), pay: parse(raw[7]), contacts: parse(raw[8]), ctFav: raw[9], stock: parse(raw[10]) };
           if (snapOf(d) !== snap) render();
         }
       }
@@ -677,6 +711,7 @@
         if (m === 'mileage' && w.__mf && w.__mf.Cloud) w.__mf.Cloud.tick();
         if (m === 'pay' && w.__pay && w.__pay.poll) w.__pay.poll();
         if (m === 'contacts' && w.__ct && w.__ct.poll) w.__ct.poll();
+        if (m === 'stock' && w.__stock && w.__stock.poll) w.__stock.poll();
       } catch (e) { /* 框架還在載入 */ }
     }
   }, 10000);
@@ -690,7 +725,7 @@
     let d;
     try { d = await loadLocal(); } catch (e) { d = {}; }
     last = d;
-    const fs = fridgeSummary(d.fridge, now), ds = dishSummary(d.dish, now), ps = prepSummary(d.prep, now), ss = sopSummary(d.sop, now), es = equipSummary(d.equip, now), ts = taxidSummary(d.taxid), mis = mileageSummary(d.mileage, now), pys = paySummary(d.pay, now), cts = contactsSummary(d.contacts, d.ctFav);
+    const fs = fridgeSummary(d.fridge, now), ds = dishSummary(d.dish, now), ps = prepSummary(d.prep, now), ss = sopSummary(d.sop, now), es = equipSummary(d.equip, now), ts = taxidSummary(d.taxid), mis = mileageSummary(d.mileage, now), pys = paySummary(d.pay, now), cts = contactsSummary(d.contacts, d.ctFav), sks = stockSummary(d.stock, now);
     const mealCloud = !DESK || !!mealConf().pw; // 電腦版也優先用雲端（和員工餐裡看到的同一份）
     const ms = mealCloud ? meal.s : mealSummary(d.meal, now);
     const mi = mealCloud ? { error: meal.error, loading: !meal.s && (meal.loading || (!meal.fetched && !!mealConf().pw)), at: meal.at, pw: !!mealConf().pw, cloud: true, exe: (d.mealInfo || {}).exe || '' } : (d.mealInfo || {});
@@ -702,13 +737,13 @@
     if (DESK && bn !== lastTitle) { lastTitle = bn; api().then((a) => a && a.set_title && a.set_title(bn)).catch(() => {}); }
     if ($('#shop').textContent !== shopT) $('#shop').textContent = shopT;
     // 只顯示這個人有權限的系統
-    const cards = [['fridge', () => fridgeCard(fs)], ['prep', () => prepCard(ps)], ['dish', () => dishCard(ds)], ['meal', () => mealCard(ms, mi)], ['sop', () => sopCard(ss)], ['equip', () => equipCard(es)], ['energy', () => energyCard()], ['taxid', () => taxidCard(ts)], ['mileage', () => mileageCard(mis)], ['pay', () => payCard(pys)], ['contacts', () => contactsCard(cts)], ['journal', () => journalCard()], ['attend', () => attendCard()]].filter(([m]) => AUTH.can(m));
+    const cards = [['fridge', () => fridgeCard(fs)], ['prep', () => prepCard(ps)], ['dish', () => dishCard(ds)], ['meal', () => mealCard(ms, mi)], ['sop', () => sopCard(ss)], ['equip', () => equipCard(es)], ['energy', () => energyCard()], ['taxid', () => taxidCard(ts)], ['mileage', () => mileageCard(mis)], ['pay', () => payCard(pys)], ['contacts', () => contactsCard(cts)], ['journal', () => journalCard()], ['attend', () => attendCard()], ['stock', () => stockCard(sks)]].filter(([m]) => AUTH.can(m));
     // 依這台裝置自己排的順序（拖曳卡片右上角的 ⠿）
     const ord = cardOrder(), at = (m, i) => { const k = ord.indexOf(m); return k < 0 ? 100 + i : k; };
     cards.forEach((c, i) => { c[2] = at(c[0], i); }); cards.sort((a, b) => a[2] - b[2]);
     const html = cards.map(([, f]) => f()).join('')
       || `<div class="no-perm">🔒 你目前沒有任何系統的權限。<br>請管理者在「人員與權限」幫你勾選可以使用的系統。</div>`;
-    const hh = heroHtml(now, { fridge: fs, prep: ps, dish: ds, meal: ms, sop: ss, equip: es, contacts: cts });
+    const hh = heroHtml(now, { fridge: fs, prep: ps, dish: ds, meal: ms, sop: ss, equip: es, contacts: cts, stock: sks });
     const hero = $('#hero');
     if (hero && heroCache !== hh) { hero.innerHTML = hh; hero.hidden = false; heroCache = hh; }
     // 只有內容真的變了才重畫（沒改資料就不會閃一下）

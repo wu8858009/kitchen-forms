@@ -1,8 +1,8 @@
 {
-  "version": "1.41.0",
-  "notes": "出勤排班沒有的人，通訊錄自動設為離職並帶入離職日；排班回來恢復在職",
+  "version": "1.42.0",
+  "notes": "新增盤點系統：照店裡的盤點表逐項輸入數量，自動算加總、比上次，多人同時盤點，匯出 Excel",
   "date": "2026-12-06",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.41.0/KitchenForms-1.41.0.exe",
-  "sha256": "a91902698b7573fecf567095e0c07cec79489f8e9afda9baa7a3aaa20fc750fc",
-  "size": 27505372
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.42.0/KitchenForms-1.42.0.exe",
+  "sha256": "8c8f691c4acfb90a7c397a119b134b04590226bcdf53a61edfaf57f2d2f8da74",
+  "size": 27533721
 }
