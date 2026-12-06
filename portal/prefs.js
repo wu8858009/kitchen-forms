@@ -33,7 +33,7 @@
   function toast(msg, ms = 2600) { const t = $('#toast'); if (!t) return; t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, ms); }
 
   // ------------------------------------------------------------------ 備份：網頁版是每個系統存在這個瀏覽器的資料（IndexedDB）＋幾個畫面設定
-  const IDBS = ['fridgetemp', 'dishsales', 'kitchenprep', 'kitchen-sop', 'shebei-guanjia', 'kitchenpay', 'kitchencontacts'];
+  const IDBS = ['fridgetemp', 'dishsales', 'kitchenprep', 'kitchen-sop', 'shebei-guanjia', 'kitchenpay', 'kitchencontacts', 'kitchenstock'];
   const LS_KEYS = ['taxid.db', 'mileage.db', 'kitchenforms-ct-fav', 'kitchenforms-order', 'kitchenforms-ui'];
   const APP = 'kitchen-forms-backup';
   function idbOpen(name) {

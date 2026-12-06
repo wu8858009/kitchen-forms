@@ -22,6 +22,7 @@ MODULES = {
     "mileage": VSCODE / "公里及油資資紀錄系統" / "web",  # 資料夾名稱原本就是「資資」
     "pay": ROOT / "pay",  # 薪資與班表（本系統自己的）
     "contacts": ROOT / "contacts",  # 企業通訊錄（本系統自己的）
+    "stock": ROOT / "stock",  # 盤點系統（本系統自己的）
     "attend": VSCODE / "自動計算加班時數" / "web",  # 出勤管理系統（線上版的網頁檔案；資料在它自己的 Google 試算表）
     "journal": VSCODE / "工程代辦",  # 工作週誌（線上版 GitHub Pages 的網頁檔案；資料在它自己的 Google 試算表）
 }
@@ -32,25 +33,25 @@ ONLY = {"equip": ["index.html", "manifest.webmanifest", "sw.js", "css", "js", "i
         "attend": ["index.html", "manifest.json", "css", "js", "icons", "data", "almanac", "tessdata"],
         "journal": ["index.html", "manifest.json", "icon.svg", "styles.css", "config.js", "data.js", "app.js", "features.js", "offline.js", "sw.js"]}
 # auth.js：人員權限（沒有權限的人由 kitchen-nav.js 送回首頁）
-NAV_TAG = '<script src="../auth.js?v=22"></script>\n<script src="../kitchen-nav.js?v=25"></script>\n<script src="../kf-date.js?v=1"></script>'
+NAV_TAG = '<script src="../auth.js?v=23"></script>\n<script src="../kitchen-nav.js?v=26"></script>\n<script src="../kf-date.js?v=1"></script>'
 # 電腦版首頁的背景同步框架（iframe）裡沒有 pywebview：借用首頁的，並告訴電腦版程式是哪一個系統的資料
 # （要放在 <head> 最前面，比各系統自己的程式先執行）
 DESK_SHIM = (
     '<script>(function(){try{if(window.top===window||!/[?&]desktop/.test(location.search)||window.pywebview)return;'
-    'var m=(location.pathname.match(/\\/(fridge|prep|dish|sop|taxid|mileage|pay|contacts)\\//)||[])[1];if(!m)return;'
+    'var m=(location.pathname.match(/\\/(fridge|prep|dish|sop|taxid|mileage|pay|contacts|stock)\\//)||[])[1];if(!m)return;'
     'var P=function(){return parent.pywebview&&parent.pywebview.api;};'
     'var A={load:function(){return P().load_mod(m);},save:function(t){return P().save_mod(m,t);},data_path:function(){return P().data_path_mod(m);}};'
     'var api=new Proxy(A,{get:function(t,k){if(k in t)return t[k];var p=P();return p&&p[k]?function(){return p[k].apply(p,arguments);}:undefined;}});'
     'var set=function(){if(P()&&!window.pywebview){window.pywebview={api:api};window.dispatchEvent(new Event("pywebviewready"));return true;}};'
     'if(!set()){var n=0,iv=setInterval(function(){if(set()||++n>100)clearInterval(iv);},50);}}catch(e){}})();</script>'
 )
-SHIM_MODS = {"fridge", "prep", "dish", "sop", "taxid", "mileage", "pay", "contacts"}
+SHIM_MODS = {"fridge", "prep", "dish", "sop", "taxid", "mileage", "pay", "contacts", "stock"}
 # 外觀設定（首頁「⚙️ 設定」）：淺色模式在 <html> 加 kf-light（不套統一暗色）；字體大小在手機改 viewport 縮放，電腦版程式由 WebView2 縮放
 UI_TAG = '<script>(function(){try{var u=JSON.parse(localStorage.getItem("kitchenforms-ui")||"{}"),d=document.documentElement;if(u.theme==="light"||(u.theme==="auto"&&window.matchMedia&&matchMedia("(prefers-color-scheme: light)").matches))d.classList.add("kf-light");var z=+u.fs||1;if(z!==1&&!/[?&]desktop/.test(location.search)&&window.matchMedia&&matchMedia("(pointer: coarse)").matches){var f=function(){var m=document.querySelector("meta[name=viewport]");if(!m)return;var a=Math.abs(+(window.orientation||0))===90,w=a?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);m.content="width="+Math.round(w/z)+", initial-scale="+z+", maximum-scale="+z+", user-scalable=no, viewport-fit=cover";};f();document.addEventListener("DOMContentLoaded",f);window.addEventListener("orientationchange",function(){setTimeout(f,80);});}}catch(x){}})();</script>'
 # 統一暗色配色：在 <html> 標上 kf-dark kf-<系統>，再載入共用主題（要在各系統自己的樣式之後才蓋得過去）；
 # 設備管家、冰箱、菜品另外固定用它們自己的暗色模式（data-theme=dark）
 THEME_TAG = (
-    '<script>(function(){var m=(location.pathname.match(/\\/(fridge|prep|dish|meal|sop|equip|energy|pay|contacts)\\//)||[])[1]||"";'
+    '<script>(function(){var m=(location.pathname.match(/\\/(fridge|prep|dish|meal|sop|equip|energy|pay|contacts|stock)\\//)||[])[1]||"";'
     'var d=document.documentElement,LT=d.classList.contains("kf-light");d.classList.add(LT?"kf-light":"kf-dark","kf-"+m);'
     'if(!LT&&(m==="equip"||m==="fridge"||m==="dish")){d.dataset.theme="dark";new MutationObserver(function(){if(d.dataset.theme!=="dark")d.dataset.theme="dark";})'
     '.observe(d,{attributes:true,attributeFilter:["data-theme"]});}'

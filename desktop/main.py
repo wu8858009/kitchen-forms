@@ -55,6 +55,7 @@ MODULES = {
     "mileage": (_APPDATA / "MileageFuel", "公里及油資紀錄系統", "MileageFuel_SingleInstance"),  # 和原本的公里及油資紀錄系統同一份資料
     "pay": (_APPDATA / "KitchenPay", "薪資與班表", None),  # 只在本系統裡，沒有單獨程式
     "contacts": (_APPDATA / "KitchenContacts", "企業通訊錄", None),  # 只在本系統裡，沒有單獨程式
+    "stock": (_APPDATA / "KitchenStock", "盤點系統", None),  # 只在本系統裡，沒有單獨程式
 }
 # 設備管家的網頁用 /api/*（跟它原本的程式一樣）讀寫資料，要帶這個 token，其他網站才不能亂寫
 EQUIP_TOKEN = secrets.token_urlsafe(24)
@@ -1040,6 +1041,15 @@ def _selftest(out_path):
             js("setTimeout(() => document.querySelector('.kn-home').click(), 50); 1")
             result[f"{mod}_back"] = wait("document.querySelector('#cards .card') ? 1 : 0")
             time.sleep(0.5)
+        # 盤點系統：第一次打開會建立照片上的品項；輸入一格數量後存檔
+        js("setTimeout(() => { location.href = 'stock/index.html?desktop=1#/count'; }, 50); 1")
+        result["stock_items"] = wait("window.__stock && document.querySelectorAll('#list .it').length")
+        js("(() => { const i = document.querySelector('#list .it input[data-f=b]'); i.value = '2'; i.dispatchEvent(new Event('input', {bubbles: true})); })(); window.__stock.flush(); 1")
+        time.sleep(1.2)
+        sf = _data_file("stock")
+        result["stock_saved"] = sf.exists() and '"b":"2"' in sf.read_text(encoding="utf-8")
+        js("setTimeout(() => document.querySelector('.kn-home').click(), 50); 1")
+        result["stock_back"] = wait("document.querySelector('#cards .card') ? 1 : 0")
         time.sleep(0.3)
         # 首頁的背景同步框架：框架裡借用首頁的桌面介面，讀寫正確的資料檔
         js("""(() => { const f = document.createElement('iframe'); f.id = 'bgtest'; f.src = 'taxid/index.html?desktop=1&bg=1'; document.body.append(f); })(); 1""")
@@ -1057,12 +1067,13 @@ def _selftest(out_path):
         fs = json.loads(result["fridge_summary"] or "null") or {}
         ds = json.loads(result["dish_summary"] or "null") or {}
         ps = json.loads(result.get("prep_summary") or "null") or {}
-        result["ok"] = bool(result["login_screen"] and result["home_cards"] == 13 and result["zoom_ok"] and result["prefs_btn"] and ps.get("done", 0) >= 2 and ps.get("sign") and result["prep_pdf"] and result["prep_saved"] and result["fridge_loaded"] and result["fridge_home_btn"]
+        result["ok"] = bool(result["login_screen"] and result["home_cards"] == 14 and result["zoom_ok"] and result["prefs_btn"] and ps.get("done", 0) >= 2 and ps.get("sign") and result["prep_pdf"] and result["prep_saved"] and result["fridge_loaded"] and result["fridge_home_btn"]
                             and result["fridge_saved_today"] and fs.get("done", 0) >= 1 and result["fridge_pdf"] and result["fridge_sheet_vi"]
                             and result["dish_loaded"] and ds.get("t", {}).get("q", 0) >= 3
                             and result["sop_recipes"] and result["sop_saved"] and result["sop_home_btn"] and result["back_home_4"]
                             and result["equip_desktop"] and result["equip_saved"] and result["equip_home_btn"] and result["back_home_5"]
-                            and all(result[f"{m}_{k}"] for m in ("taxid", "mileage") for k in ("loaded", "saved", "home_btn", "back")) and result["title_set"] and result["bg_frame_loaded"] and result["bg_frame_saved"])
+                            and all(result[f"{m}_{k}"] for m in ("taxid", "mileage") for k in ("loaded", "saved", "home_btn", "back")) and result["title_set"] and result["bg_frame_loaded"] and result["bg_frame_saved"]
+                            and result["stock_items"] == 123 and result["stock_saved"] and result["stock_back"])
     except Exception as e:  # noqa: BLE001
         result["error"] = repr(e)
     Path(out_path).write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")

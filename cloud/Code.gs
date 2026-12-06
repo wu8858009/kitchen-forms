@@ -12,14 +12,15 @@
  * 分頁「備料資料」：備料交接日誌的資料，所有裝置共用（prep_sync）。每個設定、品項、每天每一格各一列，
  * 「版本」越大越新；裝置只下載自己上次同步後有變動的列。值是 JSON，請不要手動修改。
  * 分頁「薪資班表」「通訊錄」：同樣的格式（ct_sync：企業通訊錄，有權限的人都能看，只有管理者能改）。
+ * 分頁「盤點資料」：同樣的格式（stk_sync：盤點系統，有權限的人都能盤點；品項、分區只有管理者能改）。
  * 分頁「操作紀錄」：誰在什麼時候登入、改了人員權限、備料、薪資班表、通訊錄（只有管理者看得到；超過 6000 列自動刪掉最舊的 1000 列）。
  */
 
 const SH_PEOPLE = '人員權限';
 const SH_DEV = '登入裝置';
 const SH_LOG = '操作紀錄', LOG_HEAD = ['時間', '人員', '系統', '動作', '內容'];
-const MODS = ['fridge', 'prep', 'dish', 'meal', 'sop', 'equip', 'energy', 'taxid', 'mileage', 'pay', 'contacts', 'journal', 'attend'];
-const HEAD = ['姓名', '角色', '冰箱溫度', '備料交接', '菜品銷售', '員工餐', '廚房SOP', '設備管家', '水電瓦斯', '統編紀錄', '公里油資', '薪資班表', '通訊錄', '工作週誌', '出勤管理', '水電瓦斯權限', '水電瓦斯區域', '停用', 'PIN雜湊', '更新時間'];
+const MODS = ['fridge', 'prep', 'dish', 'meal', 'sop', 'equip', 'energy', 'taxid', 'mileage', 'pay', 'contacts', 'journal', 'attend', 'stock'];
+const HEAD = ['姓名', '角色', '冰箱溫度', '備料交接', '菜品銷售', '員工餐', '廚房SOP', '設備管家', '水電瓦斯', '統編紀錄', '公里油資', '薪資班表', '通訊錄', '工作週誌', '出勤管理', '盤點', '水電瓦斯權限', '水電瓦斯區域', '停用', 'PIN雜湊', '更新時間'];
 // 水電瓦斯抄表每個人能看什麼：權限（查看／編輯／完整）＋區域（用「、」分開，空白＝全部區域）
 const EN_LV = { '查看': 'View', '編輯': 'Edit', '完整': 'Full' }, EN_LVN = { View: '查看', Edit: '編輯', Full: '完整' };
 function enRead_(lv, g) { return { lv: EN_LV[String(lv == null ? '' : lv).trim()] || 'Edit', g: String(g == null ? '' : g).split(/[、,，\n]+/).map((x) => x.trim()).filter(Boolean) }; }
@@ -29,6 +30,7 @@ const SH_PREP = '備料資料';
 const PREP_HEAD = ['鍵', '值', '版本', '更新者', '更新時間'];
 const SH_PAY = '薪資班表'; // 薪資與班表：欄位同備料資料
 const SH_CT = '通訊錄'; // 企業通訊錄：欄位同備料資料
+const SH_STK = '盤點資料'; // 盤點系統：欄位同備料資料
 const ROLE_N = { admin: '管理者', staff: '員工' };
 const MAX_FAIL = 5, LOCK_MS = 5 * 60 * 1000;
 
@@ -49,6 +51,7 @@ function doPost(e) {
     if (a === 'log') return out_(withAdmin_(q, () => logRead_(q)));
     if (a === 'pay_rev') return out_(withMe_(q, (me) => (me.role === 'admin' || me.perms.pay ? { ok: true, rev: Number(PropertiesService.getScriptProperties().getProperty('PAY_REV') || 0) } : { ok: false, code: 'perm', error: '你沒有薪資與班表的權限' })));
     if (a === 'ct_rev') return out_(withMe_(q, (me) => (me.role === 'admin' || me.perms.contacts ? { ok: true, rev: Number(PropertiesService.getScriptProperties().getProperty('CT_REV') || 0) } : { ok: false, code: 'perm', error: '你沒有企業通訊錄的權限' })));
+    if (a === 'stk_rev') return out_(withMe_(q, (me) => (me.role === 'admin' || me.perms.stock ? { ok: true, rev: Number(PropertiesService.getScriptProperties().getProperty('STK_REV') || 0) } : { ok: false, code: 'perm', error: '你沒有盤點系統的權限' })));
     const lock = LockService.getScriptLock();
     lock.waitLock(20000);
     try {
@@ -66,6 +69,7 @@ function doPost(e) {
       if (a === 'prep_sync') return out_(withMe_(q, (me) => prepSync_(me, q)));
       if (a === 'pay_sync') return out_(withMe_(q, (me) => paySync_(me, q)));
       if (a === 'ct_sync') return out_(withMe_(q, (me) => ctSync_(me, q)));
+      if (a === 'stk_sync') return out_(withMe_(q, (me) => stkSync_(me, q)));
       // 只問目前版本（很快），有變才做完整同步
       if (a === 'prep_rev') return out_(withMe_(q, (me) => (me.role === 'admin' || me.perms.prep ? { ok: true, rev: Number(PropertiesService.getScriptProperties().getProperty('PREP_REV') || 0) } : { ok: false, code: 'perm', error: '你沒有備料交接日誌的權限' })));
       return out_({ ok: false, error: '不認得的動作：' + a });
@@ -326,6 +330,41 @@ function ctSync_(me, q) {
   return { ok: true, rev, rows: out };
 }
 
+// ------------------------------------------------------------------ 盤點系統
+// 鍵：cf:main 名稱與分區、it:<id> 品項、ck:<日期>:<品項> 盤點數量、cs:<日期> 盤點完成。
+// 有權限的人都能寫盤點數量（ck/cs）；品項與設定（cf/it）只有管理者能改
+function stkSync_(me, q) {
+  if (me.role !== 'admin' && !me.perms.stock) return { ok: false, code: 'perm', error: '你沒有盤點系統的權限' };
+  const ch = q.changes || {}, keys = Object.keys(ch).filter((k) => /^(cf|it|ck|cs):/.test(k));
+  if (me.role !== 'admin' && keys.some((k) => !/^(ck|cs):/.test(k))) return { ok: false, code: 'perm', error: '只有管理者可以修改盤點品項' };
+  const sh = sheet_(SH_STK, PREP_HEAD), n = sh.getLastRow() - 1;
+  const rows = n > 0 ? sh.getRange(2, 1, n, PREP_HEAD.length).getValues() : [];
+  const idx = {};
+  rows.forEach((r, i) => { idx[String(r[0])] = i; });
+  const props = PropertiesService.getScriptProperties();
+  let rev = Number(props.getProperty('STK_REV') || 0);
+  if (keys.length) {
+    const before = {}; keys.forEach((k) => { before[k] = k in idx ? String(rows[idx[k]][1]) : null; });
+    rev++;
+    const now = fmt_(new Date()), add = [], upd = [];
+    keys.forEach((k) => {
+      const v = ch[k] == null ? '' : String(ch[k]).slice(0, 5000);
+      const row = [k, v, rev, me.name, now];
+      if (k in idx) { rows[idx[k]] = row; upd.push(idx[k]); } else { add.push(row); rows.push(row); idx[k] = rows.length - 1; }
+    });
+    if (upd.length > 20) sh.getRange(2, 1, n, PREP_HEAD.length).setNumberFormat('@').setValues(rows.slice(0, n));
+    else upd.forEach((i) => sh.getRange(i + 2, 1, 1, PREP_HEAD.length).setNumberFormat('@').setValues([rows[i]]));
+    if (add.length) sh.getRange(n + 2, 1, add.length, PREP_HEAD.length).setNumberFormat('@').setValues(add);
+    props.setProperty('STK_REV', String(rev));
+    // 操作紀錄：品項、設定、完成盤點（每一格數量不記，太多）
+    const lg = {}; Object.keys(before).forEach((k) => { if (!/^ck:/.test(k)) lg[k] = before[k]; });
+    if (Object.keys(lg).length) logSync_(me, 'stock', '盤點', ch, lg);
+  }
+  const since = Number(q.since) || 0, out = {};
+  rows.forEach((r) => { if (Number(r[2]) > since) out[String(r[0])] = String(r[1]) === '' ? null : String(r[1]); });
+  return { ok: true, rev, rows: out };
+}
+
 // ------------------------------------------------------------------ 各系統的雲端連線（管理者分發）
 const CLOUD_MODS = ['fridge', 'dish', 'meal', 'sop', 'equip', 'energy'];
 function cloudGet_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('CLOUD_CFG') || '{}'); } catch (e) { return {}; } }
@@ -505,6 +544,7 @@ function descKey_(mod, k, v, old) {
   const nm = (j) => { try { const o = JSON.parse(j || '{}'); return (o && (o.n || o.name)) || ''; } catch (e) { return ''; } };
   const p = k.split(':'), who = nm(v) || nm(old) || p[1];
   if (mod === 'contacts') return p[0] === 'p' ? '聯絡人「' + who + '」' : k === 'cf:main' ? '公司與部門設定' : k;
+  if (mod === 'stock') return p[0] === 'it' ? '品項「' + who + '」' : p[0] === 'cs' ? '完成盤點 ' + p[1] : k === 'cf:main' ? '名稱與分區' : k;
   if (mod === 'pay') {
     if (p[0] === 'emp') return '薪資設定「' + p.slice(1).join(':') + '」';
     if (p[0] === 'sc') return '排班 ' + p[1] + '「' + p.slice(2).join(':') + '」';
