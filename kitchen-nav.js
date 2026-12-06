@@ -206,6 +206,15 @@
       location.replace(home);
     });
   }
+  if (mod === 'attend') {
+    const A = window.KitchenAuth, s = A && A.get && A.get();
+    if (A && (!A.on || (A.isAdmin() && A.can('contacts') && s && s.token))) setTimeout(() => {
+      const f = document.createElement('iframe');
+      f.src = '../contacts/index.html?' + (DESK ? 'desktop=1&' : '') + 'bg=1'; f.tabIndex = -1; f.title = '通訊錄連動'; f.setAttribute('aria-hidden', 'true');
+      f.style.cssText = 'position:fixed;left:-20px;top:-20px;width:10px;height:10px;border:0;opacity:0;pointer-events:none';
+      document.body.append(f);
+    }, 4000);
+  }
   const st = document.createElement('style');
   st.textContent = `.kn-home{display:inline-flex;align-items:center;gap:4px;flex:none;margin-right:8px;padding:5px 10px;border-radius:8px;
     background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;text-decoration:none;font-size:14px;font-weight:700;white-space:nowrap}
