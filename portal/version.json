@@ -1,8 +1,8 @@
 {
-  "version": "1.39.0",
-  "notes": "主頁加入「出勤管理系統」（跟原本的出勤網站同一份資料，用它自己的帳號登入）",
-  "date": "2026-12-05",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.39.0/KitchenForms-1.39.0.exe",
-  "sha256": "2dede696648623ca6d1906e17562840949b01713738b85f812a5f3b39b7c9bdd",
-  "size": 27502242
+  "version": "1.40.0",
+  "notes": "出勤管理系統排班有新名字時，通訊錄自動加入並帶入到職日",
+  "date": "2026-12-06",
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.40.0/KitchenForms-1.40.0.exe",
+  "sha256": "ad6b12184b02367dc2bcacf12e6d034cab6b39b740850f3a58c1192363290a4d",
+  "size": 27505123
 }
