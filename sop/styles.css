@@ -905,3 +905,21 @@ select { max-width: 100%; }
 #photoMenu button:hover { background: var(--line); }
 #photoMenu button[hidden] { display: none; }
 @media print { #zoom, #photoMenu { display: none !important; } }
+
+/* 盤點單位（v2.15.0）：每格右下角的小單位可以點來換 */
+.inv-table td.st { position: relative; }
+.inv-table td.st input { padding-right: 16px; }
+.inv-table td.st .su { position: absolute; right: 1px; bottom: 1px; border: 0; background: transparent; color: var(--muted); font-size: .68rem; line-height: 1; padding: 2px 3px; border-radius: 4px; cursor: pointer; opacity: .85; }
+.inv-table td.st .su:hover { color: var(--accent); background: var(--accent-soft); opacity: 1; }
+.inv-table td.st.no { background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--line) 40%, transparent) 6px 7px); }
+.inv-table td.st .su.add { position: static; width: 100%; min-height: 40px; font-size: .9rem; opacity: .35; }
+.inv-table td.st .su.add:hover { opacity: 1; }
+.inv-table thead th.st i { display: block; font-style: normal; font-size: .68rem; opacity: .7; font-weight: 400; }
+.inv-cu-pick { flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.inv-cu-pick .chip { min-width: 44px; justify-content: center; }
+.inv-ed .w-cu { width: 110px; }
+@media print { .inv-table td.st .su { display: none; } }
+@media screen and (max-width: 719px) {
+  .inv-ed td.w-cu { grid-column: span 2; }
+  .inv-ed td.w-cu::before { content: "盤點單位"; }
+}

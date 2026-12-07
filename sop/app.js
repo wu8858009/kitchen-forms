@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const U = window.KUnits;
-  const APP_VERSION = '2.14.0';
+  const APP_VERSION = '2.15.0';
   const IS_DESKTOP = /[?&]desktop=1\b/.test(location.search);
 
   const $ = (s, el = document) => el.querySelector(s);
@@ -2047,7 +2047,7 @@
     v = v && typeof v === 'object' ? v : {};
     const has = Array.isArray(v.items);
     // 預設品項用固定 id，各裝置還沒改過清單時填的資料才對得起來
-    const items = has ? v.items.map(x => ({ id: String(x.id || uid()), name: String(x.name || ''), unit: String(x.unit || ''), code: String(x.code || ''), spec: String(x.spec || ''), price: String(x.price == null ? '' : x.price), wan: invWan(x), off: !!x.off, stop: !!x.stop }))
+    const items = has ? v.items.map(x => ({ id: String(x.id || uid()), name: String(x.name || ''), unit: String(x.unit || ''), code: String(x.code || ''), spec: String(x.spec || ''), price: String(x.price == null ? '' : x.price), wan: invWan(x), off: !!x.off, stop: !!x.stop, ...(x.cu ? { cu: invCuNorm(x.cu) } : {}) }))
       : INV_DEFAULT.split('|').map((l, i) => { const [name, unit] = l.split(' '); return { id: 'inv' + (i + 1), name, unit, code: '', spec: '', price: '', off: false, stop: false }; });
     const weeks = {};
     if (v.weeks && typeof v.weeks === 'object') for (const [k, w] of Object.entries(v.weeks)) {
@@ -2082,45 +2082,86 @@
   let invDay = (() => { try { const v = localStorage.getItem('ksop.invDay'); if (v != null) return +v; } catch (e) { /* 無法存取 */ } return IS_MOBILE ? -2 : -1; })(); // -1 整週、-2 今天、0~6
   const invDayNow = () => (invDay === -2 ? (invWeek === weekOf(new Date()) ? (new Date().getDay() + 6) % 7 : 0) : invDay);
   const invRow = (wk, id) => ((db.inv.weeks[wk] || {})[id] || { a: [] }).a;
-  // 盤點分「斤、g、包」三格，存成一個字串「3斤 200g 2包」（舊資料只有數字：公斤、斤的品項算克，其他算包）
+  // 盤點分三格，預設「斤、g、包」；每個品項可以自己換單位（例如 公斤、盒、顆，或某一格不用），
+  // 存成一個字串「3斤 200g 2包」（舊資料只有數字：公斤、斤的品項算克，其他算第一個數量單位）
   const invMass = x => U.convert(1, x.unit, 'g');
-  const INV_ST = [['j', '斤'], ['g', 'g'], ['b', '包']];
+  const INV_CU = ['斤', 'g', '包'];
+  const INV_UNITS = ['斤', '公斤', 'g', '兩', '包', '盒', '箱', '袋', '瓶', '罐', '桶', '顆', '條', '把', '個', '份', '支', '隻', '片', '盤', '粒'];
+  const cuCanon = u => { u = String(u || '').trim(); return /^(g|克|公克)$/i.test(u) ? 'g' : /^(台斤|斤)$/.test(u) ? '斤' : /^(kg|公斤)$/i.test(u) ? '公斤' : /^(ml|毫升|cc)$/i.test(u) ? 'ml' : /^(l|公升)$/i.test(u) ? 'L' : u.slice(0, 4); };
+  /** 盤點單位：陣列或「斤/g/包」文字 → 三格；全部空白就用預設 */
+  function invCuNorm(v) {
+    const t = String(v || '').trim(), a = (Array.isArray(v) ? v : /[\/／、,，|]/.test(t) ? t.split(/\s*[\/／、,，|]\s*/) : t.split(/\s+/)).map(cuCanon).slice(0, 3); // 「公斤//盒」＝中間那格不用
+    while (a.length < 3) a.push('');
+    return a.some(Boolean) ? a : [...INV_CU];
+  }
+  const invCU = x => (Array.isArray(x.cu) && x.cu.length === 3 && x.cu.some(Boolean) ? x.cu : INV_CU);
+  const cuMass = u => (u ? U.convert(1, u, 'g') : null);
   function invSplit(x, s) {
-    const o = { j: '', g: '', b: '' };
+    const cu = invCU(x), o = ['', '', ''];
     s = String(s || '').trim();
     if (!s) return o;
+    const massSlot = cu.findIndex(cuMass), cntSlot = cu.findIndex(u => u && !cuMass(u)), first = cu.findIndex(Boolean);
+    const add = (k, q) => { if (k < 0) k = first; o[k] = String(+((o[k] ? num(o[k]) : 0) + q).toFixed(4)); };
     const toks = s.match(/\d*\.?\d+(?:\s*\/\s*\d+)?\s*[^\d\s.\/]*/g) || [];
     for (const t of toks) {
       const p = U.parseAmount(t);
       if (!p) continue;
-      const u = p.unit, q = String(+p.qty.toFixed(4));
-      if (/^(斤|台斤)$/.test(u)) o.j = q;
-      else if (/^(g|克|公克)$/i.test(u)) o.g = q;
-      else if (!u) { if (invMass(x)) o.g = q; else o.b = q; }
-      else if (U.convert(1, u, 'g')) o.g = String(+U.convert(p.qty, u, 'g').toFixed(2));
-      else o.b = q; // 包、盒、顆…都算包
+      const u = cuCanon(p.unit), q = p.qty, k = u ? cu.indexOf(u) : -1;
+      if (k >= 0) add(k, q); // 單位對得上
+      else if (!u) add(invMass(x) ? (cu.includes('g') ? cu.indexOf('g') : massSlot) : cntSlot, q); // 只有數字（舊資料）
+      else if (cuMass(u) && massSlot >= 0) add(massSlot, q * cuMass(u) / cuMass(cu[massSlot])); // 重量換成這個品項用的重量單位
+      else add(cuMass(u) ? -1 : cntSlot, q); // 包、盒、顆…換過單位：放到數量那一格
     }
     return o;
   }
-  const invJoin = o => INV_ST.map(([k, u]) => (String(o[k] || '').trim() ? String(o[k]).trim() + u : '')).filter(Boolean).join(' ');
+  const invJoin = (x, o) => invCU(x).map((u, k) => (u && String(o[k] || '').trim() ? String(o[k]).trim() + u : '')).filter(Boolean).join(' ');
   // 每包幾克：從規格欄找「1kg」「600g」「5斤」
   function invPack(x) {
     const m = String(x.spec || '').match(/(\d*\.?\d+)\s*(kg|公斤|g|克|公克|台斤|斤)/i);
     return m ? U.convert(+m[1], m[2], 'g') : null;
   }
-  /** 盤點量換成品項單位；斤、g 換重量，包用規格的每包重量換（品項單位是包、盒就直接加） */
+  /** 盤點量換成品項單位；重量（斤、g、公斤…）換重量，數量（包、盒…）用規格的每包重量換（品項單位是包、盒就直接加） */
   function invStock(x, s) {
-    const o = invSplit(x, s), n = k => (String(o[k]).trim() ? num(o[k]) : null);
-    const j = n('j'), g = n('g'), b = n('b');
-    if (j == null && g == null && b == null) return null;
+    const cu = invCU(x), o = invSplit(x, s);
+    if (!o.some(v => String(v).trim())) return null;
     const mass = invMass(x), pack = invPack(x);
-    const grams = (j || 0) * 600 + (g || 0);
+    let grams = 0, cnt = 0;
+    cu.forEach((u, k) => { if (!u || !String(o[k]).trim()) return; const q = num(o[k]), g = cuMass(u); if (g) grams += q * g; else cnt += q; });
     if (mass) {
-      if (b && !pack) return null;
-      return (grams + (b || 0) * (pack || 0)) / mass;
+      if (cnt && !pack) return null;
+      return (grams + cnt * (pack || 0)) / mass;
     }
     if (grams && !pack) return null;
-    return (b || 0) + (grams ? grams / pack : 0);
+    return cnt + (grams ? grams / pack : 0);
+  }
+  /** 換某個品項某一格的盤點單位（也可以一次換全部品項） */
+  async function invUnitPick(id, n) {
+    const x = db.inv.items.find(y => y.id === id); if (!x) return;
+    const cu = invCU(x), cur = cu[n] || '';
+    const pr = modal({
+      title: `盤點單位：${x.name}`,
+      body: `<p class="small muted">第 ${n + 1} 格現在是「${esc(cur || '不用')}」。點一個單位，或自己打一個（例如 籃、捆）。已經填的數字會跟著換到新的單位。</p>
+        <div class="chips inv-cu-pick">${INV_UNITS.map(u => `<button type="button" class="chip ${u === cur ? 'on' : ''}" data-cu="${esc(u)}">${esc(u)}</button>`).join('')}<button type="button" class="chip" data-cu="">不用這格</button></div>
+        <label class="field"><span>自訂單位</span><input id="cuIn" value="${esc(cur)}" maxlength="4" autocomplete="off"></label>
+        <label class="ck-lbl"><input type="checkbox" id="cuAll"> 全部品項的第 ${n + 1} 格都改成這個單位</label>`,
+      buttons: [{ label: '取消', value: null }, { label: '確定', cls: 'primary', value: m => ({ u: cuCanon(m.querySelector('#cuIn').value), all: m.querySelector('#cuAll').checked }) }],
+    });
+    const pk = $('#modal .inv-cu-pick');
+    if (pk) pk.addEventListener('click', e => { const b = e.target.closest('[data-cu]'); if (!b) return; $('#cuIn').value = b.dataset.cu; pk.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); });
+    const r = await pr;
+    if (!r) return;
+    const set = y => {
+      const old = invCU(y), nu = [...old]; nu[n] = r.u;
+      if (!nu.some(Boolean) || nu.join('/') === old.join('/')) return false;
+      // 已經填的數字照原本的意思存好，再用新單位重新分格
+      for (const w of Object.values(db.inv.weeks)) { const row = w[y.id]; if (!row) continue; for (let i = 0; i < 14; i += 2) if (String(row.a[i] || '').trim()) { const o = invSplit(y, row.a[i]); const z = { ...y, cu: nu }; row.a[i] = invJoin(z, invSplit(z, invJoin(y, o))); row.at = Date.now(); } }
+      y.cu = nu.join('/') === INV_CU.join('/') ? undefined : nu; if (!y.cu) delete y.cu;
+      return true;
+    };
+    const n2 = (r.all ? db.inv.items : [x]).filter(set).length;
+    if (!n2) return;
+    db.inv.itemsAt = Date.now(); persist(); render();
+    toast(r.all ? `已把 ${n2} 個品項的第 ${n + 1} 格改成「${r.u || '不用'}」` : `「${x.name}」第 ${n + 1} 格改成「${r.u || '不用'}」`);
   }
   /** 建議叫貨量（品項單位）＝ 隔天預估營業額 ÷ 1 萬 × 萬元使用量 − 庫存；公斤、斤取到 0.5，包、盒取整數；資料不夠時回傳 '' */
   function invCalc(wk, x, i) {
@@ -2136,8 +2177,8 @@
   // 訂貨格的灰字與滑鼠說明：庫存夠就寫「夠用」，並列出算式
   function invHint(wk, x, i) {
     const c = invCalc(wk, x, i), f = n => U.fmtNum(+n.toFixed(2));
-    const o = invSplit(x, invRow(wk, x.id)[i * 2]);
-    if (!c && num(x.wan) > 0 && !invPack(x) && (invMass(x) ? String(o.b).trim() : String(o.j).trim() || String(o.g).trim())) return { ph: '?', tip: `${invMass(x) ? '有填「包」' : '有填斤或 g'}：請在「編輯品項」的規格寫每包多重（例如 1kg、5斤），才能算建議量` };
+    const o = invSplit(x, invRow(wk, x.id)[i * 2]), cu = invCU(x), filled = mass => cu.some((u, k) => u && !!cuMass(u) === mass && String(o[k]).trim());
+    if (!c && num(x.wan) > 0 && !invPack(x) && filled(!invMass(x))) return { ph: '?', tip: `${invMass(x) ? `有填「${cu.filter(u => u && !cuMass(u)).join('、')}」` : '有填重量'}：請在「編輯品項」的規格寫每一個多重（例如 1kg、5斤），才能算建議量` };
     if (!c) return { ph: '', tip: num(x.wan) > 0 ? '填好盤點量和隔天的預估營業額，就會算出建議量' : '在「編輯品項」填萬元使用量，就會算出建議量' };
     return { ph: c.sug === '0' ? '夠用' : c.sug, tip: `隔天預估 ${f(c.rev)} 元 → 約需 ${f(c.need)} ${x.unit}，庫存 ${f(c.stock)} ${x.unit}，建議叫 ${c.sug} ${x.unit}` };
   }
@@ -2179,15 +2220,16 @@
     const day = invDayNow(), days = day < 0 ? [0, 1, 2, 3, 4, 5, 6] : [day];
     const items = db.inv.items.filter(invOn), ph = phoneMq.matches;
     const head = days.map(i => `<th colspan="4" class="${i === td ? 'today' : ''}">星期${INV_DAYS[i]}<small>${mdOf(invDate(invWeek, i))}</small></th>`).join('');
-    const sub = days.map(i => INV_ST.map(([, u], n) => `<th class="st ${n ? '' : 'st0'} ${i === td ? 'today' : ''}">${n ? '' : '<i>盤點</i>'}${u}</th>`).join('') + `<th class="${i === td ? 'today' : ''}">訂貨</th>`).join('');
+    const sub = days.map(i => `<th colspan="3" class="st st0 ${i === td ? 'today' : ''}">盤點<i>點單位可以換</i></th><th class="${i === td ? 'today' : ''}">訂貨</th>`).join('');
     const revA = invRow(invWeek, '_rev');
     const rev = days.map(i => `<th colspan="4" class="${i === td ? 'today' : ''}"><input data-inv="_rev.${i * 2}" value="${esc(revA[i * 2] || '')}" inputmode="decimal" autocomplete="off" placeholder="營業額" aria-label="星期${INV_DAYS[i]}預估營業額"></th>`).join('');
     const rows = items.map(x => {
       const a = invRow(invWeek, x.id);
       const side = ph ? `<th class="nm">${esc(x.name)}<small>${[x.unit, x.code].filter(Boolean).map(esc).join(' · ')}</small></th>`
         : `<th class="nm">${esc(x.name)}</th><td class="code"><input data-inv="${esc(x.id)}.c" value="${esc(x.code)}" autocomplete="off" placeholder="—" aria-label="${esc(x.name)} 品號"></td><td class="u">${esc(x.unit)}</td>`;
-      return `<tr data-q="${esc(invKey(x))}"${invMatch(x) ? '' : ' hidden'}>${side}${days.map(i => { const o = invSplit(x, a[i * 2]); return INV_ST.map(([k, u], n) =>
-        `<td class="st ${n ? '' : 'st0'} ${i === td ? 'today' : ''}"><input data-inv="${esc(x.id)}.${i * 2}.${k}" value="${esc(o[k])}" placeholder="${u}" inputmode="decimal" autocomplete="off" aria-label="${esc(x.name)} 星期${INV_DAYS[i]}盤點 ${u}"></td>`).join('') +
+      return `<tr data-q="${esc(invKey(x))}"${invMatch(x) ? '' : ' hidden'}>${side}${days.map(i => { const o = invSplit(x, a[i * 2]); return invCU(x).map((u, n) => (u
+        ? `<td class="st ${n ? '' : 'st0'} ${i === td ? 'today' : ''}"><input data-inv="${esc(x.id)}.${i * 2}.${n}" value="${esc(o[n])}" inputmode="decimal" autocomplete="off" aria-label="${esc(x.name)} 星期${INV_DAYS[i]}盤點 ${esc(u)}"><button type="button" class="su" data-act="inv-unit" data-id="${esc(x.id)}" data-n="${n}" tabindex="-1" title="換這一格的單位">${esc(u)}</button></td>`
+        : `<td class="st no ${n ? '' : 'st0'} ${i === td ? 'today' : ''}"><button type="button" class="su add" data-act="inv-unit" data-id="${esc(x.id)}" data-n="${n}" tabindex="-1" title="這格沒有用，點一下設定單位">＋</button></td>`)).join('') +
         `<td class="ord ${i === td ? 'today' : ''}"><input data-inv="${esc(x.id)}.${i * 2 + 1}" value="${esc(a[i * 2 + 1] || '')}"${(h => ` placeholder="${h.ph}" title="${esc(h.tip)}"`)(invHint(invWeek, x, i))} inputmode="decimal" autocomplete="off" aria-label="${esc(x.name)} 星期${INV_DAYS[i]}訂貨"></td>`; }).join('')}</tr>`;
     }).join('');
     return `<div class="page inv-page">
@@ -2209,7 +2251,7 @@
         <thead><tr class="rev"><th ${ph ? '' : 'colspan="3"'} class="nm">${ph ? (day < 0 ? '營業額' : '預估營業額') : '預估營業額（元）'}</th>${rev}</tr>
         ${ph && day >= 0 ? `<tr class="sub"><th class="nm">材料</th>${sub}</tr>` : `<tr class="days"><th rowspan="2" class="nm">材料${ph ? '' : '名稱'}</th>${ph ? '' : '<th rowspan="2" class="code">品號</th><th rowspan="2" class="u">單位</th>'}${head}</tr><tr class="sub">${sub}</tr>`}</thead>
         <tbody>${rows}</tbody></table><p class="empty" id="invNone"${invQ.trim() && !items.some(invMatch) ? '' : ' hidden'}>找不到「${esc(invQ)}」的品項</p></div>
-        ${(h => (ph ? `<details class="hint no-print"><summary>填寫說明</summary>${h}</details>` : `<p class="hint no-print">${h}</p>`))('輸入後自動儲存；按 Enter 跳到下一個品項。盤點分<b>斤、g、包</b>三格，照實際填，可以混著填（例如 2 斤 + 300 g + 1 包），會自動加總換成品項單位；用到「包」的品項，在「編輯品項」的規格寫每包多重（例如 1kg、5斤）才算得出建議量。訂貨格會用<b class="sug-c">橘色</b>顯示建議量：隔天預估營業額 ÷ 1 萬 × 萬元使用量 − 庫存。萬元使用量在「編輯品項」填（照品項單位，和叫貨系統報表相同）；自己輸入訂貨量就以你填的為準。')}`
+        ${(h => (ph ? `<details class="hint no-print"><summary>填寫說明</summary>${h}</details>` : `<p class="hint no-print">${h}</p>`))('輸入後自動儲存；按 Enter 跳到下一個品項。盤點分三格（預設<b>斤、g、包</b>），照實際填，可以混著填（例如 2 斤 + 300 g + 1 包），會自動加總換成品項單位；<b>點格子右下角的單位就能換</b>（例如 公斤、盒、顆，也可以一次換全部品項），或在「編輯品項」的「盤點單位」欄改；用到包、盒這類數量的品項，在「編輯品項」的規格寫每包多重（例如 1kg、5斤）才算得出建議量。訂貨格會用<b class="sug-c">橘色</b>顯示建議量：隔天預估營業額 ÷ 1 萬 × 萬元使用量 − 庫存。萬元使用量在「編輯品項」填（照品項單位，和叫貨系統報表相同）；自己輸入訂貨量就以你填的為準。')}`
         : '<div class="empty no-print"><p>還沒有品項。</p><button class="btn primary" data-act="inv-items">＋ 加入品項</button></div>'}
       <div class="print-only" id="invPrint"></div>
     </div>`;
@@ -2281,10 +2323,10 @@
 
   // 品項編輯：仿叫貨系統的表格（# 品號 品名 規格 單位名稱 單價 暫不供貨 已停用）；可從 Excel／叫貨系統複製多列貼上
   const invOn = x => !x.off && !x.stop;
-  const INV_COLS = [['code', '品號', 'w-code'], ['name', '品名', 'w-name'], ['spec', '規格', 'w-spec'], ['unit', '單位名稱', 'w-unit'], ['price', '單價', 'w-price'], ['wan', '萬元使用量', 'w-use']];
+  const INV_COLS = [['code', '品號', 'w-code'], ['name', '品名', 'w-name'], ['spec', '規格', 'w-spec'], ['unit', '單位名稱', 'w-unit'], ['price', '單價', 'w-price'], ['wan', '萬元使用量', 'w-use'], ['cu', '盤點單位', 'w-cu']];
   function invEdRow(x, k) {
     return `<tr data-id="${esc(x.id || '')}"${x.stop ? ' class="stopped" hidden' : ''}><td class="no"><input data-no data-ime="en" value="${k + 1}" inputmode="numeric" autocomplete="off" aria-label="序號（改數字就移到那個位置）" title="改數字，品項就移到那個位置"></td>
-      ${INV_COLS.map(([f, , c]) => `<td class="${c}"><input data-f="${f}" value="${esc(x[f] || '')}" autocomplete="off"${f === 'price' || f === 'wan' ? ' inputmode="decimal"' : ''}${f === 'name' || f === 'unit' ? '' : ' data-ime="en"'}></td>`).join('')}
+      ${INV_COLS.map(([f, , c]) => `<td class="${c}"><input data-f="${f}" value="${esc(f === 'cu' ? invCU(x).join('/') : x[f] || '')}"${f === 'cu' ? ' placeholder="斤/g/包" title="三格盤點的單位，用 / 分開，例如 公斤/g/盒"' : ''} autocomplete="off"${f === 'price' || f === 'wan' ? ' inputmode="decimal"' : ''}${f === 'name' || f === 'unit' ? '' : ' data-ime="en"'}></td>`).join('')}
       <td class="w-off"><input type="checkbox" data-f="off" ${x.off ? 'checked' : ''} aria-label="暫不供貨"></td>
       <td class="w-off"><input type="checkbox" data-f="stop" ${x.stop ? 'checked' : ''} aria-label="已停用"></td>
       <td class="w-act"><button class="icon" data-ed="up" title="上移">▲</button><button class="icon" data-ed="down" title="下移">▼</button><button class="icon" data-ed="rm" title="刪除">✕</button></td></tr>`;
@@ -2398,7 +2440,7 @@
       if (seen.has(key)) continue;
       seen.add(key);
       const prevCode = (db.inv.allCodes || {})[key];
-      items.push({ id: r.id || old[key] || uid(), name, code: r.code || (r.id ? '' : prevCode || ''), spec: r.spec, unit: r.unit, price: r.price, wan: r.wan || '', off: !!r.off, stop: !!r.stop });
+      items.push({ id: r.id || old[key] || uid(), name, code: r.code || (r.id ? '' : prevCode || ''), spec: r.spec, unit: r.unit, price: r.price, wan: r.wan || '', off: !!r.off, stop: !!r.stop, ...((c => (c.join('/') === INV_CU.join('/') ? {} : { cu: c }))(invCuNorm(r.cu))) });
     }
     db.inv.allCodes = { ...db.inv.allCodes };
     db.inv.items.concat(items).forEach(x => { if (x.code) db.inv.allCodes[normName(x.name)] = x.code; });
@@ -3621,7 +3663,7 @@
     'cancel-edit': '放棄這次修改，回到上一頁', cat: '只顯示這個分類的食譜', 'cheat-show': '讓這張卡片重新出現在小抄', 'cheat-clear': '隱藏所有食譜卡片、刪除文字卡，食譜不會被刪除', 'cheat-close': '關閉這個視窗', 'cheat-edit': '隱藏或顯示卡片，調整順序、倍數和步驟',
     'cheat-from-plan': '把備料單的菜色全部做成小抄卡片', 'cheat-from-recipe': '把小抄這張卡片改成目前倍數', 'cheat-mv': '調整文字卡的位置', 'cheat-note': '新增一張自己打字的卡片', 'cheat-print': '列印目前的小抄卡片', 'cheat-rm': '隱藏這張卡片，食譜不會被刪除',
     check: '勾選表示這項已備好', 'cloud-connect': '用網址和密碼連到 Google 雲端同步資料', 'cloud-off': '這台裝置停止同步，雲端資料保留', 'cloud-pill': '雲端同步狀態，點一下查看或立即同步', 'cloud-sync': '馬上和雲端同步一次',
-    'delete-recipe': '刪除這道食譜', dup: '複製一份，再改成新食譜', export: '把所有資料存成備份檔', 'inv-copy': '把當天訂貨量整理成文字，可貼到 LINE', 'inv-day': '切換顯示哪一天或整週', 'inv-items': '編輯品項的品號、規格、單價與停用狀態',
+    'delete-recipe': '刪除這道食譜', dup: '複製一份，再改成新食譜', export: '把所有資料存成備份檔', 'inv-copy': '把當天訂貨量整理成文字，可貼到 LINE', 'inv-day': '切換顯示哪一天或整週', 'inv-items': '編輯品項的品號、規格、單價、盤點單位與停用狀態', 'inv-unit': '換這一格的盤點單位（斤、g、包、盒…）',
     'inv-print': '列印這週的盤點訂貨表', 'inv-week': '切換週次', 'kbd-help': '查看所有鍵盤快捷鍵',
     'label-a4': '排版到 A4 紙，用一般印表機印出後沿虛線裁開', 'label-browser': '電腦版視窗不能連印表機，把這張標籤帶到 Edge／Chrome 列印', 'label-connect': '連線精臣 B3S 標籤機', 'label-disconnect': '中斷和標籤機的連線', 'label-load': '把這張標籤的內容帶入，日期用當天重算',
     'label-png': '存成 PNG 圖片，可匯入精臣 App 列印', 'label-print': '把這張標籤印到已連線的 B3S', 'label-rm': '刪除這張已儲存的標籤', 'label-save': '儲存內容，下次點一下就能帶入；相同品名會更新', 'label-sys': '用系統印表機列印，紙張設成標籤尺寸',
@@ -3855,6 +3897,7 @@
       case 'inv-week': { const d = +el.dataset.d; invWeek = d ? ymd(invDate(invWeek, d * 7)) : weekOf(new Date()); render(); break; }
       case 'inv-day': invDay = +el.dataset.v; try { localStorage.setItem('ksop.invDay', String(invDay)); } catch (e) { /* 無法存取 */ } render(); break;
       case 'inv-items': invEditItems(); break;
+      case 'inv-unit': invUnitPick(el.dataset.id, +el.dataset.n); break;
       case 'inv-print': {
         if (IS_MOBILE) sharePdf(() => buildInvPdf(invWeek));
         else { $('#invPrint').innerHTML = invPrintHtml(invWeek); flush(); window.print(); }
@@ -3981,7 +4024,7 @@
       const [id, k, f] = t.dataset.inv.split('.');
       if (f) {
         const x = db.inv.items.find(y => y.id === id);
-        if (x) { const o = invSplit(x, invRow(invWeek, id)[+k]); o[f] = t.value; invSet(id, +k, invJoin(o)); invRefreshSug(); }
+        if (x) { const o = invSplit(x, invRow(invWeek, id)[+k]); o[+f] = t.value; invSet(id, +k, invJoin(x, o)); invRefreshSug(); }
         return;
       }
       if (k === 'c') { const x = db.inv.items.find(y => y.id === id); if (x) { x.code = t.value.trim(); db.inv.itemsAt = Date.now(); persist(); } }
