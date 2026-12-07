@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const U = window.KUnits;
-  const APP_VERSION = '2.15.0';
+  const APP_VERSION = '2.16.0';
   const IS_DESKTOP = /[?&]desktop=1\b/.test(location.search);
 
   const $ = (s, el = document) => el.querySelector(s);
@@ -186,7 +186,17 @@
     return { id: String(p.id || uid()), name: String(p.name || ''), price: num(p.price), perQty: num(p.perQty) || 1, perUnit: String(p.perUnit || '') };
   }
 
-  function normalizeDb(d) {
+  // 盤點「清除舊資料」：墓碑 deleted.__invCut＝留下的第一週（週一 0 點的時間），比它早的週都刪掉；
+  // 放在 deleted 裡，各裝置同步時取最大值，別台電腦的舊資料也會跟著刪（不用改雲端程式）
+  function pruneInv(d) {
+    const c = d && d.deleted && +d.deleted.__invCut;
+    if (!c || !d.inv || !d.inv.weeks) return d;
+    const t = new Date(c), cut = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+    for (const k of Object.keys(d.inv.weeks)) if (k < cut) delete d.inv.weeks[k];
+    return d;
+  }
+  function normalizeDb(d) { return pruneInv(normalizeDb0(d)); }
+  function normalizeDb0(d) {
     const e = emptyDb();
     d = d && typeof d === 'object' ? d : {};
     return {
@@ -2134,6 +2144,22 @@
     if (grams && !pack) return null;
     return cnt + (grams ? grams / pack : 0);
   }
+  /** 清除舊資料：只留上週、這週（和以後的週） */
+  async function invClean() {
+    const thisWk = weekOf(new Date()), keep = ymd(invDate(thisWk, -7));
+    const old = Object.keys(db.inv.weeks).filter(k => k < keep).sort();
+    const hasData = k => Object.values(db.inv.weeks[k] || {}).some(r => r.a.some(v => String(v).trim()));
+    const n = old.filter(hasData).length;
+    if (!old.length) { toast('沒有舊資料，現在只有上週和這週的盤點'); return; }
+    const last = invDate(old[old.length - 1], 6);
+    if (!(await confirmBox('清除舊的盤點資料', `要刪除 <b>${mdOf(invDate(old[0], 0))} ～ ${mdOf(last)}</b> 的盤點訂貨資料（${n} 週有填資料），只留<b>上週（${mdOf(invDate(keep, 0))} 起）和這週</b>。<br>品項清單不會動。刪除後不能復原，${db.cloud ? '其他裝置同步後也會一起刪掉；' : ''}需要的話請先到「設定」匯出備份。`, '刪除舊資料', true))) return;
+    const [y, m, d] = keep.split('-').map(Number);
+    db.deleted.__invCut = Math.max(+db.deleted.__invCut || 0, new Date(y, m - 1, d).getTime());
+    pruneInv(db);
+    if (invWeek < keep) invWeek = thisWk;
+    persist(true); render();
+    toast(`已刪除 ${old.length} 週的舊資料，留下上週和這週`);
+  }
   /** 換某個品項某一格的盤點單位（也可以一次換全部品項） */
   async function invUnitPick(id, n) {
     const x = db.inv.items.find(y => y.id === id); if (!x) return;
@@ -2236,6 +2262,7 @@
       <div class="page-head no-print"><h1 class="head-title">盤點訂貨</h1><div class="spacer"></div>
         ${day >= 0 ? '<button class="btn" data-act="inv-copy">📋 複製訂貨單</button>' : ''}
         <button class="btn" data-act="inv-items">✏️ 編輯品項</button>
+        <button class="btn" data-act="inv-clean">🧹 清除舊資料</button>
         <button class="btn" data-act="inv-print">🖨 列印</button></div>
       <div class="inv-bar no-print">
         <button class="btn" data-act="inv-week" data-d="-1" title="上一週">‹</button>
@@ -3379,7 +3406,8 @@
     }
     return [...map.values()].sort((p, q) => (q.at || 0) - (p.at || 0));
   }
-  function mergeDb(local, remote) {
+  function mergeDb(local, remote) { return pruneInv(mergeDb0(local, remote)); }
+  function mergeDb0(local, remote) {
     const deleted = { ...remote.deleted };
     for (const [k, v] of Object.entries(local.deleted)) deleted[k] = Math.max(deleted[k] || 0, v);
     const map = new Map(remote.recipes.map(r => [r.id, r]));
@@ -3663,7 +3691,7 @@
     'cancel-edit': '放棄這次修改，回到上一頁', cat: '只顯示這個分類的食譜', 'cheat-show': '讓這張卡片重新出現在小抄', 'cheat-clear': '隱藏所有食譜卡片、刪除文字卡，食譜不會被刪除', 'cheat-close': '關閉這個視窗', 'cheat-edit': '隱藏或顯示卡片，調整順序、倍數和步驟',
     'cheat-from-plan': '把備料單的菜色全部做成小抄卡片', 'cheat-from-recipe': '把小抄這張卡片改成目前倍數', 'cheat-mv': '調整文字卡的位置', 'cheat-note': '新增一張自己打字的卡片', 'cheat-print': '列印目前的小抄卡片', 'cheat-rm': '隱藏這張卡片，食譜不會被刪除',
     check: '勾選表示這項已備好', 'cloud-connect': '用網址和密碼連到 Google 雲端同步資料', 'cloud-off': '這台裝置停止同步，雲端資料保留', 'cloud-pill': '雲端同步狀態，點一下查看或立即同步', 'cloud-sync': '馬上和雲端同步一次',
-    'delete-recipe': '刪除這道食譜', dup: '複製一份，再改成新食譜', export: '把所有資料存成備份檔', 'inv-copy': '把當天訂貨量整理成文字，可貼到 LINE', 'inv-day': '切換顯示哪一天或整週', 'inv-items': '編輯品項的品號、規格、單價、盤點單位與停用狀態', 'inv-unit': '換這一格的盤點單位（斤、g、包、盒…）',
+    'delete-recipe': '刪除這道食譜', dup: '複製一份，再改成新食譜', export: '把所有資料存成備份檔', 'inv-copy': '把當天訂貨量整理成文字，可貼到 LINE', 'inv-day': '切換顯示哪一天或整週', 'inv-items': '編輯品項的品號、規格、單價、盤點單位與停用狀態', 'inv-unit': '換這一格的盤點單位（斤、g、包、盒…）', 'inv-clean': '刪掉以前的盤點訂貨資料，只留上週和這週',
     'inv-print': '列印這週的盤點訂貨表', 'inv-week': '切換週次', 'kbd-help': '查看所有鍵盤快捷鍵',
     'label-a4': '排版到 A4 紙，用一般印表機印出後沿虛線裁開', 'label-browser': '電腦版視窗不能連印表機，把這張標籤帶到 Edge／Chrome 列印', 'label-connect': '連線精臣 B3S 標籤機', 'label-disconnect': '中斷和標籤機的連線', 'label-load': '把這張標籤的內容帶入，日期用當天重算',
     'label-png': '存成 PNG 圖片，可匯入精臣 App 列印', 'label-print': '把這張標籤印到已連線的 B3S', 'label-rm': '刪除這張已儲存的標籤', 'label-save': '儲存內容，下次點一下就能帶入；相同品名會更新', 'label-sys': '用系統印表機列印，紙張設成標籤尺寸',
@@ -3894,9 +3922,14 @@
         persist(true); location.hash = '#/sops'; toast('已刪除');
         break;
       }
-      case 'inv-week': { const d = +el.dataset.d; invWeek = d ? ymd(invDate(invWeek, d * 7)) : weekOf(new Date()); render(); break; }
+      case 'inv-week': {
+        const d = +el.dataset.d, nw = d ? ymd(invDate(invWeek, d * 7)) : weekOf(new Date()), c = +db.deleted.__invCut;
+        if (d < 0 && c && invDate(nw, 0).getTime() < c) { toast('再往前的盤點資料已經清除了'); break; }
+        invWeek = nw; render(); break;
+      }
       case 'inv-day': invDay = +el.dataset.v; try { localStorage.setItem('ksop.invDay', String(invDay)); } catch (e) { /* 無法存取 */ } render(); break;
       case 'inv-items': invEditItems(); break;
+      case 'inv-clean': invClean(); break;
       case 'inv-unit': invUnitPick(el.dataset.id, +el.dataset.n); break;
       case 'inv-print': {
         if (IS_MOBILE) sharePdf(() => buildInvPdf(invWeek));

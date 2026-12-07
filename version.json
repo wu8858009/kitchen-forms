@@ -1,8 +1,8 @@
 {
-  "version": "1.42.4",
-  "notes": "廚房SOP 盤點：每個品項的盤點單位可以自由換（斤、g、包、公斤、盒、顆…）",
+  "version": "1.42.5",
+  "notes": "廚房SOP 盤點：清除舊資料，只留上週和這週",
   "date": "2026-12-07",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.42.4/KitchenForms-1.42.4.exe",
-  "sha256": "10f863c7ea83259426437116014c722495435477a2c4376c962e4038bb8d0d89",
-  "size": 27536957
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.42.5/KitchenForms-1.42.5.exe",
+  "sha256": "7b4e4b0c9c6580207acd0dcc46870d37d7a9733ca92e456b4550594a4bb78578",
+  "size": 27536702
 }
