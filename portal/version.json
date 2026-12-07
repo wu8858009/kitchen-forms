@@ -1,8 +1,8 @@
 {
-  "version": "1.42.0",
-  "notes": "新增盤點系統：照店裡的盤點表逐項輸入數量，自動算加總、比上次，多人同時盤點，匯出 Excel",
-  "date": "2026-12-06",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.42.0/KitchenForms-1.42.0.exe",
-  "sha256": "8c8f691c4acfb90a7c397a119b134b04590226bcdf53a61edfaf57f2d2f8da74",
-  "size": 27533721
+  "version": "1.42.1",
+  "notes": "盤點系統：品項可以拖曳排列順序（可拖到別的分區），一鍵依品號／品名／大單位排序",
+  "date": "2026-12-07",
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.42.1/KitchenForms-1.42.1.exe",
+  "sha256": "9b39a44edd111b0963ef71b49ff6d7025000603c7ffe3f2843376386c8ed6ce2",
+  "size": 27533796
 }
