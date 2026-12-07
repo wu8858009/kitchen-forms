@@ -3,7 +3,7 @@
  * 有權限的人都可以盤點（好幾個人同時盤不同品項也不會蓋掉）；品項、分區只有管理者能改。 */
 (() => {
   'use strict';
-  const VERSION = '1.2.0';
+  const VERSION = '1.2.1';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const BGF = /[?&]bg=/.test(location.search);
 
@@ -758,7 +758,19 @@
     }
     if ((e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f')) { const q = $('#q'); if (q) { e.preventDefault(); q.focus(); q.select(); } }
   });
-  document.addEventListener('focusin', (e) => { if (e.target.matches && e.target.matches('#list input[data-f]')) setTimeout(() => { try { if (document.activeElement === e.target) e.target.select(); } catch (er) { /* */ } }, 0); }); // select() 會把焦點搶回來，只在還在這格時選取
+  // 點進數量格、順序號碼格：裡面有數字就整個反白，直接打新的數字就會取代
+  const NUM_INP = '#list input[data-f], .itl .ord';
+  let justFocused = null;
+  const selAll = (t) => { try { if (document.activeElement === t && t.value) t.setSelectionRange(0, t.value.length); } catch (er) { /* */ } };
+  document.addEventListener('focusin', (e) => {
+    const t = e.target;
+    if (!t.matches || !t.matches(NUM_INP)) return;
+    justFocused = t;
+    setTimeout(() => selAll(t), 0); // 用鍵盤（Tab、Enter）進來
+  });
+  // 用滑鼠、手指點進來：放開時瀏覽器會把反白取消，所以這一下不要讓它取消
+  document.addEventListener('mouseup', (e) => { if (justFocused && e.target === justFocused) { e.preventDefault(); selAll(justFocused); } justFocused = null; });
+  document.addEventListener('touchend', (e) => { const t = justFocused; if (t && e.target === t) setTimeout(() => selAll(t), 30); justFocused = null; });
 
   // ------------------------------------------------------------------ 啟動
   async function init() {
