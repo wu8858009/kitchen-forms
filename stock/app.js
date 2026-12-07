@@ -3,7 +3,7 @@
  * 有權限的人都可以盤點（好幾個人同時盤不同品項也不會蓋掉）；品項、分區只有管理者能改。 */
 (() => {
   'use strict';
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const BGF = /[?&]bg=/.test(location.search);
 
@@ -448,23 +448,23 @@
     const all = items(), noCv = all.filter((it) => { const s = shape(it); return s.B && s.S && !cvOf(it); });
     let html = `<div class="hbar"><span class="muted">共 ${all.length} 個品項${all.some((x) => x.off) ? `（${all.filter((x) => x.off).length} 個停用）` : ''}</span><span class="sp"></span>
       <button class="btn pri" data-x="add">＋ 新增品項</button><button class="btn" data-x="import">⬆ 從 Excel 貼上</button><button class="btn" data-x="sort">↕ 排序</button><button class="btn" data-x="conf">⚙️ 名稱與分區</button></div>
-      <p class="hint">按住品項左邊的 <b>⠿</b> 拖曳就能調整順序，也可以拖到別的分區；盤點畫面、Excel 都照這個順序。</p>`;
+      <p class="hint">改品項左邊的<b>號碼</b>就能調整順序（例如改成 1 就排到該分區第一個），其他品項自動重新排好；盤點畫面、Excel 都照這個順序。要換分區請點品項修改。</p>`;
     if (noCv.length) html += `<p class="warn">⚠ ${noCv.length} 個品項還沒有「1 大單位 ＝ 幾小單位」的換算（例如：${esc(noCv.slice(0, 4).map((x) => x.n).join('、'))}…），加總會分開寫成「2 桶 + 300 克」。點品項就能填。</p>`;
-    let lastG = null;
+    let lastG = null, pos = 0;
     html += '<div class="itl">';
     all.forEach((it) => {
       const g = grpOf(it), { bu, su } = shape(it), cv = cvOf(it);
-      if (g !== lastG) { html += grpHead(g, all); lastG = g; }
-      html += `<div class="ir${it.off ? ' off' : ''}" data-id="${esc(it.id)}"><button class="drag" type="button" title="按住拖曳調整順序" aria-label="拖曳調整順序">⠿</button><span class="no">${esc(it.no || '')}</span><span class="nm">${esc(it.n)}${it.off ? ' <em>停用</em>' : ''}</span><span class="sp2">${esc(it.sp || '')}</span>
-        <span class="un">${esc(bu || '—')}／${esc(su || '—')}</span><span class="cv">${bu && su && bu !== su ? (cv ? `1${esc(bu)}＝${fmtN(cv)}${esc(su)}` : '<em class="w">未設換算</em>') : ''}</span>
-        <span class="mv"><button class="btn ic sm" data-x="up" title="往上">↑</button><button class="btn ic sm" data-x="down" title="往下">↓</button></span></div>`;
+      if (g !== lastG) { html += grpHead(g, all); lastG = g; pos = 0; }
+      pos++;
+      html += `<div class="ir${it.off ? ' off' : ''}" data-id="${esc(it.id)}"><input class="ord" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="${pos}" data-pos="${pos}" title="輸入數字調整順序" aria-label="${esc(it.n)} 的順序"><span class="no">${esc(it.no || '')}</span><span class="nm">${esc(it.n)}${it.off ? ' <em>停用</em>' : ''}</span><span class="sp2">${esc(it.sp || '')}</span>
+        <span class="un">${esc(bu || '—')}／${esc(su || '—')}</span><span class="cv">${bu && su && bu !== su ? (cv ? `1${esc(bu)}＝${fmtN(cv)}${esc(su)}` : '<em class="w">未設換算</em>') : ''}</span></div>`;
     });
-    // 沒有品項的分區也列出來（可以把品項拖進去）
+    // 沒有品項的分區也列出來
     groups().forEach((g) => { if (!all.some((x) => grpOf(x) === g)) html += grpHead(g, all); });
     return html + '</div>';
   }
   const grpHead = (g, all) => `<div class="grp" data-g="${esc(g)}">${esc(g)}<small>${all.filter((x) => grpOf(x) === g).length} 項</small></div>`;
-  // 依畫面上的順序存回去（拖曳完、排序完）：每個分區從 0 開始編號
+  // 依新的順序存回去（改號碼、排序完）：每個分區從 0 開始編號
   function saveOrder(list) {
     let n = 0;
     const per = {};
@@ -475,54 +475,24 @@
     });
     return n;
   }
-  // 拖曳排序（滑鼠、手指都可以）：按住 ⠿ 拖到想要的位置
-  let drag = null;
-  document.addEventListener('pointerdown', (e) => {
-    const h = e.target.closest('.itl .ir .drag');
-    if (!h || e.button > 0) return;
-    e.preventDefault();
-    const row = h.closest('.ir'), r = row.getBoundingClientRect();
-    const ph = document.createElement('div'); ph.className = 'ir-ph'; ph.style.height = r.height + 'px';
-    row.after(ph);
-    row.classList.add('dragging');
-    row.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;z-index:30;pointer-events:none`;
-    drag = { row, ph, dy: e.clientY - r.top, y: e.clientY, raf: 0 };
-    const app = $('#app');
-    const scroll = () => { if (!drag) return; const a = app.getBoundingClientRect(), z = 60; if (drag.y < a.top + z) app.scrollTop -= 12; else if (drag.y > a.bottom - z) app.scrollTop += 12; place(); drag.raf = requestAnimationFrame(scroll); };
-    const place = () => {
-      drag.row.style.top = drag.y - drag.dy + 'px';
-      const list = $('.itl'); if (!list) return;
-      const els = $$('.itl > .ir:not(.dragging), .itl > .grp');
-      let tgt = null;
-      for (const el of els) { const b = el.getBoundingClientRect(); if (drag.y < b.top + b.height / 2) { tgt = el; break; } }
-      if (tgt && tgt.classList.contains('grp') && tgt.previousElementSibling === drag.ph) return;
-      if (!tgt) { if (list.lastElementChild !== drag.ph) list.append(drag.ph); return; }
-      // 放在分區標題上面 → 其實是前一個分區的最後；第一個分區標題上面 → 第一個分區的第一個
-      if (tgt.classList.contains('grp') && tgt === els[0]) { if (tgt.nextElementSibling !== drag.ph) tgt.after(drag.ph); return; }
-      if (tgt.previousElementSibling !== drag.ph) tgt.before(drag.ph);
-    };
-    const move = (ev) => { drag.y = ev.clientY; place(); };
-    const up = () => {
-      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
-      cancelAnimationFrame(drag.raf);
-      const { row: rw, ph: p } = drag; drag = null;
-      p.replaceWith(rw); rw.classList.remove('dragging'); rw.style.cssText = '';
-      let g = groups()[0];
-      const order = [];
-      $$('.itl > .grp, .itl > .ir').forEach((el) => { if (el.classList.contains('grp')) g = el.dataset.g; else order.push([el.dataset.id, g]); });
-      const n = saveOrder(order);
-      paint();
-      if (n) toast('已調整順序');
-    };
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
-    drag.raf = requestAnimationFrame(scroll);
-  });
+  // 輸入順序號碼：改成幾號就移到該分區的第幾個，其他品項自動往後（往前）排
+  function moveTo(id, n) {
+    const it = kv()['it:' + id]; if (!it) return;
+    const g = grpOf(it), list = items().filter((x) => grpOf(x) === g).map((x) => x.id).filter((x) => x !== id);
+    const k = Math.max(0, Math.min(list.length, Math.round(n) - 1));
+    list.splice(k, 0, id);
+    saveOrder(list.map((x) => [x, g]));
+    paint();
+    const row = $(`.itl .ir[data-id="${CSS.escape(id)}"]`);
+    if (row) { row.scrollIntoView({ block: 'center' }); row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 1600); }
+    toast(`「${it.n}」移到${g}第 ${k + 1} 個`);
+  }
   // 一次排好：依品號或品名（某一區或全部）
   function openSort() {
     const bg = modal(`<h3>↕ 排序</h3>
       <div class="fg"><label class="full">要排的分區<select id="sg"><option value="">全部分區（各區各自排）</option>${groups().map((g) => `<option>${esc(g)}</option>`).join('')}</select></label></div>
       <div class="mf" style="justify-content:flex-start"><button class="btn" data-x="no">依品號</button><button class="btn" data-x="n">依品名（筆畫）</button><button class="btn" data-x="u">依大單位</button></div>
-      <p class="hint">排好之後還是可以用 ⠿ 拖曳微調。</p>
+      <p class="hint">排好之後還是可以改品項左邊的號碼微調。</p>
       <div class="mf"><button class="btn" data-x="close">關閉</button></div>`);
     bg.addEventListener('click', (e) => {
       const x = e.target.closest('[data-x]'); if (!x || !['no', 'n', 'u'].includes(x.dataset.x)) return;
@@ -733,8 +703,7 @@
     if (ch) { if (ch.dataset.f) view.f = view.f === ch.dataset.f ? 'all' : ch.dataset.f; else view.g = ch.dataset.g; paintList(); return; }
     const ir = e.target.closest('.ir');
     const x = e.target.closest('[data-x]');
-    if (ir && x && (x.dataset.x === 'up' || x.dataset.x === 'down')) { moveItem(ir.dataset.id, x.dataset.x === 'up' ? -1 : 1); return; }
-    if (ir && e.target.closest('.drag')) return;
+    if (ir && e.target.closest('.ord')) return;
     if (ir) { editItem(ir.dataset.id); return; }
     if (!x) return;
     const a = x.dataset.x;
@@ -767,11 +736,20 @@
     if (t.id === 'q') { view.q = t.value; const c = $('[data-x=clr]'); if (c) c.hidden = !t.value; paintList(); return; }
     if (t.matches('#list input[data-f]')) onQty(t);
   });
-  document.addEventListener('change', (e) => { if (e.target.id === 'd' && isYmd(e.target.value)) go('count', e.target.value); });
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'd' && isYmd(e.target.value)) go('count', e.target.value);
+    if (e.target.matches('.itl .ord')) {
+      const t = e.target, v = t.value.replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0)).trim();
+      if (!/^\d+$/.test(v) || +v < 1) { t.value = t.dataset.pos; return toast('請輸入 1 以上的數字'); }
+      if (+v !== +t.dataset.pos) moveTo(t.closest('.ir').dataset.id, +v); else t.value = t.dataset.pos;
+    }
+  });
   // Enter → 下一格（手機鍵盤的「下一個」也一樣）
   document.addEventListener('keydown', (e) => {
     if ($('.modal-bg')) return;
     const t = e.target;
+    if (e.key === 'Enter' && t.matches && t.matches('.itl .ord')) { e.preventDefault(); t.blur(); return; }
+    if (e.key === 'Escape' && t.matches && t.matches('.itl .ord')) { t.value = t.dataset.pos; t.blur(); return; }
     if (e.key === 'Enter' && t.matches && t.matches('#list input[data-f]')) {
       e.preventDefault();
       const all = $$('#list input[data-f]:not(:disabled)'), i = all.indexOf(t);

@@ -1,8 +1,8 @@
 {
-  "version": "1.42.1",
-  "notes": "盤點系統：品項可以拖曳排列順序（可拖到別的分區），一鍵依品號／品名／大單位排序",
+  "version": "1.42.2",
+  "notes": "盤點系統：品項順序改成輸入號碼，輸入後自動排序",
   "date": "2026-12-07",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.42.1/KitchenForms-1.42.1.exe",
-  "sha256": "9b39a44edd111b0963ef71b49ff6d7025000603c7ffe3f2843376386c8ed6ce2",
-  "size": 27533796
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.42.2/KitchenForms-1.42.2.exe",
+  "sha256": "b26809256161d6db1c792a2a131fc28a5c3e9ecf5b7dfbe7b2381be1c052ce1a",
+  "size": 27532113
 }
