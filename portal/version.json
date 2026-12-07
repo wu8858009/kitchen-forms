@@ -1,8 +1,8 @@
 {
-  "version": "1.42.2",
-  "notes": "盤點系統：品項順序改成輸入號碼，輸入後自動排序",
+  "version": "1.42.3",
+  "notes": "盤點系統：點數量格、順序號碼格時數字自動反白，直接打就取代",
   "date": "2026-12-07",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.42.2/KitchenForms-1.42.2.exe",
-  "sha256": "b26809256161d6db1c792a2a131fc28a5c3e9ecf5b7dfbe7b2381be1c052ce1a",
-  "size": 27532113
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.42.3/KitchenForms-1.42.3.exe",
+  "sha256": "1e11b237d56077a8a6c93a82c0ab192cb02936a105053327c2b45877686adc1a",
+  "size": 27535615
 }
