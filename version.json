@@ -1,8 +1,8 @@
 {
-  "version": "1.43.0",
-  "notes": "首頁加入「目前在線上」：管理者看得到誰開著系統、正在用哪一套、用哪台裝置",
+  "version": "1.43.1",
+  "notes": "首頁「目前在線上」改成即時更新",
   "date": "2026-12-08",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.0/KitchenForms-1.43.0.exe",
-  "sha256": "3c4486528cb000c570278a2091645e6adb30e39e39b2bedaf2eec7395fa1d840",
-  "size": 27539397
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.1/KitchenForms-1.43.1.exe",
+  "sha256": "528b68f98593dd4a819f6cf28545bc519353d49b8eaeccc0e3a2aaff93653f08",
+  "size": 27539837
 }
