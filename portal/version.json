@@ -1,12 +1,12 @@
 {
-  "version": "1.43.4",
-  "notes": "電腦版自動更新改進：之後只改網頁內容的新版會在背景下載，存好資料後自動重新整理畫面套用，不用重開程式（這次是最後一次需要重開）",
+  "version": "1.43.5",
+  "notes": "碧潭水電瓦斯抄表 v5.07：手機、平板、電腦排版調整（電腦視窗欄數跟著寬度、平板橫放三欄、趨勢圖放寬、手機橫放精簡）",
   "date": "2026-12-08",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.4/KitchenForms-1.43.4.exe",
-  "sha256": "cfa451ec8ed418ef077f320c02da0a7dce5addd610451d2172252db518d0a314",
-  "size": 27547700,
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.5/KitchenForms-1.43.5.exe",
+  "sha256": "3d360bcd1a1e9ce1b07f54f96437b91ea906f8aef4adb29ab2298e8cb664412b",
+  "size": 27547747,
   "core": "91006bf2726eecba",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.4/KitchenForms-site-1.43.4.zip",
-  "siteSha256": "3eb96f0ce799653770aaa85873ae2338a67ef778e3ff1530442877fcbfb02384",
-  "siteSize": 6791099
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.5/KitchenForms-site-1.43.5.zip",
+  "siteSha256": "5050c36174f09c1c8cd0a5f2fc3810989a56aa8677ea1d5928940074af0bc8b0",
+  "siteSize": 6791542
 }
