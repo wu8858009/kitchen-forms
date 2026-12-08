@@ -5,6 +5,7 @@
 """
 import base64
 import hashlib
+import io
 import ctypes
 import re
 import datetime as dt
@@ -76,6 +77,7 @@ UPDATE_URL = os.environ.get("KITCHEN_UPDATE_URL") or "https://wu8858009.github.i
 RELEASE_PREFIX = "https://github.com/wu8858009/kitchen-forms/releases/download/"
 UPDATE_TEST = bool(os.environ.get("KITCHEN_UPDATE_URL"))  # 測試用：允許本機網址、原始碼執行
 _update = {"ready": None}
+ACTIVE_SITE = [SITE_DIR]  # 目前提供給畫面的網站資料夾；網頁熱更新後換成新版資料夾
 MEAL_CANDIDATES = [
     EXE_DIR / MEAL_EXE_NAME,
     Path(r"E:\程式碼APP製作\VS CODE\員工餐金額總計\dist") / MEAL_EXE_NAME,
@@ -222,12 +224,44 @@ def _log(msg):
         pass
 
 
-def current_version():
-    """這個 exe 是哪一版（打包時 site\\version.json 只寫了版本號）"""
+def _site_info(d):
     try:
-        return str(json.loads((SITE_DIR / "version.json").read_text(encoding="utf-8"))["version"])
+        return json.loads((Path(d) / "version.json").read_text(encoding="utf-8"))
     except Exception:  # noqa: BLE001
-        return "0"
+        return {}
+
+
+def current_version():
+    """目前畫面用的是哪一版（exe 內建的網站，或熱更新下載的新版網站）"""
+    return str(_site_info(ACTIVE_SITE[0]).get("version") or "0")
+
+
+def own_core():
+    """這個 exe 本體（Python 程式）的指紋；打包時寫在內建網站的 version.json"""
+    return str(_site_info(SITE_DIR).get("core") or "")
+
+
+def _site_root():
+    return OWN_DIR / "site"
+
+
+def _pick_site():
+    """啟動時：如果之前熱更新下載過比內建更新、而且是給這個 exe 本體用的網站，就直接用它"""
+    best, best_v = SITE_DIR, _site_info(SITE_DIR).get("version") or "0"
+    core = own_core()
+    if not core:
+        return
+    try:
+        dirs = [d for d in _site_root().iterdir() if d.is_dir() and not d.name.endswith(".tmp")]
+    except OSError:
+        return
+    for d in dirs:
+        info = _site_info(d)
+        if info.get("core") == core and (d / "index.html").exists() and _vt(info.get("version")) > _vt(best_v):
+            best, best_v = d, info.get("version")
+    ACTIVE_SITE[0] = best
+    if best != SITE_DIR:
+        _log(f"使用已下載的新版網頁 v{best_v}")
 
 
 def _vt(v):
@@ -259,6 +293,9 @@ def _check_update():
     v, cur = str(info.get("version", "")), current_version()
     if _vt(v) <= _vt(cur):
         return
+    if own_core() and info.get("core") == own_core() and info.get("site") and info.get("siteSha256"):
+        _download_site(info, v)
+        return
     url, sha, size = str(info.get("exe") or ""), str(info.get("sha256") or "").lower(), int(info.get("size") or 0)
     if not sha or not (url.startswith(RELEASE_PREFIX) or (UPDATE_TEST and url.startswith("http://127.0.0.1:"))):
         _log(f"新版 v{v} 的下載資訊不完整或網址不在允許範圍，略過")
@@ -289,10 +326,46 @@ def _check_update():
     _notify_update()
 
 
+def _download_site(info, v):
+    """只有網頁內容改版：下載網站壓縮檔、驗證 SHA-256、解壓到 %APPDATA%\\KitchenForms\\site\\<版號>"""
+    url, sha, size = str(info["site"]), str(info["siteSha256"]).lower(), int(info.get("siteSize") or 0)
+    if not (url.startswith(RELEASE_PREFIX) or (UPDATE_TEST and url.startswith("http://127.0.0.1:"))):
+        _log(f"新版網頁 v{v} 的下載網址不在允許範圍，略過")
+        return
+    root = _site_root()
+    dest = root / v
+    if not (_site_info(dest).get("version") == v and (dest / "index.html").exists()):
+        _log(f"下載新版網頁 v{v}：{url}")
+        req = urllib.request.Request(url, headers={"User-Agent": "KitchenForms-Updater"})
+        with urllib.request.urlopen(req, timeout=120, context=_ssl_ctx()) as r:
+            data = r.read()
+        if hashlib.sha256(data).hexdigest() != sha or (size and len(data) != size):
+            _log(f"新版網頁 v{v} 驗證失敗（SHA-256 或大小不符），略過")
+            return
+        tmp = root / f"{v}.tmp"
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True)
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for m in z.infolist():
+                target = (tmp / m.filename).resolve()
+                if not str(target).startswith(str(tmp.resolve())):  # 不允許解壓到資料夾外面
+                    raise ValueError(f"壓縮檔路徑不安全：{m.filename}")
+            z.extractall(tmp)
+        if _site_info(tmp).get("version") != v or not (tmp / "index.html").exists():
+            shutil.rmtree(tmp, ignore_errors=True)
+            _log(f"新版網頁 v{v} 內容不完整，略過")
+            return
+        shutil.rmtree(dest, ignore_errors=True)
+        os.replace(tmp, dest)
+    _update["ready"] = {"version": v, "kind": "site", "dir": str(dest), "notes": str(info.get("notes") or "")}
+    _log(f"新版網頁 v{v} 已下載並驗證，等待套用（不用重開）")
+    _notify_update()
+
+
 def _notify_update():
     u = _update["ready"]
     if u and _window:
-        _window.evaluate_js(f"window.__kfUpdate && window.__kfUpdate({json.dumps(u['version'])}, {json.dumps(u['notes'])}, {int(os.environ.get('KITCHEN_UPDATE_COUNTDOWN', 30))})")
+        _window.evaluate_js(f"window.__kfUpdate && window.__kfUpdate({json.dumps(u['version'])}, {json.dumps(u['notes'])}, {int(os.environ.get('KITCHEN_UPDATE_COUNTDOWN', 30))}, {json.dumps(u.get('kind') or 'exe')})")
 
 
 def _update_loop():
@@ -332,6 +405,18 @@ def _apply_update():
     u = _update["ready"]
     if not u:
         return "沒有可安裝的新版"
+    if u.get("kind") == "site":
+        old = ACTIVE_SITE[0]
+        ACTIVE_SITE[0] = Path(u["dir"])
+        _update["ready"] = None
+        _log(f"已套用新版網頁 v{u['version']}（不用重開）")
+        try:  # 清掉更舊的下載
+            for d in _site_root().iterdir():
+                if d.is_dir() and d != ACTIVE_SITE[0] and d != old:
+                    shutil.rmtree(d, ignore_errors=True)
+        except OSError:
+            pass
+        return "reload"
     target = os.environ.get("KITCHEN_UPDATE_TARGET") or (sys.executable if getattr(sys, "frozen", False) else "")
     if not target:
         return "原始碼執行中，請改用打包好的 exe"
@@ -788,7 +873,8 @@ class _QuietHandler(SimpleHTTPRequestHandler):
 
 def _serve_site():
     """只綁本機的靜態伺服器；固定優先用同一個埠，網頁的 localStorage 才不會每次換一份"""
-    handler = functools.partial(_QuietHandler, directory=str(SITE_DIR))
+    def handler(*a, **k):
+        return _QuietHandler(*a, directory=str(ACTIVE_SITE[0]), **k)
     httpd = None
     # 測試模式用隨機埠：Windows 上同一個埠可以被重複綁定，會連到使用者正在開的程式
     for port in ((0,) if _TEST_ROOT else (47816, 47817, 47818, 0)):
@@ -1095,6 +1181,7 @@ def main():
     if not _single_instance():
         return
     OWN_DIR.mkdir(parents=True, exist_ok=True)
+    _pick_site()
     base = _serve_site()
     _window = webview.create_window(
         APP_TITLE, f"{base}/index.html?desktop=1", js_api=Api(), min_size=(420, 560), text_select=True,
