@@ -1,8 +1,8 @@
 {
-  "version": "1.43.2",
-  "notes": "碧潭水電瓦斯抄表更新到 v5.05：會計報表改成新版 Excel 的「碧潭商店街－總費用」，新增「成哥報表」（管理費收款總表）",
+  "version": "1.43.3",
+  "notes": "碧潭水電瓦斯抄表 v5.06：會計報表、成哥報表等列印／存 PDF 改成 A4 滿版，一頁印完",
   "date": "2026-12-08",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.2/KitchenForms-1.43.2.exe",
-  "sha256": "ee82b23eeef77f47b7db2be35a9c77b0dbd53e6e393ea75726af41cf73aaa4f8",
-  "size": 27543908
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.3/KitchenForms-1.43.3.exe",
+  "sha256": "06a896dc449771999fc10585bdd45052b3e08ea8d09f2150fa76ca1e2d914cec",
+  "size": 27543667
 }
