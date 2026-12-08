@@ -149,7 +149,7 @@
     window.addEventListener('pageshow', (e) => { if (e.persisted) check(); });
     // 同一台裝置的其他分頁登出、換人
     window.addEventListener('storage', (e) => { if (e.key === LS) subs.forEach((g) => g('storage')); });
-    setTimeout(check, 1200);
+    setTimeout(check, 200); // 一打開就告訴雲端（首頁的「目前在線上」馬上看得到）
   }
   // ------------------------------------------------------------------ 自動更新（首頁和每個系統頁面共用）
   // 畫面開著時每分鐘、切回 App 時，看網站上這一頁用的程式檔有沒有換新版本（?v= 變了）；

@@ -1,7 +1,7 @@
 ﻿/* 廚房專用表格系統 — 首頁儀表板：冰箱溫度、備料交接、菜品銷售、員工餐四個系統的入口與今日重點 */
 (() => {
   'use strict';
-  const VERSION = '1.43.0';
+  const VERSION = '1.43.1';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const Q = DESK ? '?desktop=1' : '';
   const $ = (s, r = document) => r.querySelector(s);
@@ -604,14 +604,16 @@
     const rows = list.map((x) => `<div class="on-r"><span class="on-av">${esc([...x.n][0] || '?')}</span>
         <span class="on-n"><b>${esc(x.n)}${x.n === me.name ? '<em>你</em>' : ''}${x.role === 'admin' ? '<em class="ad">管理者</em>' : ''}</b><small>${esc(x.d || '')}</small></span>
         <span class="on-m">${ON_IC[x.m] || '📄'} ${esc(onName(x.m))}</span><span class="on-t">${ago(x.at)}</span></div>`).join('');
-    const h = `<div class="on-h"><span class="on-dot"></span><b>目前在線上</b><span class="on-c">${people.length} 人・${list.length} 台裝置</span><small>畫面開著的才算；每 15 秒更新</small></div>
+    const h = `<div class="on-h"><span class="on-dot"></span><b>目前在線上</b><span class="on-c">${people.length} 人・${list.length} 台裝置</span><small>即時更新・畫面開著的才算</small></div>
       ${list.length ? `<div class="on-l">${rows}</div>` : '<p class="note">現在沒有人開著系統。</p>'}`;
     if (h !== onHtml) { box.innerHTML = h; onHtml = h; }
     box.hidden = false;
   }
-  setInterval(pollOnline, 15000);
+  // 即時：首頁開著時每 3 秒問一次（只讀雲端快取，很快）；別人打開、換系統、離開，幾秒內就會變
+  setInterval(pollOnline, 3000);
+  setInterval(() => { if (onLast && !document.hidden) { onLast.now += 1000; paintOnline(); } }, 1000); // 「幾秒前」跟著走
   document.addEventListener('visibilitychange', () => { if (!document.hidden) pollOnline(); });
-  setTimeout(pollOnline, 2500);
+  setTimeout(pollOnline, 800);
   // ------------------------------------------------------------------ 背景同步
   // 有權限、有開雲端同步的系統，放在看不到的小框架裡執行：它們會自己跟雲端同步（冰箱、菜品每 15 秒，備料每 10 秒），
   // 存到這台裝置；首頁每 10 秒看資料有沒有變，有變就更新數字。別台（例如管理者）改了資料，不用重新打開就會出現。
