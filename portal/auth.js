@@ -112,7 +112,7 @@
     if (!s || !s.token) return;
     busy = true;
     try {
-      const r = await call('me', { token: s.token });
+      const r = await call('me', Object.assign({ token: s.token }, presenceData()));
       const cur = get();
       if (!cur || cur.token !== s.token) return; // 這段時間換人登入了
       if (r.ok) {
@@ -128,11 +128,23 @@
       }
     } catch (e) { /* 沒網路：沿用這台裝置記得的權限 */ } finally { busy = false; }
   }
+  // 誰在線上：首頁、各系統頁面告訴雲端「我正在用哪個系統」（背景同步的小框架不算）
+  let TOP = true; try { TOP = window.top === window; } catch (e) { TOP = false; }
+  const PMOD = (location.pathname.match(/\/(fridge|prep|dish|meal|sop|equip|energy|taxid|mileage|pay|contacts|journal|attend|stock)\//) || [])[1] || 'home';
+  const presenceData = () => (TOP ? { m: PMOD, d: dev(), ts: Date.now() } : {});
+  // 畫面切走（換 App、關掉、鎖螢幕）就告訴雲端「離開了」，首頁的名單馬上更新
+  function bye() {
+    const s = get();
+    if (!TOP || !url || !s || !s.token) return;
+    const body = JSON.stringify({ action: 'bye', token: s.token, ts: Date.now() });
+    try { if (navigator.sendBeacon && navigator.sendBeacon(url, new Blob([body], { type: 'text/plain' }))) return; } catch (e) { /* */ }
+    try { fetch(url, { method: 'POST', body, keepalive: true }); } catch (e) { /* */ }
+  }
   function watch(f) {
     subs.push(f);
     if (timer || !url) return;
     timer = setInterval(() => { if (!document.hidden) check(); }, 20000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); else bye(); });
     window.addEventListener('online', check);
     window.addEventListener('pageshow', (e) => { if (e.persisted) check(); });
     // 同一台裝置的其他分頁登出、換人

@@ -68,7 +68,7 @@ const ctx = {
   Session: { getScriptTimeZone: () => 'Asia/Taipei' },
   SpreadsheetApp: { getActive: () => ss, getActiveSpreadsheet: () => ss },
   Logger: { log: console.log },
-  CacheService: { getScriptCache: () => { const m = (global.__kfCache = global.__kfCache || {}); return { get: (k) => (k in m ? m[k] : null), put: (k, v) => { m[k] = v; }, remove: (k) => { delete m[k]; } }; } },
+  CacheService: { getScriptCache: () => { const m = (global.__kfCache = global.__kfCache || {}); return { get: (k) => (k in m ? m[k] : null), put: (k, v) => { m[k] = v; }, remove: (k) => { delete m[k]; }, getAll: (ks) => { const o = {}; ks.forEach((k) => { if (k in m) o[k] = m[k]; }); return o; } }; } },
   console,
 };
 vm.createContext(ctx);

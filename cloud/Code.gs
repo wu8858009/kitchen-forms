@@ -44,7 +44,10 @@ function doPost(e) {
     // 軟體與系統名稱：首頁每幾秒問一次（只讀一個屬性，很快，不用排隊）
     if (a === 'brand') return out_({ ok: true, brand: brandGet_() });
     // 只讀的請求不用排隊（每台裝置會定時問，排隊會互相卡住、變慢甚至逾時）
-    if (a === 'me') return out_(withMe_(q, (me) => ({ ok: true, me: pub_(me), cloud: cloudFor_(me), brand: brandGet_() })));
+    if (a === 'me') return out_(withMe_(q, (me) => { presence_(me, q); return { ok: true, me: pub_(me), cloud: cloudFor_(me), brand: brandGet_() }; }));
+    // 目前在線上的人（首頁「誰在線上」）：只讀快取，很快
+    if (a === 'online') return out_(withAdmin_(q, () => onlineList_()));
+    if (a === 'bye') return out_(withMe_(q, (me) => { presence_(me, Object.assign({}, q, { bye: 1 })); return { ok: true }; }));
     if (a === 'prep_rev') return out_(withMe_(q, (me) => (me.role === 'admin' || me.perms.prep ? { ok: true, rev: Number(PropertiesService.getScriptProperties().getProperty('PREP_REV') || 0) } : { ok: false, code: 'perm', error: '你沒有備料交接日誌的權限' })));
     if (a === 'list') return out_(withAdmin_(q, () => ({ ok: true, people: people_().map(pub_), sheet: SpreadsheetApp.getActive().getUrl() })));
     if (a === 'energy_ticket') return out_(withMe_(q, (me) => energyTicket_(me)));
@@ -409,6 +412,38 @@ function issue_(p, dev) {
 // ------------------------------------------------------------------ 快取（讀試算表很慢，常用的資料記 30 秒）
 function cacheGet_(k) { try { const v = CacheService.getScriptCache().get(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
 function cachePut_(k, v, s) { try { CacheService.getScriptCache().put(k, JSON.stringify(v), s || 30); } catch (e) { /* 太大就不快取 */ } }
+// ------------------------------------------------------------------ 誰在線上
+// 每台裝置畫面開著時每 20 秒問一次 me（順便帶 m＝正在用哪個系統、d＝裝置），記在快取 3 分鐘；
+// 離開 App（畫面切走）時送 bye。超過 75 秒沒消息就算離線。每個人一個快取鍵，裡面是他的各台裝置
+const PRES_MS = 75 * 1000;
+function presence_(me, q) {
+  if (q.m == null && !q.bye) return; // 舊版 App、背景框架：不記
+  try {
+    const c = CacheService.getScriptCache(), key = 'pres:' + me.name, now = Date.now();
+    let list = []; try { list = JSON.parse(c.get(key) || '[]') || []; } catch (e) { list = []; }
+    const k = String(q.token || '').slice(-10), ts = Number(q.ts) || now;
+    const old = list.find((x) => x.k === k);
+    if (old && Number(old.ts) > ts) return; // 比較晚送出的已經到了（例如換頁時 bye 比新頁面的 me 晚到）
+    list = list.filter((x) => x.k !== k && now - x.at < PRES_MS);
+    if (!q.bye) list.push({ k: k, m: String(q.m || 'home').slice(0, 20), d: String(q.d || '').slice(0, 40), at: now, ts: ts });
+    else list.push({ k: k, off: 1, at: now, ts: ts }); // 記住 bye 的時間，晚到的舊 me 不會又把它加回來
+    c.put(key, JSON.stringify(list.slice(-8)), 180);
+  } catch (e) { /* 快取失敗：不影響登入檢查 */ }
+}
+function onlineList_() {
+  const names = people_().filter((p) => !p.off).map((p) => p.name), now = Date.now(), out = [];
+  if (!names.length) return { ok: true, list: out, now: now };
+  const c = CacheService.getScriptCache(), keys = names.map((n) => 'pres:' + n);
+  let got = {};
+  try { got = c.getAll ? c.getAll(keys) : {}; } catch (e) { got = {}; }
+  names.forEach((n) => {
+    let list = []; try { list = JSON.parse(got['pres:' + n] || (c.getAll ? '[]' : c.get('pres:' + n) || '[]')) || []; } catch (e) { list = []; }
+    const role = (people_().find((p) => p.name === n) || {}).role;
+    list.forEach((x) => { if (!x.off && now - x.at < PRES_MS) out.push({ n: n, role: role, m: x.m, d: x.d, at: x.at }); });
+  });
+  out.sort((a, b) => b.at - a.at);
+  return { ok: true, list: out, now: now };
+}
 function cacheDel_(k) { try { CacheService.getScriptCache().remove(k); } catch (e) { /* */ } }
 function devRows_() {
   const c = cacheGet_('kf_devs');
