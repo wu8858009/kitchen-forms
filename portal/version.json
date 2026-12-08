@@ -1,8 +1,8 @@
 {
-  "version": "1.42.5",
-  "notes": "廚房SOP 盤點：清除舊資料，只留上週和這週",
-  "date": "2026-12-07",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.42.5/KitchenForms-1.42.5.exe",
-  "sha256": "7b4e4b0c9c6580207acd0dcc46870d37d7a9733ca92e456b4550594a4bb78578",
-  "size": 27536702
+  "version": "1.43.0",
+  "notes": "首頁加入「目前在線上」：管理者看得到誰開著系統、正在用哪一套、用哪台裝置",
+  "date": "2026-12-08",
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.0/KitchenForms-1.43.0.exe",
+  "sha256": "3c4486528cb000c570278a2091645e6adb30e39e39b2bedaf2eec7395fa1d840",
+  "size": 27539397
 }
