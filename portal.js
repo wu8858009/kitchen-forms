@@ -1,7 +1,7 @@
 ﻿/* 廚房專用表格系統 — 首頁儀表板：冰箱溫度、備料交接、菜品銷售、員工餐四個系統的入口與今日重點 */
 (() => {
   'use strict';
-  const VERSION = '1.42.5';
+  const VERSION = '1.43.0';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const Q = DESK ? '?desktop=1' : '';
   const $ = (s, r = document) => r.querySelector(s);
@@ -581,6 +581,37 @@
     if (e.detail && !e.detail.self && !e.detail.first) toast(`管理者已更新名稱：${AUTH.brand()}`, 3500); // 別台裝置改的
   });
   AUTH.watchBrand();
+  // ------------------------------------------------------------------ 誰在線上（管理者看得到）：每個人開著哪一套系統、用哪台裝置
+  const ON_IC = { home: '🏠', fridge: '🌡️', prep: '📋', dish: '🍱', meal: '🍚', sop: '📖', equip: '🔧', energy: '⚡', taxid: '🏢', mileage: '🚗', pay: '💰', contacts: '📇', journal: '📓', attend: '⏰', stock: '📦' };
+  const onName = (m) => (m === 'home' ? '首頁' : AUTH.cardName(m, CARD_DEF[m] || m));
+  let onHtml = '', onBusy = false, onLast = null;
+  async function pollOnline() {
+    const box = $('#online'), s = AUTH.get();
+    if (!box) return;
+    if (!AUTH.on || !AUTH.isAdmin() || !(s && s.token)) { if (!box.hidden) { box.hidden = true; box.innerHTML = ''; onHtml = ''; } return; }
+    if (document.hidden || onBusy) return;
+    onBusy = true;
+    try {
+      const r = await AUTH.call('online', { token: s.token });
+      if (r && r.ok) { onLast = r; paintOnline(); }
+    } catch (e) { /* 沒網路：下次再試 */ } finally { onBusy = false; }
+  }
+  function paintOnline() {
+    const box = $('#online'), r = onLast; if (!box || !r) return;
+    const me = (AUTH.get() || {}).me || {}, list = r.list || [];
+    const ago = (t) => { const s = Math.max(0, Math.round((r.now - t) / 1000)); return s < 30 ? '剛剛' : s < 60 ? `${s} 秒前` : `${Math.round(s / 60)} 分鐘前`; };
+    const people = [...new Set(list.map((x) => x.n))];
+    const rows = list.map((x) => `<div class="on-r"><span class="on-av">${esc([...x.n][0] || '?')}</span>
+        <span class="on-n"><b>${esc(x.n)}${x.n === me.name ? '<em>你</em>' : ''}${x.role === 'admin' ? '<em class="ad">管理者</em>' : ''}</b><small>${esc(x.d || '')}</small></span>
+        <span class="on-m">${ON_IC[x.m] || '📄'} ${esc(onName(x.m))}</span><span class="on-t">${ago(x.at)}</span></div>`).join('');
+    const h = `<div class="on-h"><span class="on-dot"></span><b>目前在線上</b><span class="on-c">${people.length} 人・${list.length} 台裝置</span><small>畫面開著的才算；每 15 秒更新</small></div>
+      ${list.length ? `<div class="on-l">${rows}</div>` : '<p class="note">現在沒有人開著系統。</p>'}`;
+    if (h !== onHtml) { box.innerHTML = h; onHtml = h; }
+    box.hidden = false;
+  }
+  setInterval(pollOnline, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pollOnline(); });
+  setTimeout(pollOnline, 2500);
   // ------------------------------------------------------------------ 背景同步
   // 有權限、有開雲端同步的系統，放在看不到的小框架裡執行：它們會自己跟雲端同步（冰箱、菜品每 15 秒，備料每 10 秒），
   // 存到這台裝置；首頁每 10 秒看資料有沒有變，有變就更新數字。別台（例如管理者）改了資料，不用重新打開就會出現。

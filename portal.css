@@ -364,3 +364,24 @@ html:not(.kf-light) .sxi.m { color: #7dd3fc; } html:not(.kf-light) .sxi.f { colo
 /* 盤點系統：首頁卡片的進度條 */
 .stk-bar { height: 8px; border-radius: 99px; background: rgba(148, 163, 184, .18); overflow: hidden; margin: 10px 0 2px; }
 .stk-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ea580c, #fbbf24); border-radius: 99px; }
+
+/* 誰在線上（管理者） */
+.online { max-width: 1680px; margin: 0 auto 18px; padding: 14px 18px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); }
+html:not(.kf-light) .online { border-color: rgba(255, 255, 255, .06); box-shadow: 0 10px 30px rgba(0, 0, 0, .3); }
+.on-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.on-h b { font-size: 15px; }
+.on-h small { color: var(--muted); font-size: 12px; margin-left: auto; }
+.on-c { font-size: 13px; color: var(--ok); font-weight: 700; }
+.on-dot { width: 10px; height: 10px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 0 rgba(34, 197, 94, .6); animation: onpulse 2s infinite; }
+@keyframes onpulse { 0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, .55); } 70% { box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); } 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); } }
+.on-l { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 8px; margin-top: 10px; }
+.on-r { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.on-av { grid-row: 1 / span 2; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #fff; background: linear-gradient(135deg, #16a34a, #22c55e); }
+.on-n { min-width: 0; }
+.on-n b { display: flex; align-items: center; gap: 5px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.on-n em { font-style: normal; font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 99px; background: rgba(34, 197, 94, .15); color: var(--ok); }
+.on-n em.ad { background: rgba(59, 130, 246, .15); color: #60a5fa; }
+.on-n small { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.on-m { grid-column: 2; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.on-t { grid-column: 3; grid-row: 1 / span 2; font-size: 12px; color: var(--muted); white-space: nowrap; }
+@media (max-width: 560px) { .on-h small { margin-left: 0; width: 100%; } }
