@@ -212,9 +212,12 @@
   window.KitchenUpdate = Update;
   // ------------------------------------------------------------------ 電腦版 exe 自動更新（exe 下載並驗證好新版後呼叫）
   // 倒數幾秒後先存好資料，再由 exe 換成新版並重新啟動；正在打字、開著視窗時會等你用完
+  // kind === 'site'：只有網頁內容改版，exe 已換好新版網頁，存好資料後重新整理畫面就好，不用重開程式
   let updBox = null;
-  window.__kfUpdate = (ver, notes, secs) => {
+  window.__kfUpdate = (ver, notes, secs, kind) => {
     if (updBox) return;
+    const site = kind === 'site';
+    const verb = site ? '自動套用新版（不用重開）' : '自動重新啟動';
     let left = Math.max(5, +secs || 30), snooze = false;
     updBox = document.createElement('div');
     updBox.style.cssText = 'position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99999;background:#0f172a;color:#fff;border:1px solid #334155;padding:12px 14px;border-radius:14px;font:14px system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:92vw';
@@ -232,16 +235,22 @@
       await new Promise((r) => setTimeout(r, 500));
       let r = 'no api';
       try { r = await window.pywebview.api.apply_update(); } catch (e) { r = String(e); }
+      if (r === 'reload') {
+        try { sessionStorage.setItem('kf-updated', String(ver)); } catch (e) { /* */ }
+        try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await Promise.race([reg.update(), new Promise((res) => setTimeout(res, 3000))]); } catch (e) { /* */ }
+        location.reload();
+        return;
+      }
       if (r !== true) { t.textContent = '更新失敗：' + r; updBox.querySelectorAll('button').forEach((b) => { b.disabled = false; }); }
     };
     const iv = setInterval(() => {
       if (snooze) return;
       if (inUse() || document.hidden) { t.textContent = '等你用完目前的畫面後自動更新（資料會先存好）'; return; }
       left--;
-      t.textContent = left + ' 秒後自動重新啟動，資料會先存好';
+      t.textContent = left + ' 秒後' + verb + '，資料會先存好';
       if (left <= 0) go();
     }, 1000);
-    t.textContent = left + ' 秒後自動重新啟動，資料會先存好';
+    t.textContent = left + ' 秒後' + verb + '，資料會先存好';
     updBox.addEventListener('click', (e) => {
       const b = e.target.closest('[data-u]'); if (!b) return;
       if (b.dataset.u === 'now') go();
@@ -249,6 +258,15 @@
     });
   };
   window.__kfUpdated = (ver) => note('✓ 已自動更新到 v' + String(ver).replace(/[<>&]/g, ''), 6000);
+  // 網頁熱更新重新整理後：提示已更新
+  try {
+    const hv = sessionStorage.getItem('kf-updated');
+    if (hv) {
+      sessionStorage.removeItem('kf-updated');
+      const show = () => window.__kfUpdated(hv);
+      if (document.body) setTimeout(show, 800); else document.addEventListener('DOMContentLoaded', () => setTimeout(show, 800));
+    }
+  } catch (e) { /* */ }
 
   window.KitchenAuth = { get on() { return !!url; }, url, MODS, get, set, clear, can, isAdmin, call, dev, check, watch, applyCloud, brand, cardName, applyBrand, loadBrand, watchBrand, DEF_BRAND };
 })();

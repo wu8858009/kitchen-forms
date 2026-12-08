@@ -1,8 +1,12 @@
 {
-  "version": "1.43.3",
-  "notes": "碧潭水電瓦斯抄表 v5.06：會計報表、成哥報表等列印／存 PDF 改成 A4 滿版，一頁印完",
+  "version": "1.43.4",
+  "notes": "電腦版自動更新改進：之後只改網頁內容的新版會在背景下載，存好資料後自動重新整理畫面套用，不用重開程式（這次是最後一次需要重開）",
   "date": "2026-12-08",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.3/KitchenForms-1.43.3.exe",
-  "sha256": "06a896dc449771999fc10585bdd45052b3e08ea8d09f2150fa76ca1e2d914cec",
-  "size": 27543667
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.4/KitchenForms-1.43.4.exe",
+  "sha256": "cfa451ec8ed418ef077f320c02da0a7dce5addd610451d2172252db518d0a314",
+  "size": 27547700,
+  "core": "91006bf2726eecba",
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.4/KitchenForms-site-1.43.4.zip",
+  "siteSha256": "3eb96f0ce799653770aaa85873ae2338a67ef778e3ff1530442877fcbfb02384",
+  "siteSize": 6791099
 }
