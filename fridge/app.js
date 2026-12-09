@@ -1,7 +1,7 @@
 /* 冰箱溫度記錄表系統 — 每日溫度記錄、超溫處置、月報表、趨勢圖（PWA 與桌面版共用） */
 (() => {
   'use strict';
-  const VERSION = '1.7.0';
+  const VERSION = '1.7.1';
   const DESK = new URLSearchParams(location.search).has('desktop');
 
   // ------------------------------------------------------------------ 工具
@@ -880,6 +880,25 @@
     晚: 'Tối', 晚上: 'Tối', 晚班: 'Ca tối', 傍晚: 'Chiều tối', 夜: 'Đêm', 夜班: 'Ca đêm', 宵夜: 'Khuya',
     開店: 'Mở cửa', 開店前: 'Trước khi mở cửa', 打烊: 'Đóng cửa', 打烊前: 'Trước khi đóng cửa', 關店: 'Đóng cửa', 收班: 'Hết ca',
   };
+  // 設備／區域名稱常見用詞（長的先比對）；翻完還有中文就不顯示，避免半翻譯
+  const NAME_VI = Object.entries({
+    雙開冷藏: 'mát 2 cánh', 雙開冷凍: 'đông 2 cánh', 冷凍冰箱: 'Tủ đông', 冷藏冰箱: 'Tủ mát', 冷凍櫃: 'Tủ đông', 冷藏櫃: 'Tủ mát',
+    工作台冰箱: 'Tủ bàn', 工作台: 'Tủ bàn', 展示櫃: 'Tủ trưng bày', 冰淇淋櫃: 'Tủ kem', 製冰機: 'Máy làm đá', 冰箱: 'Tủ lạnh', 冰櫃: 'Tủ đông',
+    冷凍庫: 'Kho đông', 冷藏庫: 'Kho mát', 保溫箱: 'Tủ giữ nóng', 保溫櫃: 'Tủ giữ nóng',
+    單門: '1 cửa', 雙門: '2 cửa', 二門: '2 cửa', 三門: '3 cửa', 四門: '4 cửa', 五門: '5 cửa', 六門: '6 cửa', 八門: '8 cửa', 雙開: '2 cánh',
+    肉區: 'Khu thịt', 炸區: 'Khu chiên', 海鮮區: 'Khu hải sản', 蔬菜區: 'Khu rau', 菜區: 'Khu rau', 備料區: 'Khu sơ chế', 冷台: 'Bàn lạnh', 煎台: 'Bếp chiên',
+    爐台: 'Bếp nấu', 吧台: 'Quầy bar', 飲料: 'Đồ uống', 甜點: 'Tráng miệng', 外場: 'Khu ngoài', 內場: 'Khu trong', 廚房: 'Nhà bếp',
+    車前: 'Phía trước', 車後: 'Phía sau', 前場: 'Khu trước', 後場: 'Khu sau', 冷藏: 'mát', 冷凍: 'đông', 熱藏: 'giữ nóng', 保溫: 'giữ nóng',
+  }).sort((a, b) => b[0].length - a[0].length);
+  function nameVi(s) {
+    s = String(s || '').trim();
+    if (!/[㐀-鿿]/.test(s)) return '';
+    let v = s.replace(/（/g, ' (').replace(/）/g, ') ').replace(/[、，]/g, ', ').replace(/／/g, ' / ');
+    for (const [zh, vi] of NAME_VI) v = v.split(zh).join(` ${vi} `);
+    if (/[㐀-鿿]/.test(v)) return '';
+    v = v.replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').replace(/\s+,/g, ',').trim();
+    return esc(v.charAt(0).toUpperCase() + v.slice(1));
+  }
   const viB = (t) => `<span class="vi">${t}</span>`; // 下方一行
   const viI = (t) => `<span class="vi-i">${t}</span>`; // 旁邊小字
   const slotVi = (s) => { const v = SLOT_VI[String(s.name || '').trim()]; return v ? viB(v) : ''; };
@@ -901,7 +920,7 @@
       <header class="sh-head">
         <h2>${esc(name)}${name ? ' ' : ''}冰箱溫度記錄表</h2>
         <p class="sh-vi">${VI.title}</p>
-        <div class="sh-info"><span>設備${viI(VI.dev)}：<b>${esc(f.name)}</b>（${typeName(f)}${viI(typeVi(f))}）</span><span>標準溫度${viI(VI.std)}：<b>${esc(rangeText(f))}</b>${rv ? viI(rv) : ''}</span><span>${ymVi(y, m)}</span></div>
+        <div class="sh-info"><span>設備${viI(VI.dev)}：<b>${esc(f.name)}</b>${nameVi(f.name) ? viI(nameVi(f.name)) : ''}（${typeName(f)}${viI(typeVi(f))}）</span><span>標準溫度${viI(VI.std)}：<b>${esc(rangeText(f))}</b>${rv ? viI(rv) : ''}</span><span>${ymVi(y, m)}</span></div>
       </header>
       <table class="sh-tbl">
         <thead>
@@ -942,11 +961,11 @@
       <header class="sh-head">
         <h2>${esc(name)}${name ? ' ' : ''}冰箱溫度記錄表</h2>
         <p class="sh-vi">${VI.title}</p>
-        <div class="sh-info"><span>區域${viI(VI.area)}：<b>${esc(G.area)}</b>（${G.Ss.length} 台${viI(`${G.Ss.length} ${VI.unit}`)}）</span><span>${ymVi(y, m)}</span></div>
+        <div class="sh-info"><span>區域${viI(VI.area)}：<b>${esc(G.area)}</b>${nameVi(G.area) ? viI(nameVi(G.area)) : ''}（${G.Ss.length} 台${viI(`${G.Ss.length} ${VI.unit}`)}）</span><span>${ymVi(y, m)}</span></div>
       </header>
       <table class="sh-tbl${dense}">
         <thead>
-          <tr><th rowspan="2" class="c">日期${viB(VI.date)}</th><th rowspan="2" class="c">星期${viB(VI.wd)}</th>${G.Ss.map((S) => `<th colspan="${M.slots.length}" class="c">${esc(S.f.name)}</th>`).join('')}<th colspan="${M.slots.length}" class="c">記錄人${viB(VI.by)}</th></tr>
+          <tr><th rowspan="2" class="c">日期${viB(VI.date)}</th><th rowspan="2" class="c">星期${viB(VI.wd)}</th>${G.Ss.map((S) => `<th colspan="${M.slots.length}" class="c">${esc(S.f.name)}${nameVi(S.f.name) ? viB(nameVi(S.f.name)) : ''}</th>`).join('')}<th colspan="${M.slots.length}" class="c">記錄人${viB(VI.by)}</th></tr>
           <tr>${G.Ss.map(() => M.slots.map((s) => `<th class="c">${esc(s.name)}${slotVi(s)}</th>`).join('')).join('')}${M.slots.map((s) => `<th class="c">${esc(s.name)}${slotVi(s)}</th>`).join('')}</tr>
         </thead>
         <tbody>${G.rows.map((r, i) => {
