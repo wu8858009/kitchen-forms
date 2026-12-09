@@ -104,6 +104,10 @@ def build(out: Path = ROOT / "site") -> Path:
             if a not in html:
                 sys.exit("找不到水電瓦斯抄表的 LS_CLOUD_TOKEN")
             html = html.replace(a, 'const LS_CLOUD_TOKEN = "kitchenforms_energy_token";', 1)
+            # 電腦版程式沒有新視窗：報表（會計／成哥／抄錄總表）改成產生 PDF 後用預設程式開啟
+            tag = '<script src="../energy-pdf.js?v=1"></script>'
+            if tag not in html:
+                html = html.replace("</head>", f"{tag}\n</head>", 1)
         if UI_TAG not in html:
             html = html.replace("<head>", f"<head>\n{UI_TAG}", 1)
         if name in SHIM_MODS and DESK_SHIM not in html:

@@ -603,6 +603,24 @@ class Api:
         except Exception as e:  # noqa: BLE001
             return {"error": f"{type(e).__name__}: {e}"}
 
+    def open_pdf(self, b64, filename):
+        """碧潭抄表的報表：存成暫存的 PDF，再用預設的 PDF 程式開啟（可在裡面列印或另存）"""
+        name = "".join(c for c in os.path.basename(str(filename or "報表.pdf")) if c not in '<>:"/\\|?*') or "報表.pdf"
+        if not name.lower().endswith(".pdf"):
+            name += ".pdf"
+        out = os.environ.get("KITCHEN_EXPORT_DIR")  # 自我測試：存到指定資料夾、不開啟
+        folder = Path(out) if out else Path(os.environ.get("TEMP") or OWN_DIR) / "KitchenForms報表"
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder / name
+        try:
+            target.write_bytes(base64.b64decode(b64))
+        except PermissionError:  # 同名的 PDF 正開著：換個檔名
+            target = folder / f"{target.stem}_{dt.datetime.now():%H%M%S}.pdf"
+            target.write_bytes(base64.b64decode(b64))
+        if not out:
+            os.startfile(str(target))
+        return str(target)
+
     def export_image(self, data_url, filename):
         """SOP：把標籤或照片存成圖片檔（PNG 或 JPG）"""
         jpg = data_url.startswith("data:image/jpeg")
