@@ -1,12 +1,12 @@
 {
-  "version": "1.43.5",
-  "notes": "碧潭水電瓦斯抄表 v5.07：手機、平板、電腦排版調整（電腦視窗欄數跟著寬度、平板橫放三欄、趨勢圖放寬、手機橫放精簡）",
-  "date": "2026-12-08",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.5/KitchenForms-1.43.5.exe",
-  "sha256": "3d360bcd1a1e9ce1b07f54f96437b91ea906f8aef4adb29ab2298e8cb664412b",
-  "size": 27547747,
-  "core": "91006bf2726eecba",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.5/KitchenForms-site-1.43.5.zip",
-  "siteSha256": "5050c36174f09c1c8cd0a5f2fc3810989a56aa8677ea1d5928940074af0bc8b0",
-  "siteSize": 6791542
+  "version": "1.43.6",
+  "notes": "電腦版：碧潭水電瓦斯抄表的會計報表、成哥報表、列印/PDF 按了沒反應的問題已修正，改成產生 A4 滿版 PDF 並自動開啟",
+  "date": "2026-12-09",
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.6/KitchenForms-1.43.6.exe",
+  "sha256": "029bc1a42ddb8abd99097202a55c1cbc95fe957a4d1f21073e86c6577a9cef37",
+  "size": 27552138,
+  "core": "faa3c131a51ecdcc",
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.6/KitchenForms-site-1.43.6.zip",
+  "siteSha256": "a4a0fd782f473168adb8c735957834b72e7cfc1eda69b9b5368a3a44b21d2fa8",
+  "siteSize": 6794656
 }
