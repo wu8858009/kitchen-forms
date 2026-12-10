@@ -206,6 +206,27 @@
       location.replace(home);
     });
   }
+  if (mod === 'skpro') skproFit();
+  // 新光保全（手機版 App 排版）：從廚房 App 打開時，iPhone 會把畫面畫到狀態列底下，回報的高度卻少了一截
+  // → 標題列讓出狀態列的高度；高度改用「固定定位、上下貼齊」量到的實際可用高度（只在比原本量的大、且不超過螢幕時才用）
+  function skproFit() {
+    const css = document.createElement('style');
+    css.textContent = 'body.mob-mode .header{height:calc(56px + env(safe-area-inset-top))!important;padding-top:env(safe-area-inset-top)!important}';
+    document.head.appendChild(css);
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;top:0;bottom:0;left:0;width:0;visibility:hidden;pointer-events:none';
+    document.body.append(probe);
+    const fit = () => {
+      const a = document.activeElement;
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && window.visualViewport && visualViewport.height < innerHeight * 0.8) return; // 鍵盤開著不量
+      const h = Math.round(probe.getBoundingClientRect().height);
+      if (h > innerHeight + 1 && h <= Math.max(screen.width, screen.height) + 1) document.documentElement.style.setProperty('--app-h', h + 'px');
+    };
+    fit(); setTimeout(fit, 400); setTimeout(fit, 1500);
+    addEventListener('resize', fit); addEventListener('pageshow', fit);
+    addEventListener('orientationchange', () => setTimeout(fit, 350));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(fit, 150); });
+  }
   if (mod === 'attend') {
     const A = window.KitchenAuth, s = A && A.get && A.get();
     if (A && (!A.on || (A.isAdmin() && A.can('contacts') && s && s.token))) setTimeout(() => {
