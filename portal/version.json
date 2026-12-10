@@ -1,12 +1,12 @@
 {
-  "version": "1.44.0",
-  "notes": "首頁加入「新光保全管理系統」（緊急聯絡人、店號聯絡人、保全卡號、鑰匙管理、店號資料、防護設計圖），管理者可在人員與權限勾選「新光保全」",
+  "version": "1.44.1",
+  "notes": "新光保全：iPhone 主畫面 App 底部導覽列浮起來、下面空一塊的問題已修正（新光保全頁面不再套首頁的字體縮放）",
   "date": "2026-12-10",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.44.0/KitchenForms-1.44.0.exe",
-  "sha256": "d020738f7b8e4fd2a081e905224d6179720cc212770aeb79d34e2ab9f799ce20",
-  "size": 27763220,
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.44.1/KitchenForms-1.44.1.exe",
+  "sha256": "d2a41d02b9f7bde90129a706cb75224658ba3c941b3fab9a777a6d7e8d5ab323",
+  "size": 27766512,
   "core": "faa3c131a51ecdcc",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.44.0/KitchenForms-site-1.44.0.zip",
-  "siteSha256": "36e36b10e7cf071c8fa99c998f240967b68e4a0b0119978ad4de0b4ac49a6ca1",
-  "siteSize": 7012628
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.44.1/KitchenForms-site-1.44.1.zip",
+  "siteSha256": "5d4135e16e5f08891a06eecdaa119da14afc35c266ddd0b287aa91c103466693",
+  "siteSize": 7012625
 }
