@@ -1,12 +1,12 @@
 {
-  "version": "1.43.6",
-  "notes": "電腦版：碧潭水電瓦斯抄表的會計報表、成哥報表、列印/PDF 按了沒反應的問題已修正，改成產生 A4 滿版 PDF 並自動開啟",
-  "date": "2026-12-09",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.6/KitchenForms-1.43.6.exe",
-  "sha256": "029bc1a42ddb8abd99097202a55c1cbc95fe957a4d1f21073e86c6577a9cef37",
-  "size": 27552138,
+  "version": "1.43.7",
+  "notes": "盤點系統：品項頁籤加入搜尋，可用品名、品號、規格、單位、分區快速找到品項",
+  "date": "2026-12-10",
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.7/KitchenForms-1.43.7.exe",
+  "sha256": "20bb30b82113aeb8b643a897f76bf51f1179f2dcabaf4976b0de0e306126a320",
+  "size": 27552489,
   "core": "faa3c131a51ecdcc",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.6/KitchenForms-site-1.43.6.zip",
-  "siteSha256": "a4a0fd782f473168adb8c735957834b72e7cfc1eda69b9b5368a3a44b21d2fa8",
-  "siteSize": 6794656
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.7/KitchenForms-site-1.43.7.zip",
+  "siteSha256": "57655e67e8c334b12b556edc15e686c2165a404e165144f2194d90a28b57a794",
+  "siteSize": 6796180
 }
