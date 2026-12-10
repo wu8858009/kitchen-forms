@@ -1,7 +1,7 @@
 /* 統編紀錄系統 — 網頁版與桌面版共用（桌面版網址帶 ?desktop=1，資料改存 %APPDATA%\TaxIdRecord） */
 (function () {
   'use strict';
-  const VERSION = '1.4.1';
+  const VERSION = '1.5.0';
   const T = window.TaxId;
   const LS_KEY = 'taxid.db';
   const DESKTOP = new URLSearchParams(location.search).has('desktop');
@@ -1214,16 +1214,16 @@
     const a = document.activeElement;
     return !!document.querySelector('.modal') || (a && a.matches && a.matches('textarea, input:not(#q), select')) || now() - lastInput < 20000;
   }
-  function offerUpdate(v, notes, doIt) {
+  function offerUpdate(v, notes, doIt, kind) {
     if (Upd.pending || now() < Upd.snooze) return;
-    Upd.pending = { v, doIt };
+    Upd.pending = { v, doIt, kind };
     let left = 10;
     const el = $('#upd');
     el.hidden = false;
     const draw = () => {
       const wait = busyNow();
       el.innerHTML = `<span class="ui">🔄</span><span class="ut"><b>新版本 v${esc(v)} 已準備好</b>${notes ? `<small>${esc(notes)}</small>` : ''}
-        <small>${wait ? '等你完成目前的操作後自動' : `${left} 秒後自動`}${DESKTOP ? '重新啟動' : '重新載入'}，資料會先儲存</small></span>
+        <small>${wait ? '等你完成目前的操作後自動' : `${left} 秒後自動`}${DESKTOP && kind !== 'site' ? '重新啟動' : '重新載入'}，資料會先儲存</small></span>
         <button class="btn sm primary" data-u="now">立即更新</button><button class="btn sm" data-u="later">稍後</button>`;
       return wait;
     };
@@ -1262,11 +1262,15 @@
     } catch (e) { /* 離線就下次再查 */ }
   }
   // 桌面版：exe 下載並驗證好新版後呼叫這裡；確認後由 exe 換檔並重新啟動
-  window.__taxidUpdate = (v, notes) => offerUpdate(v, notes, async () => {
+  // kind＝'site'：只有網頁改版，exe 換好網頁資料夾後重新整理畫面就好，不用重開程式
+  window.__taxidUpdate = (v, notes, kind) => offerUpdate(v, notes, async () => {
     const a = await api();
     const r = a ? await a.apply_update() : '找不到桌面介面';
+    if (r === 'reload') { try { sessionStorage.setItem('justUpdated', v); } catch (e) { /* */ } location.reload(); return; }
     if (r !== true) throw new Error(r);
-  });
+  }, kind);
+  // 網頁熱更新完重新整理後：提示已更新
+  setTimeout(() => { let v = ''; try { v = sessionStorage.getItem('justUpdated') || ''; sessionStorage.removeItem('justUpdated'); } catch (e) { /* */ } if (v) toast(`✓ 已自動更新到 v${v}（不用重開）`, 'ok'); }, 1500);
 
   /* ---------- 事件 ---------- */
   const itemOf = (el) => { const a = el.closest('[data-id]'); return a && db.items.find((x) => x.id === a.dataset.id); };

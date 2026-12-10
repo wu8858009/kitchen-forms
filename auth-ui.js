@@ -5,8 +5,8 @@
   const $ = (s, r = document) => r.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ROLE = { admin: '管理者', staff: '員工' };
-  const ICON = { fridge: '🌡️', prep: '📋', dish: '🍱', meal: '🍚', sop: '📖', equip: '🔧', energy: '⚡', taxid: '🏢', mileage: '🚗', pay: '💰', contacts: '📇', journal: '📓', attend: '⏰', stock: '📦' };
-  const SHORT = { fridge: '冰箱', prep: '備料', dish: '菜品', meal: '員工餐', sop: 'SOP食譜', equip: '設備管家', energy: '水電瓦斯', taxid: '統編', mileage: '油資', pay: '薪資班表', contacts: '通訊錄', journal: '工作週誌', attend: '出勤管理', stock: '盤點' };
+  const ICON = { fridge: '🌡️', prep: '📋', dish: '🍱', meal: '🍚', sop: '📖', equip: '🔧', energy: '⚡', taxid: '🏢', mileage: '🚗', pay: '💰', contacts: '📇', journal: '📓', attend: '⏰', stock: '📦', skpro: '🛡️' };
+  const SHORT = { fridge: '冰箱', prep: '備料', dish: '菜品', meal: '員工餐', sop: 'SOP食譜', equip: '設備管家', energy: '水電瓦斯', taxid: '統編', mileage: '油資', pay: '薪資班表', contacts: '通訊錄', journal: '工作週誌', attend: '出勤管理', stock: '盤點', skpro: '新光保全' };
   let onChange = () => {};
   function toast(msg, ms = 2600) {
     const t = $('#toast'); t.textContent = msg; t.hidden = false;

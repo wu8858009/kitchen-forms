@@ -1,7 +1,7 @@
 ﻿/* 廚房專用表格系統 — 首頁儀表板：冰箱溫度、備料交接、菜品銷售、員工餐四個系統的入口與今日重點 */
 (() => {
   'use strict';
-  const VERSION = '1.43.7';
+  const VERSION = '1.44.0';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const Q = DESK ? '?desktop=1' : '';
   const $ = (s, r = document) => r.querySelector(s);
@@ -550,8 +550,14 @@
       `<a class="btn" href="stock/index.html${Q}#/count" data-mod="stock">開始盤點</a><a class="btn sub" href="stock/index.html${Q}#/hist" data-mod="stock">🗂 紀錄</a>`);
   }
 
+  function skproCard() {
+    const body = '<p class="note">新光保全：緊急聯絡人、店號聯絡人一覽、保全卡號、鑰匙管理、客戶店號資料、防護設計圖。資料在 Google 試算表，手機、電腦同一份（跟原本的新光保全管理系統網站同一份資料，用它自己的帳號登入）。</p>';
+    return card('skpro', '🛡️', '新光保全管理系統', '通訊錄・保全卡號・鑰匙管理・店號資料', body,
+      `<a class="btn" href="skpro/index.html${Q}" data-mod="skpro">開啟</a>`);
+  }
+
   // 預設名稱給「修改軟體與系統名稱」視窗用；管理者改過就顯示改過的名稱
-  const CARD_DEF = window.KitchenCardDefaults = { fridge: '冰箱溫度記錄表', prep: '備料交接日誌', dish: '菜品銷售紀錄', meal: '員工餐金額總計', sop: '廚房 SOP 食譜', equip: '設備管家', energy: '碧潭水電瓦斯抄表', taxid: '統編紀錄系統', mileage: '公里及油資紀錄系統', pay: '薪資與班表', contacts: '企業通訊錄', journal: '工作週誌', attend: '出勤管理系統', stock: '盤點系統' };
+  const CARD_DEF = window.KitchenCardDefaults = { fridge: '冰箱溫度記錄表', prep: '備料交接日誌', dish: '菜品銷售紀錄', meal: '員工餐金額總計', sop: '廚房 SOP 食譜', equip: '設備管家', energy: '碧潭水電瓦斯抄表', taxid: '統編紀錄系統', mileage: '公里及油資紀錄系統', pay: '薪資與班表', contacts: '企業通訊錄', journal: '工作週誌', attend: '出勤管理系統', stock: '盤點系統', skpro: '新光保全管理系統' };
   function card(cls, ic, title, sub, body, foot) {
     title = esc(AUTH.cardName(cls, CARD_DEF[cls] || title));
     return `<article class="card ${cls}" data-mod="${cls}"><div class="card-h"><div class="ic">${ic}</div><h2>${title}<small>${sub}</small></h2><button class="drag" type="button" aria-label="拖曳調整順序" title="按住拖曳，調整卡片順序">⠿</button></div>
@@ -582,7 +588,7 @@
   });
   AUTH.watchBrand();
   // ------------------------------------------------------------------ 誰在線上（管理者看得到）：每個人開著哪一套系統、用哪台裝置
-  const ON_IC = { home: '🏠', fridge: '🌡️', prep: '📋', dish: '🍱', meal: '🍚', sop: '📖', equip: '🔧', energy: '⚡', taxid: '🏢', mileage: '🚗', pay: '💰', contacts: '📇', journal: '📓', attend: '⏰', stock: '📦' };
+  const ON_IC = { home: '🏠', fridge: '🌡️', prep: '📋', dish: '🍱', meal: '🍚', sop: '📖', equip: '🔧', energy: '⚡', taxid: '🏢', mileage: '🚗', pay: '💰', contacts: '📇', journal: '📓', attend: '⏰', stock: '📦', skpro: '🛡️' };
   const onName = (m) => (m === 'home' ? '首頁' : AUTH.cardName(m, CARD_DEF[m] || m));
   let onHtml = '', onBusy = false, onLast = null;
   async function pollOnline() {
@@ -770,7 +776,7 @@
     if (DESK && bn !== lastTitle) { lastTitle = bn; api().then((a) => a && a.set_title && a.set_title(bn)).catch(() => {}); }
     if ($('#shop').textContent !== shopT) $('#shop').textContent = shopT;
     // 只顯示這個人有權限的系統
-    const cards = [['fridge', () => fridgeCard(fs)], ['prep', () => prepCard(ps)], ['dish', () => dishCard(ds)], ['meal', () => mealCard(ms, mi)], ['sop', () => sopCard(ss)], ['equip', () => equipCard(es)], ['energy', () => energyCard()], ['taxid', () => taxidCard(ts)], ['mileage', () => mileageCard(mis)], ['pay', () => payCard(pys)], ['contacts', () => contactsCard(cts)], ['journal', () => journalCard()], ['attend', () => attendCard()], ['stock', () => stockCard(sks)]].filter(([m]) => AUTH.can(m));
+    const cards = [['fridge', () => fridgeCard(fs)], ['prep', () => prepCard(ps)], ['dish', () => dishCard(ds)], ['meal', () => mealCard(ms, mi)], ['sop', () => sopCard(ss)], ['equip', () => equipCard(es)], ['energy', () => energyCard()], ['taxid', () => taxidCard(ts)], ['mileage', () => mileageCard(mis)], ['pay', () => payCard(pys)], ['contacts', () => contactsCard(cts)], ['journal', () => journalCard()], ['attend', () => attendCard()], ['stock', () => stockCard(sks)], ['skpro', () => skproCard()]].filter(([m]) => AUTH.can(m));
     // 依這台裝置自己排的順序（拖曳卡片右上角的 ⠿）
     const ord = cardOrder(), at = (m, i) => { const k = ord.indexOf(m); return k < 0 ? 100 + i : k; };
     cards.forEach((c, i) => { c[2] = at(c[0], i); }); cards.sort((a, b) => a[2] - b[2]);

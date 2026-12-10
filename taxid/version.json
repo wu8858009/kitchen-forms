@@ -1,8 +1,12 @@
 {
-  "version": "1.4.1",
-  "notes": "手機版修正：iPhone 不再自動放大、搜尋列不被蓋住、大字統編不折行、手機可分享匯出 Excel",
-  "date": "2026-11-27",
-  "exe": "https://github.com/wu8858009/taxid-record/releases/download/v1.4.1/TaxIdRecord-1.4.1.exe",
-  "sha256": "46c0d688dd7d7d4a2b9cbaa11c3332c145a49e320137e5343e59f4afc2a17f36",
-  "size": 20881580
+  "version": "1.5.0",
+  "notes": "電腦版更新更順：只改畫面或功能時，下載新版網頁後重新整理就好，不用重開程式",
+  "date": "2026-12-10",
+  "exe": "https://github.com/wu8858009/taxid-record/releases/download/v1.5.0/TaxIdRecord-1.5.0.exe",
+  "sha256": "7b8364819391b7fcc4e86d71cd8c786f323b67e66c34f5b0be9b419edadc790a",
+  "size": 20885886,
+  "core": "b0174a39e9023be2",
+  "site": "https://github.com/wu8858009/taxid-record/releases/download/v1.5.0/TaxIdRecord-site-1.5.0.zip",
+  "siteSha256": "c928f612f36799713aaab35fd151e72c298fc2e4dbffa2b0bf8df218617f6621",
+  "siteSize": 85044
 }

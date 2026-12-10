@@ -1,12 +1,12 @@
 {
-  "version": "1.43.7",
-  "notes": "盤點系統：品項頁籤加入搜尋，可用品名、品號、規格、單位、分區快速找到品項",
+  "version": "1.44.0",
+  "notes": "首頁加入「新光保全管理系統」（緊急聯絡人、店號聯絡人、保全卡號、鑰匙管理、店號資料、防護設計圖），管理者可在人員與權限勾選「新光保全」",
   "date": "2026-12-10",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.7/KitchenForms-1.43.7.exe",
-  "sha256": "20bb30b82113aeb8b643a897f76bf51f1179f2dcabaf4976b0de0e306126a320",
-  "size": 27552489,
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.44.0/KitchenForms-1.44.0.exe",
+  "sha256": "d020738f7b8e4fd2a081e905224d6179720cc212770aeb79d34e2ab9f799ce20",
+  "size": 27763220,
   "core": "faa3c131a51ecdcc",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.43.7/KitchenForms-site-1.43.7.zip",
-  "siteSha256": "57655e67e8c334b12b556edc15e686c2165a404e165144f2194d90a28b57a794",
-  "siteSize": 6796180
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.44.0/KitchenForms-site-1.44.0.zip",
+  "siteSha256": "36e36b10e7cf071c8fa99c998f240967b68e4a0b0119978ad4de0b4ac49a6ca1",
+  "siteSize": 7012628
 }
