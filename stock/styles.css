@@ -201,8 +201,10 @@ html.kf-light .done-bar { color: #14532d; }
 
 /* PDF 產生用（畫面外排版，html2canvas 截圖） */
 .p-host { position: fixed; left: -10000px; top: 0; background: #fff; z-index: -1; }
-.p-doc { width: 1060px; padding: 4px; background: #fff; color: #111; font: 13px/1.4 "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif; }
-.p-doc.blank { width: 740px; }
+.p-doc { width: 740px; padding: 4px; background: #fff; color: #111; font: 13px/1.4 "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif; }
+/* 寬度決定縮放：橫式 A4 比較寬；直式的盤點表欄位多，排寬一點、字小一點 */
+.p-doc.land { width: 1060px; } .p-doc.blank.land { width: 1000px; }
+.p-doc.port:not(.blank) { width: 860px; font-size: 12px; } .p-doc.port:not(.blank) th, .p-doc.port:not(.blank) td { padding: 3px 4px; }
 .p-doc h1 { font-size: 21px; margin: 0 0 4px; color: #111; }
 .p-doc .p-sub { margin: 0 0 10px; color: #333; font-size: 13.5px; }
 .p-doc table { width: 100%; border-collapse: collapse; }
@@ -215,3 +217,9 @@ html.kf-light .done-bar { color: #14532d; }
 .p-doc.blank td { height: 30px; }
 .p-doc .p-note { margin: 10px 0 0; color: #555; font-size: 12px; }
 .p-doc.blank th:nth-child(n+6) { width: 86px; }
+
+.pdf-os { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.pdf-o { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px; height: auto; }
+.pdf-o small { font-weight: 400; opacity: .8; font-size: 12px; }
+.pdf-ic { display: block; border: 2px solid currentColor; border-radius: 3px; margin-bottom: 4px; }
+.pdf-ic.land { width: 42px; height: 30px; } .pdf-ic.port { width: 30px; height: 42px; }

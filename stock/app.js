@@ -3,7 +3,7 @@
  * 有權限的人都可以盤點（好幾個人同時盤不同品項也不會蓋掉）；品項、分區只有管理者能改。 */
 (() => {
   'use strict';
-  const VERSION = '1.3.0';
+  const VERSION = '1.3.1';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const BGF = /[?&]bg=/.test(location.search);
 
@@ -697,7 +697,7 @@
   }
   // ---- PDF：A4（盤點橫印、空白表直印），分頁不切在列中間，每頁重複表頭、頁碼
   const loadJs = (src) => new Promise((res, rej) => { if ($$('script').some((s) => s.src.endsWith(src.replace('../', '/')))) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('載入失敗：' + src)); document.head.append(s); });
-  function pdfHtml(d) {
+  function pdfHtml(d, land) {
     const blank = !d, A = d ? items().filter((it) => !it.off || has(cnt(d, it.id))) : active(), pd = d ? prevDate(d) : null, s = d ? sess(d) : {};
     const H = blank ? ['品號', '品名', '規格', '大單位', '小單位', '大單位數量', '小單位數量', '加總'] : ['品號', '品名', '規格', '大單位', '小單位', '大單位數量', '小單位數量', '加總', pd ? `上次 ${dShort(pd)}` : '上次', '差異', '盤點人'];
     let lastG = null, body = '';
@@ -714,18 +714,32 @@
     const now = new Date(), done = d ? A.filter((it) => has(cnt(d, it.id))).length : 0;
     const sub = blank ? '盤點日期：＿＿＿＿＿＿＿＿　　盤點人：＿＿＿＿＿＿＿＿' : `盤點日期 ${esc(dTxt(d))}　｜　${s.done ? `${esc(s.done)} 完成盤點${s.at ? `（${esc(s.at)}）` : ''}` : '進行中'}　｜　已盤 ${done} / ${A.length} 項`;
     const note = blank ? '大單位數量填整數或小數（例如 2.5 包）；不滿一個大單位的零頭寫在小單位數量。' : '加總：有換算的品項換成小單位；沒有換算的分開寫。差異＝這次加總 − 上次加總。灰色＝這次沒有盤到。';
-    return `<div class="p-doc${blank ? ' blank' : ''}"><h1>${esc(title())}　${blank ? '空白盤點表' : '盤點表'}</h1><p class="p-sub">${sub}</p>
+    return `<div class="p-doc${blank ? ' blank' : ''} ${land ? 'land' : 'port'}"><h1>${esc(title())}　${blank ? '空白盤點表' : '盤點表'}</h1><p class="p-sub">${sub}</p>
       <table><thead><tr>${H.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>
       <p class="p-note">${note}　產生時間 ${ymdOf(now)} ${pad(now.getHours())}:${pad(now.getMinutes())}</p></div>`;
   }
-  async function exportPdf(d) {
+  // 列印方向：先問橫式或直式（記住上次的選擇，盤點表和空白表分開記）
+  function pdfAsk(d) {
+    const key = 'stk_pdf_' + (d ? 'cnt' : 'blank'); let cur = ''; try { cur = localStorage.getItem(key) || ''; } catch (e) { /* */ }
+    if (cur !== 'land' && cur !== 'port') cur = d ? 'land' : 'port';
+    const opt = (v, ic, t, sub) => `<button class="btn pdf-o${cur === v ? ' pri' : ''}" data-o="${v}"><span class="pdf-ic ${v}">${ic}</span><b>${t}</b><small>${sub}</small></button>`;
+    const bg = modal(`<h3>📄 ${d ? esc(dTxt(d)) + ' 盤點' : '空白盤點表'} PDF</h3><p class="hint">選擇列印方向（A4）：</p>
+      <div class="pdf-os">${opt('land', '', '橫式', '欄位寬，字比較大一點')}${opt('port', '', '直式', d ? '一頁印比較多列，字小一點' : '一頁印比較多列')}</div>
+      <div class="mf"><button class="btn" data-x="close">取消</button></div>`);
+    bg.addEventListener('click', (e) => {
+      const o = e.target.closest('[data-o]'); if (!o) return;
+      try { localStorage.setItem(key, o.dataset.o); } catch (er) { /* */ }
+      bg.close(); exportPdf(d, o.dataset.o === 'land');
+    });
+  }
+  async function exportPdf(d, land) {
     if (exportPdf.busy) return; exportPdf.busy = true;
     toast('PDF 產生中…', 15000);
-    const host = document.createElement('div'); host.className = 'p-host'; host.innerHTML = pdfHtml(d); document.body.append(host);
+    const host = document.createElement('div'); host.className = 'p-host'; host.innerHTML = pdfHtml(d, land); document.body.append(host);
     try {
       await loadJs('../fridge/vendor/html2canvas.min.js');
       await loadJs('../fridge/vendor/jspdf.umd.min.js');
-      const land = !!d, doc = host.firstElementChild, W = land ? 297 : 210, H = land ? 210 : 297, MG = 10, cw = W - MG * 2, chh = H - MG * 2 - 6;
+      const doc = host.firstElementChild, W = land ? 297 : 210, H = land ? 210 : 297, MG = 10, cw = W - MG * 2, chh = H - MG * 2 - 6;
       const scale = 2, cv = await window.html2canvas(doc, { scale, backgroundColor: '#ffffff', windowWidth: doc.offsetWidth + 40 });
       const px = cv.width / cw, top0 = doc.getBoundingClientRect().top, Y = (v) => Math.round((v - top0) * scale);
       const th = doc.querySelector('thead').getBoundingClientRect(), hy0 = Y(th.top), hy1 = Y(th.bottom);
@@ -754,7 +768,7 @@
   function openExport() {
     const d = view.d;
     const bg = modal(`<h3>⬇ 匯出 ${esc(dTxt(d))} 盤點</h3>
-      <p class="hint">Excel、PDF 都跟紙本盤點表一樣的欄位（品號、品名、規格、大單位、小單位），加上這次數量、加總、上次加總與差異；A4 橫印，每頁都有表頭。PDF 可以直接列印或傳給別人。</p>
+      <p class="hint">Excel、PDF 都跟紙本盤點表一樣的欄位（品號、品名、規格、大單位、小單位），加上這次數量、加總、上次加總與差異；A4 橫印，每頁都有表頭。PDF 可以選橫式或直式，直接列印或傳給別人。</p>
       <div class="mf" style="justify-content:flex-start"><button class="btn pri" data-x="x1">📊 這次盤點（Excel）</button><button class="btn pri" data-x="f1">📄 這次盤點（PDF）</button>${DESK ? '' : '<button class="btn" data-x="p1">🖨 列印這次盤點</button>'}</div>
       <div class="mf" style="justify-content:flex-start;margin-top:8px"><button class="btn" data-x="x0">📊 空白盤點表（Excel）</button><button class="btn" data-x="f0">📄 空白盤點表（PDF）</button></div>
       <div class="mf"><button class="btn" data-x="close">關閉</button></div>`);
@@ -762,8 +776,8 @@
       const x = e.target.closest('[data-x]'); if (!x || x.dataset.x === 'close') return;
       if (x.dataset.x === 'x1') exportXlsx(d);
       if (x.dataset.x === 'x0') exportXlsx(null);
-      if (x.dataset.x === 'f1') exportPdf(d);
-      if (x.dataset.x === 'f0') exportPdf(null);
+      if (x.dataset.x === 'f1') { bg.close(); pdfAsk(d); }
+      if (x.dataset.x === 'f0') { bg.close(); pdfAsk(null); }
       if (x.dataset.x === 'p1') { bg.close(); printSheet(d); }
     });
   }
@@ -792,8 +806,8 @@
     if (a === 'open') go('count', x.dataset.d);
     if (a === 'xlsx') exportXlsx(x.dataset.d);
     if (a === 'blank') exportXlsx(null);
-    if (a === 'pdf') exportPdf(x.dataset.d);
-    if (a === 'pdf-blank') exportPdf(null);
+    if (a === 'pdf') pdfAsk(x.dataset.d);
+    if (a === 'pdf-blank') pdfAsk(null);
     if (a === 'print-blank') printSheet(null);
     if (a === 'del') {
       const d = x.dataset.d;
