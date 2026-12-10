@@ -3,7 +3,7 @@
  * 有權限的人都可以盤點（好幾個人同時盤不同品項也不會蓋掉）；品項、分區只有管理者能改。 */
 (() => {
   'use strict';
-  const VERSION = '1.2.1';
+  const VERSION = '1.2.2';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const BGF = /[?&]bg=/.test(location.search);
 
@@ -273,7 +273,7 @@
   }
 
   // ------------------------------------------------------------------ 畫面狀態
-  const view = { r: 'count', d: today(), g: '', f: 'all', q: '' };
+  const view = { r: 'count', d: today(), g: '', f: 'all', q: '', iq: '' };
   function readHash() {
     const h = location.hash.replace(/^#\/?/, '').split('/');
     view.r = ['count', 'hist', 'items'].includes(h[0]) ? h[0] : 'count';
@@ -314,7 +314,7 @@
       return;
     }
     if (view.r === 'hist') app.innerHTML = `<div class="wrap"><div class="tools">${tabs}</div>${histHtml()}</div>`;
-    else if (view.r === 'items') app.innerHTML = `<div class="wrap"><div class="tools">${tabs}</div>${itemsHtml()}</div>`;
+    else if (view.r === 'items') { app.innerHTML = `<div class="wrap"><div class="tools">${tabs}</div>${itemsHtml()}</div>`; filterItems(); }
     else { app.innerHTML = `<div class="wrap"><div class="tools">${tabs}${countTools()}</div><div id="list"></div></div>`; paintList(); }
   }
 
@@ -448,6 +448,7 @@
     const all = items(), noCv = all.filter((it) => { const s = shape(it); return s.B && s.S && !cvOf(it); });
     let html = `<div class="hbar"><span class="muted">共 ${all.length} 個品項${all.some((x) => x.off) ? `（${all.filter((x) => x.off).length} 個停用）` : ''}</span><span class="sp"></span>
       <button class="btn pri" data-x="add">＋ 新增品項</button><button class="btn" data-x="import">⬆ 從 Excel 貼上</button><button class="btn" data-x="sort">↕ 排序</button><button class="btn" data-x="conf">⚙️ 名稱與分區</button></div>
+      <div class="search"><input id="iq" type="search" placeholder="搜尋品名、品號、規格、單位…" value="${esc(view.iq)}" autocomplete="off"><button class="clr" data-x="iclr"${view.iq ? '' : ' hidden'} aria-label="清除">✕</button></div>
       <p class="hint">改品項左邊的<b>號碼</b>就能調整順序（例如改成 1 就排到該分區第一個），其他品項自動重新排好；盤點畫面、Excel 都照這個順序。要換分區請點品項修改。</p>`;
     if (noCv.length) html += `<p class="warn">⚠ ${noCv.length} 個品項還沒有「1 大單位 ＝ 幾小單位」的換算（例如：${esc(noCv.slice(0, 4).map((x) => x.n).join('、'))}…），加總會分開寫成「2 桶 + 300 克」。點品項就能填。</p>`;
     let lastG = null, pos = 0;
@@ -456,12 +457,25 @@
       const g = grpOf(it), { bu, su } = shape(it), cv = cvOf(it);
       if (g !== lastG) { html += grpHead(g, all); lastG = g; pos = 0; }
       pos++;
-      html += `<div class="ir${it.off ? ' off' : ''}" data-id="${esc(it.id)}"><input class="ord" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="${pos}" data-pos="${pos}" title="輸入數字調整順序" aria-label="${esc(it.n)} 的順序"><span class="no">${esc(it.no || '')}</span><span class="nm">${esc(it.n)}${it.off ? ' <em>停用</em>' : ''}</span><span class="sp2">${esc(it.sp || '')}</span>
+      html += `<div class="ir${it.off ? ' off' : ''}" data-id="${esc(it.id)}" data-k="${esc(`${it.no || ''} ${it.n} ${it.sp || ''} ${bu || ''} ${su || ''} ${g}`.toLowerCase().replace(/\s+/g, ''))}"><input class="ord" inputmode="numeric" enterkeyhint="done" autocomplete="off" value="${pos}" data-pos="${pos}" title="輸入數字調整順序" aria-label="${esc(it.n)} 的順序"><span class="no">${esc(it.no || '')}</span><span class="nm">${esc(it.n)}${it.off ? ' <em>停用</em>' : ''}</span><span class="sp2">${esc(it.sp || '')}</span>
         <span class="un">${esc(bu || '—')}／${esc(su || '—')}</span><span class="cv">${bu && su && bu !== su ? (cv ? `1${esc(bu)}＝${fmtN(cv)}${esc(su)}` : '<em class="w">未設換算</em>') : ''}</span></div>`;
     });
     // 沒有品項的分區也列出來
     groups().forEach((g) => { if (!all.some((x) => grpOf(x) === g)) html += grpHead(g, all); });
-    return html + '</div>';
+    return html + '</div><p class="empty" id="inone" hidden>找不到符合的品項。</p>';
+  }
+  // 品項搜尋：只把不符合的藏起來（不重畫，打字時不會跳掉）；分區標題跟著顯示符合的數量
+  function filterItems() {
+    const ws = view.iq.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0, head = null, hn = 0;
+    const done = () => { if (head) { head.hidden = ws.length > 0 && !hn; const s = $('small', head); if (s) s.textContent = ws.length ? `${hn} / ${head.dataset.n} 項` : `${head.dataset.n} 項`; } };
+    $$('.itl > *').forEach((el) => {
+      if (el.classList.contains('grp')) { done(); head = el; hn = 0; if (!el.dataset.n) el.dataset.n = parseInt($('small', el).textContent, 10) || 0; return; }
+      const ok = ws.every((w) => el.dataset.k.includes(w));
+      el.hidden = !ok; if (ok) { hn++; shown++; }
+    });
+    done();
+    const no = $('#inone'); if (no) no.hidden = !(ws.length && !shown);
   }
   const grpHead = (g, all) => `<div class="grp" data-g="${esc(g)}">${esc(g)}<small>${all.filter((x) => grpOf(x) === g).length} 項</small></div>`;
   // 依新的順序存回去（改號碼、排序完）：每個分區從 0 開始編號
@@ -711,6 +725,7 @@
     if (a === 'prev') go('count', addDay(view.d, -1));
     if (a === 'next') go('count', addDay(view.d, 1));
     if (a === 'today') go('count', today());
+    if (a === 'iclr') { view.iq = ''; $('#iq').value = ''; x.hidden = true; filterItems(); $('#iq').focus(); }
     if (a === 'clr') { view.q = ''; $('#q').value = ''; x.hidden = true; paintList(); $('#q').focus(); }
     if (a === 'finish') finish();
     if (a === 'reopen') { const s = { ...sess(view.d) }; delete s.done; delete s.at; put('cs:' + view.d, Object.keys(s).length ? s : null); paint(); toast('已重新開啟，可以修改數量'); }
@@ -733,6 +748,7 @@
   document.addEventListener('input', (e) => {
     const t = e.target;
     if (t.closest('.modal-bg')) return;
+    if (t.id === 'iq') { view.iq = t.value; const c = $('[data-x=iclr]'); if (c) c.hidden = !t.value; filterItems(); return; }
     if (t.id === 'q') { view.q = t.value; const c = $('[data-x=clr]'); if (c) c.hidden = !t.value; paintList(); return; }
     if (t.matches('#list input[data-f]')) onQty(t);
   });
@@ -756,7 +772,7 @@
       if (all[i + 1]) { all[i + 1].focus(); all[i + 1].select(); } else t.blur();
       return;
     }
-    if ((e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f')) { const q = $('#q'); if (q) { e.preventDefault(); q.focus(); q.select(); } }
+    if ((e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f')) { const q = $('#q') || $('#iq'); if (q) { e.preventDefault(); q.focus(); q.select(); } }
   });
   // 點進數量格、順序號碼格：裡面有數字就整個反白，直接打新的數字就會取代
   const NUM_INP = '#list input[data-f], .itl .ord';
