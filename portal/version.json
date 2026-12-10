@@ -1,12 +1,12 @@
 {
-  "version": "1.45.0",
-  "notes": "盤點系統：加入 PDF 匯出（這次盤點 A4 橫印、空白盤點表 A4 直印，每頁重複表頭與頁碼）",
+  "version": "1.45.1",
+  "notes": "盤點系統 PDF：可選橫式或直式列印（記住上次的選擇）",
   "date": "2026-12-10",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.45.0/KitchenForms-1.45.0.exe",
-  "sha256": "046b3be42084529393fed0a271e10c69169be611fbf01b6cf7ff8144430db362",
-  "size": 27768959,
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.45.1/KitchenForms-1.45.1.exe",
+  "sha256": "9263e4dbc74b616a9565c4efde778b0d3461dec8714483211b969be7256b7582",
+  "size": 27769664,
   "core": "faa3c131a51ecdcc",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.45.0/KitchenForms-site-1.45.0.zip",
-  "siteSha256": "e3004c497fd624a23949234b33fde8faa7b0ac2a86b48e188ef9f06049a546fe",
-  "siteSize": 7015492
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.45.1/KitchenForms-site-1.45.1.zip",
+  "siteSha256": "2e1bdea611d3c1ea80ecaa72d1e40c5f871c8fe5e8c7f3a298d2079b85e1d7f7",
+  "siteSize": 7016205
 }
