@@ -198,3 +198,20 @@ html.kf-light .itl .ir:hover { background: #faf6f2; }
 html.kf-light .itl em { background: #f1ece7; }
 html.kf-light .warn { color: #92400e; background: #fef3c7; }
 html.kf-light .done-bar { color: #14532d; }
+
+/* PDF 產生用（畫面外排版，html2canvas 截圖） */
+.p-host { position: fixed; left: -10000px; top: 0; background: #fff; z-index: -1; }
+.p-doc { width: 1060px; padding: 4px; background: #fff; color: #111; font: 13px/1.4 "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif; }
+.p-doc.blank { width: 740px; }
+.p-doc h1 { font-size: 21px; margin: 0 0 4px; color: #111; }
+.p-doc .p-sub { margin: 0 0 10px; color: #333; font-size: 13.5px; }
+.p-doc table { width: 100%; border-collapse: collapse; }
+.p-doc th, .p-doc td { border: 1px solid #777; padding: 4px 6px; vertical-align: middle; }
+.p-doc th { background: #fde6d6; font-weight: 700; white-space: nowrap; }
+.p-doc tr.g td { background: #f3f3f3; font-weight: 700; }
+.p-doc td.c { text-align: center; } .p-doc td.r { text-align: right; white-space: nowrap; } .p-doc td.b { font-weight: 700; }
+.p-doc td.up { color: #15803d; } .p-doc td.dn { color: #b91c1c; }
+.p-doc tr.miss td { color: #999; }
+.p-doc.blank td { height: 30px; }
+.p-doc .p-note { margin: 10px 0 0; color: #555; font-size: 12px; }
+.p-doc.blank th:nth-child(n+6) { width: 86px; }
