@@ -1,12 +1,12 @@
 {
-  "version": "1.44.1",
-  "notes": "新光保全：iPhone 主畫面 App 底部導覽列浮起來、下面空一塊的問題已修正（新光保全頁面不再套首頁的字體縮放）",
+  "version": "1.44.2",
+  "notes": "新光保全：iPhone 主畫面 App 頂端被狀態列擋住、底部導覽列下面空一塊的問題已修正",
   "date": "2026-12-10",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.44.1/KitchenForms-1.44.1.exe",
-  "sha256": "d2a41d02b9f7bde90129a706cb75224658ba3c941b3fab9a777a6d7e8d5ab323",
-  "size": 27766512,
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.44.2/KitchenForms-1.44.2.exe",
+  "sha256": "8b4c129c63443c8c655d424eb99aea83066105d512a6de4cc5986601d63a72a5",
+  "size": 27766638,
   "core": "faa3c131a51ecdcc",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.44.1/KitchenForms-site-1.44.1.zip",
-  "siteSha256": "5d4135e16e5f08891a06eecdaa119da14afc35c266ddd0b287aa91c103466693",
-  "siteSize": 7012625
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.44.2/KitchenForms-site-1.44.2.zip",
+  "siteSha256": "2ba826befd76d30e052b157ba06f928de944f4557bb7b93975247a1e0f6dee9d",
+  "siteSize": 7013264
 }
