@@ -110,8 +110,10 @@ def build(out: Path = ROOT / "site") -> Path:
             tag = '<script src="../energy-pdf.js?v=1"></script>'
             if tag not in html:
                 html = html.replace("</head>", f"{tag}\n</head>", 1)
-        if UI_TAG not in html:
-            html = html.replace("<head>", f"<head>\n{UI_TAG}", 1)
+        # 新光保全：iPhone 主畫面 App 在執行中改 viewport 會讓底部導覽列浮起來（它自己會依手機大小排版），所以不套字體縮放
+        ui = UI_TAG.replace("if(z!==1&&", "if(false&&") if name == "skpro" else UI_TAG
+        if ui not in html:
+            html = html.replace("<head>", f"<head>\n{ui}", 1)
         if name in SHIM_MODS and DESK_SHIM not in html:
             html = html.replace("<head>", f"<head>\n{DESK_SHIM}", 1)
         if NAV_TAG not in html:
