@@ -1,12 +1,12 @@
 {
-  "version": "1.44.2",
-  "notes": "新光保全：iPhone 主畫面 App 頂端被狀態列擋住、底部導覽列下面空一塊的問題已修正",
+  "version": "1.45.0",
+  "notes": "盤點系統：加入 PDF 匯出（這次盤點 A4 橫印、空白盤點表 A4 直印，每頁重複表頭與頁碼）",
   "date": "2026-12-10",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.44.2/KitchenForms-1.44.2.exe",
-  "sha256": "8b4c129c63443c8c655d424eb99aea83066105d512a6de4cc5986601d63a72a5",
-  "size": 27766638,
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.45.0/KitchenForms-1.45.0.exe",
+  "sha256": "046b3be42084529393fed0a271e10c69169be611fbf01b6cf7ff8144430db362",
+  "size": 27768959,
   "core": "faa3c131a51ecdcc",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.44.2/KitchenForms-site-1.44.2.zip",
-  "siteSha256": "2ba826befd76d30e052b157ba06f928de944f4557bb7b93975247a1e0f6dee9d",
-  "siteSize": 7013264
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.45.0/KitchenForms-site-1.45.0.zip",
+  "siteSha256": "e3004c497fd624a23949234b33fde8faa7b0ac2a86b48e188ef9f06049a546fe",
+  "siteSize": 7015492
 }
