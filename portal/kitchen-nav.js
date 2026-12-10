@@ -187,14 +187,14 @@
   let BG = false;
   try { BG = window.top !== window; } catch (e) { BG = true; }
   if (BG) {
-    const md = (location.pathname.match(/\/(fridge|prep|dish|meal|sop|equip|energy|taxid|mileage|pay|contacts|journal|attend|stock)\//) || [])[1];
+    const md = (location.pathname.match(/\/(fridge|prep|dish|meal|sop|equip|energy|taxid|mileage|pay|contacts|journal|attend|stock|skpro)\//) || [])[1];
     if (md && window.KitchenAuth && !window.KitchenAuth.can(md)) { location.replace('about:blank'); return; }
     applyCloudCfg(md, () => {}); // 背景也照首頁（管理者分發）的設定連上雲端
     if (md === 'equip') equipAuto();
     return;
   }
   // 權限：沒有這個系統權限（或還沒登入）就回首頁
-  const mod = (location.pathname.match(/\/(fridge|prep|dish|meal|sop|equip|energy|taxid|mileage|pay|contacts|journal|attend|stock)\//) || [])[1];
+  const mod = (location.pathname.match(/\/(fridge|prep|dish|meal|sop|equip|energy|taxid|mileage|pay|contacts|journal|attend|stock|skpro)\//) || [])[1];
   if (mod && window.KitchenAuth && !window.KitchenAuth.can(mod)) { location.replace(home); return; }
   // 開著的時候權限被取消、帳號被停用：存好資料再回首頁
   if (mod && window.KitchenAuth && window.KitchenAuth.on) {
@@ -244,11 +244,12 @@
   a.addEventListener('click', goHome);
   // 放進標題列（設備管家的大螢幕是左邊側邊欄）；畫面重畫後（例如登入後）再補上
   function placeHome() {
-    let tops = [...document.querySelectorAll(mod === 'energy' ? '.topbar-inner' : mod === 'journal' ? '.app-header' : mod === 'attend' ? '.hdr-left' : 'header.top, header.topbar, aside.side')];
+    let tops = [...document.querySelectorAll(mod === 'energy' ? '.topbar-inner' : mod === 'journal' ? '.app-header' : mod === 'attend' ? '.hdr-left' : mod === 'skpro' ? '.header-brand' : 'header.top, header.topbar, aside.side')];
     if (mod === 'journal' || mod === 'attend') tops = tops.filter((t) => t.getClientRects().length); // 工作週誌登入畫面時標題列是隱藏的
+    if (mod === 'skpro' && document.querySelector('.login-overlay.open')) tops = []; // 新光保全登入畫面蓋住標題列：先浮在左上角
     // 設備管家登入畫面沒有標題列：先放一個浮在左上角的按鈕
-    if ((mod === 'equip' || mod === 'energy' || mod === 'journal' || mod === 'attend') && !tops.length) {
-      if (!a.isConnected) { a.classList.add('kn-float'); document.body.append(a); }
+    if ((mod === 'equip' || mod === 'energy' || mod === 'journal' || mod === 'attend' || mod === 'skpro') && !tops.length) {
+      if (!a.classList.contains('kn-float')) { a.classList.add('kn-float'); document.body.append(a); } // 標題列被登入畫面蓋住或隱藏時也移出來
       return;
     }
     if (a.classList.contains('kn-float')) { a.classList.remove('kn-float'); a.remove(); }
@@ -266,11 +267,11 @@
     }
   }
   placeHome();
-  if (mod === 'equip' || mod === 'energy' || mod === 'journal' || mod === 'attend') {
+  if (mod === 'equip' || mod === 'energy' || mod === 'journal' || mod === 'attend' || mod === 'skpro') {
     if (mod === 'equip') equipAuto();
     if (mod === 'energy') energyAuto();
     let qd = 0;
-    new MutationObserver(() => { if (!qd) qd = requestAnimationFrame(() => { qd = 0; placeHome(); if (mod === 'equip' && document.querySelector('.auth') && window.SG && SG.auth && !SG.auth.current) equipAuto(); }); }).observe(document.body, { childList: true, subtree: true });
+    new MutationObserver(() => { if (!qd) qd = requestAnimationFrame(() => { qd = 0; placeHome(); if (mod === 'equip' && document.querySelector('.auth') && window.SG && SG.auth && !SG.auth.current) equipAuto(); }); }).observe(document.body, mod === 'skpro' ? { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] } : { childList: true, subtree: true });
   }
 
   // 首頁「雲端同步」統一設定：冰箱、菜品打開時，用它們自己的連線流程套用首頁存的網址和密碼

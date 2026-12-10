@@ -25,15 +25,17 @@ MODULES = {
     "stock": ROOT / "stock",  # 盤點系統（本系統自己的）
     "attend": VSCODE / "自動計算加班時數" / "web",  # 出勤管理系統（線上版的網頁檔案；資料在它自己的 Google 試算表）
     "journal": VSCODE / "工程代辦",  # 工作週誌（線上版 GitHub Pages 的網頁檔案；資料在它自己的 Google 試算表）
+    "skpro": VSCODE / "新光保全通訊錄和保全鑰匙管理" / "web",  # 新光保全管理系統（線上版的網頁檔案，已去除個資；資料在它自己的 Google 試算表）
 }
 # 原封不動放進來的系統：不套統一暗色主題、不改 iPhone 狀態列，只加「首頁」按鈕與權限檢查
-RAW = {"taxid", "mileage", "journal", "attend"}
+RAW = {"taxid", "mileage", "journal", "attend", "skpro"}
 # 只複製網頁需要的檔案（沒列的系統整個資料夾都複製）
 ONLY = {"equip": ["index.html", "manifest.webmanifest", "sw.js", "css", "js", "icons"], "energy": ["index.html", "manifest.json", "icons"],
         "attend": ["index.html", "manifest.json", "css", "js", "icons", "data", "almanac", "tessdata"],
-        "journal": ["index.html", "manifest.json", "icon.svg", "styles.css", "config.js", "data.js", "app.js", "features.js", "offline.js", "sw.js"]}
+        "journal": ["index.html", "manifest.json", "icon.svg", "styles.css", "config.js", "data.js", "app.js", "features.js", "offline.js", "sw.js"],
+        "skpro": ["index.html", "manifest.webmanifest", "sw.js", "version.json", "apple-touch-icon.png", "favicon-32.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]}
 # auth.js：人員權限（沒有權限的人由 kitchen-nav.js 送回首頁）
-NAV_TAG = '<script src="../auth.js?v=26"></script>\n<script src="../kitchen-nav.js?v=26"></script>\n<script src="../kf-date.js?v=1"></script>'
+NAV_TAG = '<script src="../auth.js?v=27"></script>\n<script src="../kitchen-nav.js?v=27"></script>\n<script src="../kf-date.js?v=1"></script>'
 # 電腦版首頁的背景同步框架（iframe）裡沒有 pywebview：借用首頁的，並告訴電腦版程式是哪一個系統的資料
 # （要放在 <head> 最前面，比各系統自己的程式先執行）
 DESK_SHIM = (
