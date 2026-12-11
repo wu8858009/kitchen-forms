@@ -3,6 +3,23 @@
   'use strict';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const home = '../index.html' + (DESK ? '?desktop=1' : '');
+  launchIn();
+  // 從首頁點「開啟」進來：先蓋上跟首頁動畫一樣的顏色畫面（圖示＋名稱），系統畫好後淡出
+  function launchIn() {
+    let L = null;
+    try { if (window.top !== window) return; L = JSON.parse(sessionStorage.getItem('kf-launch') || 'null'); sessionStorage.removeItem('kf-launch'); } catch (e) { return; }
+    if (!L || !L.c) return;
+    const esc = (s) => String(s || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const ov = document.createElement('div');
+    ov.style.cssText = `position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;pointer-events:none;background:radial-gradient(circle at 50% 45%, color-mix(in srgb, ${L.c} 82%, #fff), ${L.c} 55%, color-mix(in srgb, ${L.c} 70%, #000));transition:opacity .4s ease, transform .4s ease`;
+    ov.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;gap:12px;color:#fff;font:800 20px/1.3 system-ui,-apple-system,'Microsoft JhengHei','PingFang TC',sans-serif;letter-spacing:.04em;text-shadow:0 2px 8px rgba(0,0,0,.25)"><span style="font-size:64px;line-height:1;filter:drop-shadow(0 8px 18px rgba(0,0,0,.3))">${esc(L.ic)}</span><b>${esc(L.t)}</b></div>`;
+    (document.body || document.documentElement).appendChild(ov);
+    let gone = false;
+    const out = () => { if (gone) return; gone = true; ov.style.opacity = '0'; ov.style.transform = 'scale(1.06)'; setTimeout(() => ov.remove(), 450); };
+    const ready = () => setTimeout(out, 180);
+    if (document.readyState === 'complete') ready(); else window.addEventListener('load', ready);
+    setTimeout(out, 2500); // 最多蓋 2.5 秒
+  }
   // 首頁「雲端同步」（或管理者分發）的設定：用各系統自己的連線流程連上
   function applyCloudCfg(md, say) {
     if (md !== 'fridge' && md !== 'dish' && md !== 'sop' && md !== 'equip') return;

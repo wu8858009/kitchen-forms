@@ -1,7 +1,7 @@
 ﻿/* 廚房專用表格系統 — 首頁儀表板：冰箱溫度、備料交接、菜品銷售、員工餐四個系統的入口與今日重點 */
 (() => {
   'use strict';
-  const VERSION = '1.47.1';
+  const VERSION = '1.48.0';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const Q = DESK ? '?desktop=1' : '';
   const $ = (s, r = document) => r.querySelector(s);
@@ -797,6 +797,37 @@
     snap = snapOf(d);
     bgFrames(d);
   }
+
+  // 開啟系統的動畫：卡片的顏色從圖示展開到全螢幕，帶著圖示與名稱進入系統（系統頁面由 kitchen-nav.js 接著淡出）
+  const LAUNCH_RE = /^(fridge|prep|dish|meal|sop|equip|energy|taxid|mileage|pay|contacts|journal|attend|stock|skpro)\/index\.html/;
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href][data-mod]');
+    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === '_blank') return;
+    if (!LAUNCH_RE.test(a.getAttribute('href'))) return;
+    const card = a.closest('.card') || document.querySelector(`.card[data-mod="${a.dataset.mod}"]`);
+    e.preventDefault();
+    launchMod(a.href, card, a);
+  });
+  function launchMod(url, card, a) {
+    if (launchMod.busy) return; launchMod.busy = true;
+    const src = (card && card.querySelector('.ic')) || a;
+    const r = src.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const c = (card && getComputedStyle(card).getPropertyValue('--c').trim()) || '#ea580c';
+    const ic = card ? ($('.ic', card) || {}).textContent || '' : '';
+    const t = card ? (($('.card-h h2', card) || {}).firstChild || {}).textContent || '' : '';
+    try { sessionStorage.setItem('kf-launch', JSON.stringify({ c, ic, t: t.trim() })); } catch (err) { /* */ }
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ov = document.createElement('div');
+    ov.className = 'kf-launch';
+    ov.style.cssText = `--c:${c};--x:${cx}px;--y:${cy}px`;
+    ov.innerHTML = `<div class="kl-in"><span class="kl-ic">${esc(ic)}</span><b>${esc(t.trim())}</b></div>`;
+    document.body.append(ov);
+    requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('go')));
+    setTimeout(() => { location.href = url; }, reduce ? 60 : 430);
+    setTimeout(() => { launchMod.busy = false; }, 3000);
+  }
+  // 從系統按「上一頁」回來（頁面從快取還原）：把展開的動畫拿掉
+  window.addEventListener('pageshow', (e) => { if (e.persisted) { document.querySelectorAll('.kf-launch').forEach((x) => x.remove()); launchMod.busy = false; } });
 
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-act]');
