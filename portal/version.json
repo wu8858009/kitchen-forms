@@ -1,12 +1,12 @@
 {
-  "version": "1.47.0",
-  "notes": "權限即時套用：管理者改權限後約 10 秒內自動生效，不用重開",
+  "version": "1.47.1",
+  "notes": "權限被取消時跳回首頁前，所有系統都先存好資料",
   "date": "2026-12-11",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.47.0/KitchenForms-1.47.0.exe",
-  "sha256": "d9bcffea392851f2a32685f7d09c020b71b54d3f218a75b7d1145a29d3431f45",
-  "size": 27770043,
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.47.1/KitchenForms-1.47.1.exe",
+  "sha256": "9f93f783f96777eef2fb37b55df2d6122b2a2a346154b335e933cfbb0c8a0ac9",
+  "size": 27771119,
   "core": "faa3c131a51ecdcc",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.47.0/KitchenForms-site-1.47.0.zip",
-  "siteSha256": "e70781fb72db84804ee20e4714ea0d0c455a131de22541c8d195638a47b3cf0c",
-  "siteSize": 7017344
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.47.1/KitchenForms-site-1.47.1.zip",
+  "siteSha256": "28f05b36f511ee3e7de81567ab73900ad0a3c8a63b11325d9b6495d153552e5b",
+  "siteSize": 7017405
 }
