@@ -210,6 +210,13 @@
     return { start, check };
   })();
   window.KitchenUpdate = Update;
+  // 電腦版：視窗切回來（或按首頁「更新」）時，請 exe 馬上檢查新版，不用等下一次定時檢查
+  if (DESK) {
+    const ask = () => { try { if (window.pywebview && window.pywebview.api && window.pywebview.api.check_update) window.pywebview.api.check_update(); } catch (e) { /* */ } };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) ask(); });
+    window.addEventListener('focus', ask);
+    window.__kfCheckUpdate = ask;
+  }
   // ------------------------------------------------------------------ 電腦版 exe 自動更新（exe 下載並驗證好新版後呼叫）
   // 倒數幾秒後先存好資料，再由 exe 換成新版並重新啟動；正在打字、開著視窗時會等你用完
   // kind === 'site'：只有網頁內容改版，exe 已換好新版網頁，存好資料後重新整理畫面就好，不用重開程式
