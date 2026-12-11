@@ -1,7 +1,7 @@
 ﻿/* 廚房專用表格系統 — 首頁儀表板：冰箱溫度、備料交接、菜品銷售、員工餐四個系統的入口與今日重點 */
 (() => {
   'use strict';
-  const VERSION = '1.48.0';
+  const VERSION = '1.49.0';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const Q = DESK ? '?desktop=1' : '';
   const $ = (s, r = document) => r.querySelector(s);
@@ -847,7 +847,7 @@
       if (r) { toast('已設定：' + r); render(true); }
     }
   });
-  $('#refresh').addEventListener('click', () => { render(true).then(() => toast('已更新')); });
+  $('#refresh').addEventListener('click', () => { if (window.__kfCheckUpdate) window.__kfCheckUpdate(); render(true).then(() => toast('已更新')); });
   $('#setbtn').addEventListener('click', () => window.KitchenPrefs && window.KitchenPrefs.open());
   document.addEventListener('keydown', (e) => {
     if (e.key === 'F5') { e.preventDefault(); render(); }

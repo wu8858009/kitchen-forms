@@ -76,7 +76,8 @@ GCIS = "https://data.gcis.nat.gov.tw/od/data/api/5F64D864-61CB-4D0D-8AD9-492047C
 UPDATE_URL = os.environ.get("KITCHEN_UPDATE_URL") or "https://wu8858009.github.io/kitchen-forms/version.json"
 RELEASE_PREFIX = "https://github.com/wu8858009/kitchen-forms/releases/download/"
 UPDATE_TEST = bool(os.environ.get("KITCHEN_UPDATE_URL"))  # 測試用：允許本機網址、原始碼執行
-_update = {"ready": None}
+_update = {"ready": None, "last": 0.0}
+_update_wake = threading.Event()  # 畫面切回來、按「更新」時叫醒檢查更新的迴圈
 ACTIVE_SITE = [SITE_DIR]  # 目前提供給畫面的網站資料夾；網頁熱更新後換成新版資料夾
 MEAL_CANDIDATES = [
     EXE_DIR / MEAL_EXE_NAME,
@@ -365,11 +366,13 @@ def _download_site(info, v):
 def _notify_update():
     u = _update["ready"]
     if u and _window:
-        _window.evaluate_js(f"window.__kfUpdate && window.__kfUpdate({json.dumps(u['version'])}, {json.dumps(u['notes'])}, {int(os.environ.get('KITCHEN_UPDATE_COUNTDOWN', 30))}, {json.dumps(u.get('kind') or 'exe')})")
+        secs = int(os.environ.get("KITCHEN_UPDATE_COUNTDOWN") or (5 if u.get("kind") == "site" else 15))
+        _window.evaluate_js(f"window.__kfUpdate && window.__kfUpdate({json.dumps(u['version'])}, {json.dumps(u['notes'])}, {secs}, {json.dumps(u.get('kind') or 'exe')})")
 
 
 def _update_loop():
-    """啟動後 8 秒檢查一次，之後每 10 分鐘；已下載但按「稍後」的話每 10 分鐘再提醒"""
+    """啟動後 2 秒檢查一次，之後每 1 分鐘；畫面切回來時也馬上檢查（最快每 5 秒一次）。
+    已下載但按「稍後」的話每 10 分鐘再提醒"""
     _window.events.loaded.wait(60)
     marker = _update_dir() / "updated.json"
     try:  # 剛更新完：顯示提示
@@ -381,19 +384,21 @@ def _update_loop():
             _window.evaluate_js(f"window.__kfUpdated && window.__kfUpdated({json.dumps(m.get('to'))})")
     except (OSError, ValueError):
         pass
-    time.sleep(float(os.environ.get("KITCHEN_UPDATE_DELAY", 8)))
-    every = float(os.environ.get("KITCHEN_UPDATE_EVERY", 300))
+    time.sleep(float(os.environ.get("KITCHEN_UPDATE_DELAY", 2)))
+    every = float(os.environ.get("KITCHEN_UPDATE_EVERY", 60))
     while True:
         if _update["ready"]:
             _notify_update()
-            time.sleep(every)
+            time.sleep(600)  # 按了「稍後」：10 分鐘後再提醒
             continue
+        _update["last"] = time.time()
         try:
             _check_update()
         except Exception as e:  # noqa: BLE001 - 沒網路等，下次再試
             _log(f"檢查更新失敗：{type(e).__name__}: {e}")
         if not _update["ready"]:
-            time.sleep(every)
+            _update_wake.wait(every)
+            _update_wake.clear()
 
 
 def _ps_quote(s):
@@ -626,6 +631,16 @@ class Api:
         jpg = data_url.startswith("data:image/jpeg")
         name = Path(filename).with_suffix(".jpg" if jpg else ".png").name
         return self.export_file(data_url.split(",", 1)[1], name)
+
+    def check_update(self):
+        """畫面切回來、按「更新」時呼叫：馬上檢查有沒有新版（距離上次檢查不到 5 秒的話，等滿 5 秒再查，不會漏掉）"""
+        if not _update["ready"]:
+            wait = 5 - (time.time() - _update["last"])
+            if wait <= 0:
+                _update_wake.set()
+            else:
+                threading.Timer(wait, _update_wake.set).start()
+        return True
 
     def apply_update(self):
         """畫面倒數結束（資料已存好）後呼叫：換成新版並重新啟動"""
