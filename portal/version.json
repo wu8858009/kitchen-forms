@@ -1,12 +1,12 @@
 {
-  "version": "1.48.0",
-  "notes": "啟動動畫：打開 App 時播放啟動畫面；從首頁開啟系統時顏色從圖示展開進入",
+  "version": "1.49.0",
+  "notes": "電腦版更新加快：每分鐘檢查、切回視窗馬上檢查、網頁更新只倒數 5 秒",
   "date": "2026-12-11",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.48.0/KitchenForms-1.48.0.exe",
-  "sha256": "851a2adddea00d5600251b96e8e91ebc2f935c700e7933cf79e6b531307c3bec",
-  "size": 27774301,
-  "core": "faa3c131a51ecdcc",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.48.0/KitchenForms-site-1.48.0.zip",
-  "siteSha256": "04e8660dc2c8ec57dabba2d94f240350de90914efe7a7a2303f1d22fe652d05f",
-  "siteSize": 7020760
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.0/KitchenForms-1.49.0.exe",
+  "sha256": "c5fcc2098d34fc1ee27336cf4c6407e169f428ae3e4f3c5e417cb53ba023e923",
+  "size": 27774623,
+  "core": "eaed60d6899fb4b1",
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.0/KitchenForms-site-1.49.0.zip",
+  "siteSha256": "61826d67af8fd90552c5eccd0a314ec8c97bf065449b3739b021660768b9b0f0",
+  "siteSize": 7020892
 }
