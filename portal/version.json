@@ -1,12 +1,12 @@
 {
-  "version": "1.47.1",
-  "notes": "權限被取消時跳回首頁前，所有系統都先存好資料",
+  "version": "1.48.0",
+  "notes": "啟動動畫：打開 App 時播放啟動畫面；從首頁開啟系統時顏色從圖示展開進入",
   "date": "2026-12-11",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.47.1/KitchenForms-1.47.1.exe",
-  "sha256": "9f93f783f96777eef2fb37b55df2d6122b2a2a346154b335e933cfbb0c8a0ac9",
-  "size": 27771119,
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.48.0/KitchenForms-1.48.0.exe",
+  "sha256": "851a2adddea00d5600251b96e8e91ebc2f935c700e7933cf79e6b531307c3bec",
+  "size": 27774301,
   "core": "faa3c131a51ecdcc",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.47.1/KitchenForms-site-1.47.1.zip",
-  "siteSha256": "28f05b36f511ee3e7de81567ab73900ad0a3c8a63b11325d9b6495d153552e5b",
-  "siteSize": 7017405
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.48.0/KitchenForms-site-1.48.0.zip",
+  "siteSha256": "04e8660dc2c8ec57dabba2d94f240350de90914efe7a7a2303f1d22fe652d05f",
+  "siteSize": 7020760
 }
