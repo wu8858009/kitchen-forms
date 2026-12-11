@@ -35,7 +35,7 @@ ONLY = {"equip": ["index.html", "manifest.webmanifest", "sw.js", "css", "js", "i
         "journal": ["index.html", "manifest.json", "icon.svg", "styles.css", "config.js", "data.js", "app.js", "features.js", "offline.js", "sw.js"],
         "skpro": ["index.html", "manifest.webmanifest", "sw.js", "version.json", "apple-touch-icon.png", "favicon-32.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]}
 # auth.js：人員權限（沒有權限的人由 kitchen-nav.js 送回首頁）
-NAV_TAG = '<script src="../auth.js?v=27"></script>\n<script src="../kitchen-nav.js?v=28"></script>\n<script src="../kf-date.js?v=1"></script>'
+NAV_TAG = '<script src="../auth.js?v=28"></script>\n<script src="../kitchen-nav.js?v=29"></script>\n<script src="../kf-date.js?v=1"></script>'
 # 電腦版首頁的背景同步框架（iframe）裡沒有 pywebview：借用首頁的，並告訴電腦版程式是哪一個系統的資料
 # （要放在 <head> 最前面，比各系統自己的程式先執行）
 DESK_SHIM = (

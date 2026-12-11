@@ -152,7 +152,7 @@
   }
 
   // 背景確認權限有沒有被改（被停用、刪除就回到登入畫面）
-  // 權限檢查交給 KitchenAuth.watch（每 15 秒、切回 App 時）；這裡負責首頁怎麼反應
+  // 權限檢查交給 KitchenAuth.watch（每 10 秒、切回 App 時）；這裡負責首頁怎麼反應
   async function refresh() { await A.check(); }
   A.watch(async (kind, msg) => {
     if (kind === 'perm') { toast('你的權限已更新'); onChange(); }

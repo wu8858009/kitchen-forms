@@ -197,14 +197,36 @@
   const mod = (location.pathname.match(/\/(fridge|prep|dish|meal|sop|equip|energy|taxid|mileage|pay|contacts|journal|attend|stock|skpro)\//) || [])[1];
   if (mod && window.KitchenAuth && !window.KitchenAuth.can(mod)) { location.replace(home); return; }
   // 開著的時候權限被取消、帳號被停用：存好資料再回首頁
+  // 權限還在、但角色（員工／管理者）或這個系統的細項權限變了：不用重開，馬上套用
+  //   有自己處理的系統（設 window.__kfPermLive，例如盤點）→ 送出 kf-perm 事件，畫面直接重畫
+  //   資料跟角色有關的系統（薪資班表、通訊錄）→ 等你沒在打字、沒開視窗時，存好資料再重新載入
   if (mod && window.KitchenAuth && window.KitchenAuth.on) {
+    const permKey = () => { const s = window.KitchenAuth.get(), me = (s && s.me) || {}, p = me.perms || {}; return JSON.stringify([me.role, p[mod], mod === 'stock' ? !!p.stockEdit : 0]); };
+    let lastPerm = permKey(), permBusy = false;
+    const busyNow = () => { const a = document.activeElement; return !!(document.querySelector('.modal-bg, dialog[open]') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !(a.type === 'search' && !a.value))); };
     window.KitchenAuth.watch(async () => {
-      if (window.KitchenAuth.can(mod)) return;
+      if (window.KitchenAuth.can(mod)) {
+        const k = permKey(); if (k === lastPerm) return; lastPerm = k;
+        window.dispatchEvent(new CustomEvent('kf-perm'));
+        if (window.__kfPermLive || !/^(pay|contacts)$/.test(mod) || permBusy) return;
+        permBusy = true;
+        while (busyNow() || document.hidden) await new Promise((r) => setTimeout(r, 2000));
+        try { window.dispatchEvent(new Event('pagehide')); } catch (err) { /* */ } // 各系統在 pagehide 時把還沒存的資料存好
+        await new Promise((r) => setTimeout(r, 800));
+        try { sessionStorage.setItem('kf-perm-reload', '1'); } catch (err) { /* */ }
+        location.reload();
+        return;
+      }
       const m = window.__fridge || window.__dish || window.__meal || window.__prep;
       try { if (m && m.flush) await Promise.race([m.flush(), new Promise((r) => setTimeout(r, 3000))]); } catch (err) { /* 照樣回首頁 */ }
       try { sessionStorage.setItem('kitchenforms-notice', '你的權限已變更，這個系統目前不能使用'); } catch (err) { /* */ }
       location.replace(home);
     });
+  }
+  try { if (sessionStorage.getItem('kf-perm-reload')) { sessionStorage.removeItem('kf-perm-reload'); permNote(); } } catch (err) { /* */ }
+  function permNote() {
+    const show = () => { const e = document.createElement('div'); e.textContent = '✓ 你的權限已更新'; e.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translateX(-50%);z-index:99999;background:#0f172a;color:#fff;padding:10px 18px;border-radius:999px;font:600 14px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.3)'; document.body.append(e); setTimeout(() => e.remove(), 4000); };
+    if (document.body) setTimeout(show, 600); else document.addEventListener('DOMContentLoaded', () => setTimeout(show, 600));
   }
   if (mod === 'skpro') skproFit();
   // 新光保全（手機版 App 排版）：從廚房 App 打開時，iPhone 會把畫面畫到狀態列底下，回報的高度卻少了一截
