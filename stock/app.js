@@ -86,6 +86,14 @@
   // 可以改品項、分區：管理者，或首頁權限裡有開「盤點品項修改」的人
   const canEdit = () => { if (isAdmin()) return true; const s = AUTH().get(); return !!(s && s.me && s.me.perms && s.me.perms.stockEdit); };
   const token = () => { const A = AUTH(), s = A && A.get(); return s && s.token && A.url ? s.token : ''; };
+  // 管理者在首頁改了你的權限（例如開／關「盤點品項修改」）：不用重開，畫面馬上換
+  window.__kfPermLive = true;
+  window.addEventListener('kf-perm', () => {
+    $$('.modal-bg').forEach((b) => (b.close ? b.close() : b.remove()));
+    readHash(); paint();
+    toast(canEdit() ? '你的權限已更新：可以修改品項、分區' : '你的權限已更新');
+    if (canEdit()) schedSync(300);
+  });
   const COUNT_KEY = /^(ck|cs):/; // 員工能改的：盤點數量、盤點完成
 
   // ------------------------------------------------------------------ 雲端同步（鍵 → JSON；只上傳有改的鍵，只下載別人改過的鍵）

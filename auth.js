@@ -103,7 +103,7 @@
   }
 
   // ------------------------------------------------------------------ 即時檢查權限
-  // 畫面開著時每 15 秒、切回 App 時馬上跟雲端確認一次：權限改了、被停用或刪除，馬上套用（首頁和各系統頁面都會）
+  // 畫面開著時每 10 秒、切回 App 時馬上跟雲端確認一次：權限改了、被停用或刪除，馬上套用（首頁和各系統頁面都會，不用重開）
   const subs = [];
   let busy = false, timer = 0;
   async function check() {
@@ -143,7 +143,7 @@
   function watch(f) {
     subs.push(f);
     if (timer || !url) return;
-    timer = setInterval(() => { if (!document.hidden) check(); }, 20000);
+    timer = setInterval(() => { if (!document.hidden) check(); }, 10000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); else bye(); });
     window.addEventListener('online', check);
     window.addEventListener('pageshow', (e) => { if (e.persisted) check(); });

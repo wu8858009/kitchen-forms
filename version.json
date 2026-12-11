@@ -1,12 +1,12 @@
 {
-  "version": "1.46.0",
-  "notes": "盤點系統：新增「盤點品項修改」權限，員工也能改品項、分區（首頁 人員與權限 裡開）",
+  "version": "1.47.0",
+  "notes": "權限即時套用：管理者改權限後約 10 秒內自動生效，不用重開",
   "date": "2026-12-11",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.46.0/KitchenForms-1.46.0.exe",
-  "sha256": "aa0c34015fc8bb00fe83f334176e906062a8c02856a39d9ca9ef336dc5443434",
-  "size": 27770662,
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.47.0/KitchenForms-1.47.0.exe",
+  "sha256": "d9bcffea392851f2a32685f7d09c020b71b54d3f218a75b7d1145a29d3431f45",
+  "size": 27770043,
   "core": "faa3c131a51ecdcc",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.46.0/KitchenForms-site-1.46.0.zip",
-  "siteSha256": "3c793598231f6e39fe9683c9567c4c9b405b3983eff20caddc0db954d1e62d5d",
-  "siteSize": 7016480
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.47.0/KitchenForms-site-1.47.0.zip",
+  "siteSha256": "e70781fb72db84804ee20e4714ea0d0c455a131de22541c8d195638a47b3cf0c",
+  "siteSize": 7017344
 }
