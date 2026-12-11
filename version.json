@@ -1,12 +1,12 @@
 {
-  "version": "1.45.1",
-  "notes": "盤點系統 PDF：可選橫式或直式列印（記住上次的選擇）",
-  "date": "2026-12-10",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.45.1/KitchenForms-1.45.1.exe",
-  "sha256": "9263e4dbc74b616a9565c4efde778b0d3461dec8714483211b969be7256b7582",
-  "size": 27769664,
+  "version": "1.46.0",
+  "notes": "盤點系統：新增「盤點品項修改」權限，員工也能改品項、分區（首頁 人員與權限 裡開）",
+  "date": "2026-12-11",
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.46.0/KitchenForms-1.46.0.exe",
+  "sha256": "aa0c34015fc8bb00fe83f334176e906062a8c02856a39d9ca9ef336dc5443434",
+  "size": 27770662,
   "core": "faa3c131a51ecdcc",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.45.1/KitchenForms-site-1.45.1.zip",
-  "siteSha256": "2e1bdea611d3c1ea80ecaa72d1e40c5f871c8fe5e8c7f3a298d2079b85e1d7f7",
-  "siteSize": 7016205
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.46.0/KitchenForms-site-1.46.0.zip",
+  "siteSha256": "3c793598231f6e39fe9683c9567c4c9b405b3983eff20caddc0db954d1e62d5d",
+  "siteSize": 7016480
 }

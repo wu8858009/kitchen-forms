@@ -324,6 +324,12 @@
       ${!all && enGroups.length && en.g.every((g) => !enGroups.includes(g)) ? '<span class="en-note bad">⚠ 選的區域都沒有站點，這個人打開抄表會是空的</span>' : ''}
       ${gs.length ? '' : `<span class="en-note">${cfg ? '（讀取區域中…）' : '（先到「雲端同步」設定抄表的同步密碼，才會列出區域）'}</span>`}</div></div>`;
   }
+  // 盤點系統的細項權限：員工有開盤點時，可以另外開「修改品項、分區」
+  function stkBlock(p) {
+    if (p.role === 'admin') return p.perms.stock === false ? '' : '<div class="pp-en"><span class="en-t">📦 盤點品項</span><span class="en-note">管理者：可以修改品項、分區</span></div>';
+    if (!p.perms.stock) return '';
+    return `<div class="pp-en"><div class="en-r"><label class="sw${p.perms.stockEdit ? ' on' : ''}"><input type="checkbox" data-m="stockEdit" ${p.perms.stockEdit ? 'checked' : ''}><span>📦 可以修改盤點品項、分區</span></label></div><span class="en-note">沒開的話只能盤點數量</span></div>`;
+  }
   const permBoxes = (p, dis) => Object.keys(A.MODS).map((m) => `<label class="sw${p.perms[m] ? ' on' : ''}${dis ? ' dis' : ''}"><input type="checkbox" data-m="${m}" ${p.perms[m] ? 'checked' : ''} ${dis ? 'disabled' : ''}><span>${ICON[m]} ${SHORT[m]}</span></label>`).join('');
   function drawAdmin() {
     const me = A.get().me.name;
@@ -334,7 +340,7 @@
       <div class="adm-list">${people.map((p) => { const lock = p.role === 'admin' && p.name !== me && !iOwn; return `<div class="pp${p.off ? ' off' : ''}${p.owner ? ' own' : ''}${lock ? ' locked' : ''}" data-p="${esc(p.name)}">
         <div class="pp-h"><b>${esc(p.name)}</b>${p.owner ? '<span class="own-tag">👑 最高權限</span>' : ''}${p.name === me ? '<span class="me-tag">我</span>' : ''}${p.off ? '<span class="off-tag">已停用</span>' : ''}
           <div class="seg"><button data-a="role" data-v="staff" class="${p.role === 'staff' ? 'on' : ''}"${lock || p.owner ? ' disabled' : ''}>員工</button><button data-a="role" data-v="admin" class="${p.role === 'admin' ? 'on' : ''}"${lock ? ' disabled' : ''}>管理者</button></div></div>
-        <div class="pp-perm">${permBoxes(p, p.role === 'admin')}</div>${enBlock(p)}
+        <div class="pp-perm">${permBoxes(p, p.role === 'admin')}</div>${stkBlock(p)}${enBlock(p)}
         <div class="pp-f">${lock ? `<span class="lock-note">🔒 只有最高權限${owner ? `（${esc(owner)}）` : ''}可以管理其他管理者</span>` : `<button data-a="ren">✎ 改名</button><button data-a="pin">🔑 重設 PIN</button>
           ${p.owner ? '' : `<button data-a="off">${p.off ? '▶ 恢復使用' : '⏸ 停用'}</button><button data-a="del" class="danger">✕ 刪除</button>`}
           ${iOwn && p.role === 'admin' && !p.owner && !p.off ? '<button data-a="owner">👑 轉移最高權限給他</button>' : ''}`}</div></div>`; }).join('')}</div>
