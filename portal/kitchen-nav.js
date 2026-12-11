@@ -219,6 +219,7 @@
       }
       const m = window.__fridge || window.__dish || window.__meal || window.__prep;
       try { if (m && m.flush) await Promise.race([m.flush(), new Promise((r) => setTimeout(r, 3000))]); } catch (err) { /* 照樣回首頁 */ }
+      try { window.dispatchEvent(new Event('pagehide')); await new Promise((r) => setTimeout(r, 600)); } catch (err) { /* 其他系統（盤點、通訊錄、薪資…）在 pagehide 時存好資料 */ }
       try { sessionStorage.setItem('kitchenforms-notice', '你的權限已變更，這個系統目前不能使用'); } catch (err) { /* */ }
       location.replace(home);
     });
