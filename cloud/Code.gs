@@ -12,15 +12,15 @@
  * 分頁「備料資料」：備料交接日誌的資料，所有裝置共用（prep_sync）。每個設定、品項、每天每一格各一列，
  * 「版本」越大越新；裝置只下載自己上次同步後有變動的列。值是 JSON，請不要手動修改。
  * 分頁「薪資班表」「通訊錄」：同樣的格式（ct_sync：企業通訊錄，有權限的人都能看，只有管理者能改）。
- * 分頁「盤點資料」：同樣的格式（stk_sync：盤點系統，有權限的人都能盤點；品項、分區只有管理者能改）。
+ * 分頁「盤點資料」：同樣的格式（stk_sync：盤點系統，有權限的人都能盤點；品項、分區只有管理者或有「盤點品項修改」權限的人能改）。
  * 分頁「操作紀錄」：誰在什麼時候登入、改了人員權限、備料、薪資班表、通訊錄（只有管理者看得到；超過 6000 列自動刪掉最舊的 1000 列）。
  */
 
 const SH_PEOPLE = '人員權限';
 const SH_DEV = '登入裝置';
 const SH_LOG = '操作紀錄', LOG_HEAD = ['時間', '人員', '系統', '動作', '內容'];
-const MODS = ['fridge', 'prep', 'dish', 'meal', 'sop', 'equip', 'energy', 'taxid', 'mileage', 'pay', 'contacts', 'journal', 'attend', 'stock', 'skpro'];
-const HEAD = ['姓名', '角色', '冰箱溫度', '備料交接', '菜品銷售', '員工餐', '廚房SOP', '設備管家', '水電瓦斯', '統編紀錄', '公里油資', '薪資班表', '通訊錄', '工作週誌', '出勤管理', '盤點', '新光保全', '水電瓦斯權限', '水電瓦斯區域', '停用', 'PIN雜湊', '更新時間'];
+const MODS = ['fridge', 'prep', 'dish', 'meal', 'sop', 'equip', 'energy', 'taxid', 'mileage', 'pay', 'contacts', 'journal', 'attend', 'stock', 'skpro', 'stockEdit'];
+const HEAD = ['姓名', '角色', '冰箱溫度', '備料交接', '菜品銷售', '員工餐', '廚房SOP', '設備管家', '水電瓦斯', '統編紀錄', '公里油資', '薪資班表', '通訊錄', '工作週誌', '出勤管理', '盤點', '新光保全', '盤點品項修改', '水電瓦斯權限', '水電瓦斯區域', '停用', 'PIN雜湊', '更新時間'];
 // 水電瓦斯抄表每個人能看什麼：權限（查看／編輯／完整）＋區域（用「、」分開，空白＝全部區域）
 const EN_LV = { '查看': 'View', '編輯': 'Edit', '完整': 'Full' }, EN_LVN = { View: '查看', Edit: '編輯', Full: '完整' };
 function enRead_(lv, g) { return { lv: EN_LV[String(lv == null ? '' : lv).trim()] || 'Edit', g: String(g == null ? '' : g).split(/[、,，\n]+/).map((x) => x.trim()).filter(Boolean) }; }
@@ -335,11 +335,11 @@ function ctSync_(me, q) {
 
 // ------------------------------------------------------------------ 盤點系統
 // 鍵：cf:main 名稱與分區、it:<id> 品項、ck:<日期>:<品項> 盤點數量、cs:<日期> 盤點完成。
-// 有權限的人都能寫盤點數量（ck/cs）；品項與設定（cf/it）只有管理者能改
+// 有權限的人都能寫盤點數量（ck/cs）；品項與設定（cf/it）只有管理者或有「盤點品項修改」（stockEdit）權限的人能改
 function stkSync_(me, q) {
   if (me.role !== 'admin' && !me.perms.stock) return { ok: false, code: 'perm', error: '你沒有盤點系統的權限' };
   const ch = q.changes || {}, keys = Object.keys(ch).filter((k) => /^(cf|it|ck|cs):/.test(k));
-  if (me.role !== 'admin' && keys.some((k) => !/^(ck|cs):/.test(k))) return { ok: false, code: 'perm', error: '只有管理者可以修改盤點品項' };
+  if (me.role !== 'admin' && !me.perms.stockEdit && keys.some((k) => !/^(ck|cs):/.test(k))) return { ok: false, code: 'perm', error: '你沒有修改盤點品項的權限' };
   const sh = sheet_(SH_STK, PREP_HEAD), n = sh.getLastRow() - 1;
   const rows = n > 0 ? sh.getRange(2, 1, n, PREP_HEAD.length).getValues() : [];
   const idx = {};

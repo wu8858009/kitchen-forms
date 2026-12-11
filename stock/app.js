@@ -1,9 +1,9 @@
 /* 盤點系統 — 照店裡的盤點表（品號、品名、規格、大單位、小單位）逐項輸入數量，自動算加總；
  * 資料存在「人員權限」試算表的「盤點資料」分頁，用首頁登入的帳號同步（stk_sync）。
- * 有權限的人都可以盤點（好幾個人同時盤不同品項也不會蓋掉）；品項、分區只有管理者能改。 */
+ * 有權限的人都可以盤點（好幾個人同時盤不同品項也不會蓋掉）；品項、分區只有管理者，或首頁權限有開「盤點品項修改」的人能改。 */
 (() => {
   'use strict';
-  const VERSION = '1.3.1';
+  const VERSION = '1.4.0';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const BGF = /[?&]bg=/.test(location.search);
 
@@ -83,13 +83,15 @@
   const authOn = () => !!(AUTH() && AUTH().on);
   const meName = () => { const s = AUTH() && AUTH().get(); return (s && s.me && s.me.name) || ''; };
   const isAdmin = () => !authOn() || AUTH().isAdmin();
+  // 可以改品項、分區：管理者，或首頁權限裡有開「盤點品項修改」的人
+  const canEdit = () => { if (isAdmin()) return true; const s = AUTH().get(); return !!(s && s.me && s.me.perms && s.me.perms.stockEdit); };
   const token = () => { const A = AUTH(), s = A && A.get(); return s && s.token && A.url ? s.token : ''; };
   const COUNT_KEY = /^(ck|cs):/; // 員工能改的：盤點數量、盤點完成
 
   // ------------------------------------------------------------------ 雲端同步（鍵 → JSON；只上傳有改的鍵，只下載別人改過的鍵）
   const sync = { busy: false, again: false, timer: 0, last: 0, err: '', pendingRender: false };
   const flat = () => { const o = {}; for (const [k, v] of Object.entries(db.kv)) o[k] = JSON.stringify(v); return o; };
-  const mine = (k) => isAdmin() || COUNT_KEY.test(k);
+  const mine = (k) => canEdit() || COUNT_KEY.test(k);
   function schedSync(ms) { if (!token()) return; clearTimeout(sync.timer); sync.timer = setTimeout(() => syncNow(), ms); }
   function syncLabel() {
     if (!token()) return authOn() ? '' : '只存在這台裝置';
@@ -267,7 +269,7 @@
     return n;
   }
   function ensureSeed() {
-    if (!isAdmin() || conf().seeded || allItems().length) return;
+    if (!canEdit() || conf().seeded || allItems().length) return;
     const n = seedItems();
     if (n) { rerender(); if (!BGF) toast(`已建立盤點表：${n} 個品項（照片上的品項）`, 4000); }
   }
@@ -277,7 +279,7 @@
   function readHash() {
     const h = location.hash.replace(/^#\/?/, '').split('/');
     view.r = ['count', 'hist', 'items'].includes(h[0]) ? h[0] : 'count';
-    if (view.r === 'items' && !isAdmin()) view.r = 'count';
+    if (view.r === 'items' && !canEdit()) view.r = 'count';
     if (view.r === 'count') view.d = isYmd(h[1]) ? h[1] : view.d || today();
   }
   function go(r, d) { const h = r === 'count' ? `#/count/${d || view.d}` : `#/${r}`; if (location.hash !== h) location.hash = h; else { readHash(); paint(); } }
@@ -307,10 +309,10 @@
   function paint() {
     $('#title').textContent = title();
     document.title = title();
-    const tabs = `<nav class="tabs">${[['count', '📝 盤點'], ['hist', '🗂 紀錄'], ...(isAdmin() ? [['items', '📦 品項']] : [])].map(([r, t]) => `<button class="${view.r === r ? 'on' : ''}" data-go="${r}">${t}</button>`).join('')}</nav>`;
+    const tabs = `<nav class="tabs">${[['count', '📝 盤點'], ['hist', '🗂 紀錄'], ...(canEdit() ? [['items', '📦 品項']] : [])].map(([r, t]) => `<button class="${view.r === r ? 'on' : ''}" data-go="${r}">${t}</button>`).join('')}</nav>`;
     const app = $('#app');
     if (!allItems().length) {
-      app.innerHTML = `<div class="wrap"><div class="tools">${tabs}</div><p class="empty">${isAdmin() ? (token() && !db._sync ? '正在從雲端讀取…' : '還沒有品項。<br><button class="btn pri" data-x="seed">📋 建立照片上的盤點品項</button>') : '管理者還沒建立盤點品項。'}</p></div>`;
+      app.innerHTML = `<div class="wrap"><div class="tools">${tabs}</div><p class="empty">${canEdit() ? (token() && !db._sync ? '正在從雲端讀取…' : '還沒有品項。<br><button class="btn pri" data-x="seed">📋 建立照片上的盤點品項</button>') : '管理者還沒建立盤點品項。'}</p></div>`;
       return;
     }
     if (view.r === 'hist') app.innerHTML = `<div class="wrap"><div class="tools">${tabs}</div>${histHtml()}</div>`;
