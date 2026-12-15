@@ -1,12 +1,12 @@
 {
-  "version": "1.49.0",
-  "notes": "電腦版更新加快：每分鐘檢查、切回視窗馬上檢查、網頁更新只倒數 5 秒",
-  "date": "2026-12-11",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.0/KitchenForms-1.49.0.exe",
-  "sha256": "c5fcc2098d34fc1ee27336cf4c6407e169f428ae3e4f3c5e417cb53ba023e923",
-  "size": 27774623,
+  "version": "1.49.1",
+  "notes": "新光保全：編輯帳號時可以修改帳號名稱",
+  "date": "2026-12-15",
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.1/KitchenForms-1.49.1.exe",
+  "sha256": "7e9eb45a61366c52ba63b08864e392f9ce1d18db4e5fe98181ddd3620066bfa5",
+  "size": 27774132,
   "core": "eaed60d6899fb4b1",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.0/KitchenForms-site-1.49.0.zip",
-  "siteSha256": "61826d67af8fd90552c5eccd0a314ec8c97bf065449b3739b021660768b9b0f0",
-  "siteSize": 7020892
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.1/KitchenForms-site-1.49.1.zip",
+  "siteSha256": "082b0f6693f5800c5684775f57f9043cb0ee55c0d011e06da91149304b847bf3",
+  "siteSize": 7020964
 }
