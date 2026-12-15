@@ -490,3 +490,7 @@ html.kf-light .pf .fsec { background: #f8fafc; }
   .cfm .mf { margin: 0; padding: 12px 24px 16px; border-top: 1px solid var(--line); }
 }
 html.kf-light .cfm .cf-s { background: #f8fafc; }
+
+/* 補這次回來的到職日 */
+.st-tbl small.warn { color: #f59e0b; font-weight: 600; }
+html.kf-light .st-tbl small.warn { color: #b45309; }

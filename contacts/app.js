@@ -418,7 +418,7 @@
       ${row('Email', p.mail, cp(p.mail, 'Email') + (DESK ? '' : `<a class="ab" href="mailto:${esc(p.mail)}" title="寄信">✉️</a>`))}
       ${(() => { const t = KB.tenure(p.hd, isLeft(p) ? p.lv : ''); if (!t) return ''; const an = isLeft(p) ? null : KB.anniv(p.hd), pb = isLeft(p) ? null : KB.prob(p.hd, PROB());
         return `<div class="dt-row"><span class="k">到職</span><span class="v">${ymdTxt(p.hd)}${isLeft(p) && p.lv ? ` → ${ymdTxt(p.lv)}` : ''}<span class="bd-tags"><span class="tg ten">💼 ${t.future != null ? `${t.future} 天後到職` : `年資 ${t.text}`}</span>${an && an.days <= 7 ? `<span class="tg ${an.days === 0 ? 'today' : 'soon'}">🎉 ${an.days === 0 ? '今天' : an.days + ' 天後'}到職滿 ${an.years} 年</span>` : ''}${pb && pb.days >= 0 ? `<span class="tg ${pb.days <= 14 ? 'soon' : 'pb'}">⏳ 試用期到 ${ymdTxt(pb.end)}（${pb.days === 0 ? '今天' : '還有 ' + pb.days + ' 天'}）</span>` : ''}</span></span></div>`; })()}
-      ${(p.ps || []).length ? `<div class="dt-row"><span class="k">以前在職</span><span class="v">${p.ps.map((x) => `${x.hd ? ymdTxt(x.hd) : '?'} → ${x.lv ? ymdTxt(x.lv) : '?'}${KB.parse(x.hd) && KB.parse(x.lv) ? `<small class="muted">（${esc((KB.tenure(x.hd, x.lv) || {}).text || '')}）</small>` : ''}`).join('<br>')}</span></div>` : ''}
+      ${(p.ps || []).length ? `<div class="dt-row"><span class="k">以前在職</span><span class="v">${p.ps.map((x) => `${x.hd ? ymdTxt(x.hd) : '?'} → ${x.lv ? ymdTxt(x.lv) : '?'}${KB.parse(x.hd) && KB.parse(x.lv) ? `<small class="muted">（${esc((KB.tenure(x.hd, x.lv) || {}).text || '')}）</small>` : ''}`).join('<br>')}${needRehd(p) ? '<span class="bd-tags"><span class="tg soon">⚠ 還沒有這次回來的到職日</span></span>' : ''}</span><span class="acts">${isAdmin() && !isLeft(p) ? '<button class="btn sm" data-x="rehd">📅 補這次到職日</button>' : ''}</span></div>` : ''}
       ${(() => { const b = KB.info(p.b); if (!b) return ''; return `<div class="dt-row"><span class="k">生日</span><span class="v">${b.y}/${String(b.m).padStart(2, '0')}/${String(b.d).padStart(2, '0')}　<b>${b.age} 歲</b>
           <span class="bd-tags"><span class="tg">${b.starSym} ${b.star}</span><span class="tg">${b.animalEmo} 屬${b.animal}</span>${isLeft(p) ? '' : `<span class="tg ${b.days === 0 ? 'today' : b.days <= 7 ? 'soon' : ''}">${b.days === 0 ? '🎉 今天生日' : `🎂 還有 ${b.days} 天（滿 ${b.turn} 歲）`}</span>`}</span></span></div>`; })()}
       ${p.note ? `<div class="dt-row"><span class="k">備註</span><span class="v note">${esc(p.note)}</span></div>` : ''}
@@ -430,6 +430,7 @@
       if (x.dataset.x === 'fav') { const on = toggleFav(id); x.textContent = on ? '★ 取消常用' : '☆ 加到常用'; toast(on ? '已加到常用' : '已從常用移除'); paintList(); }
       if (x.dataset.x === 'vcf') saveVcf([p], `${p.n}.vcf`);
       if (x.dataset.x === 'edit') { bg.close(); editPerson(id); }
+      if (x.dataset.x === 'rehd') { bg.close(); fixRejoin(id); }
       if (x.dataset.x === 'st') {
         const o = { ...kv()['p:' + id] };
         if (isLeft(o)) { delete o.st; delete o.lv; put('p:' + id, o); bg.close(); paintList(); toast(`「${p.n}」已恢復在職`); return; }
@@ -476,6 +477,35 @@
       }
       ch.forEach(([p, lv]) => { const o = { ...kv()['p:' + p.id] }; if (lv) o.lv = lv; else delete o.lv; put('p:' + p.id, o); });
       m.close(); paintList(); toast(ch.length ? `已更新 ${ch.length} 人的離職日` : '沒有變更');
+    });
+  }
+  // 回來上班的人（有以前在職）：最後一段的離職日；到職日還是以前那段的 → 要補這次回來的實際到職日
+  const lastStint = (p) => (p.ps || []).filter((x) => KB.parse(x.lv)).sort((a, b) => (a.lv < b.lv ? -1 : 1)).pop() || null;
+  const needRehd = (p) => { const l = !isLeft(p) && lastStint(p); return !!l && (!KB.parse(p.hd) || p.hd <= l.lv); };
+  const dayAfter = (d) => { const t = new Date(d + 'T00:00:00'); t.setDate(t.getDate() + 1); return ymdOf(t); };
+  function fixRejoin(onlyId) {
+    const ps = people().filter((p) => (onlyId ? p.id === onlyId : true) && !isLeft(p) && lastStint(p)).sort((a, b) => (needRehd(b) - needRehd(a)) || byName(a, b));
+    if (!ps.length) { toast('沒有回來上班的人'); return; }
+    const m = modal(`<div class="sh-h"><h3>📅 補這次回來的實際到職日</h3><button class="x" type="button" data-x="close" aria-label="關閉">✕</button></div>
+      <p class="hint">以前離職、又回來上班的人。以前的到職日、離職日會留在「以前在職」，這裡填的是這次回來實際開始上班的日子（年資、試用期從這天算）。只會儲存有改的人；自己填的日期，出勤系統連動不會再改。</p>
+      <div class="st-scroll"><table class="st-tbl flv"><thead><tr><th>姓名</th><th>以前在職</th><th>這次到職日</th></tr></thead><tbody>${ps.map((p) => { const l = lastStint(p), need = needRehd(p);
+        return `<tr data-id="${esc(p.id)}"><td>${esc(p.n)}${p.d ? `<br><small class="muted">${esc(p.d)}</small>` : ''}</td><td>${(p.ps || []).map((x) => `${x.hd ? esc(ymdTxt(x.hd)) : '?'} → ${x.lv ? esc(ymdTxt(x.lv)) : '?'}`).join('<br>')}</td>
+        <td><input type="date" value="${need ? '' : esc(p.hd)}" min="${dayAfter(l.lv)}">${need ? '<br><small class="warn">⚠ 還沒填</small>' : ''}</td></tr>`; }).join('')}</tbody></table></div>
+      <div class="mf"><span class="sp"></span><button class="btn" data-x="close">取消</button><button class="btn pri" data-x="rhok">儲存</button></div>`, true);
+    setTimeout(() => { const i = $('tbody input', m); if (i && !i.value) i.focus(); }, 50);
+    m.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-x=rhok]')) return;
+      const ch = [];
+      for (const tr of $$('tbody tr', m)) {
+        const p = ps.find((x) => x.id === tr.dataset.id), d = $('input', tr), v = d.value, l = lastStint(p);
+        if (!v) continue;
+        if (!KB.parse(v)) { toast(`「${p.n}」：日期格式不對`); d.focus(); return; }
+        if (v <= l.lv) { toast(`「${p.n}」：這次到職日要在以前的離職日（${ymdTxt(l.lv)}）之後`); d.focus(); return; }
+        if (v !== p.hd) ch.push([p, v]);
+      }
+      ch.forEach(([p, v]) => put('p:' + p.id, { ...kv()['p:' + p.id], hd: v }));
+      m.close(); paintList(); toast(ch.length ? `已補上 ${ch.length} 人這次的到職日` : '沒有變更');
+      if (onlyId && ch.length) showPerson(onlyId);
     });
   }
   // 設為離職：問離職日期（回呼 lv＝日期，''＝不知道）
@@ -606,6 +636,7 @@
       const pid = e.target.closest('[data-pid]'); if (pid) { showPerson(pid.dataset.pid); return; }
       const sl = e.target.closest('[data-sl]'); if (sl) { sumList(sl.dataset.sl); return; }
       const fx = e.target.closest('[data-fixlv]'); if (fx) { fixLeaveDates(fx.dataset.fixlv); return; }
+      if (e.target.closest('[data-fixrehd]')) { fixRejoin(); return; }
       if (e.target.closest('[data-fixsex]')) { fixSex(); return; }
       const r = e.target.closest('[data-r]');
       if (r) { r.disabled = true; const done = () => { r.disabled = false; }; (r.dataset.r === 'month' ? reportPdf('month', st.rm) : r.dataset.r === 'year' ? reportPdf('year', st.ry) : exportStatsXlsx()).finally(done); return; }
@@ -1144,7 +1175,9 @@
   function lvWarn(all) {
     const n = new Map(); all.forEach((p) => { if (isLeft(p) && KB.parse(p.lv)) n.set(p.lv, (n.get(p.lv) || 0) + 1); });
     const sus = [...n.values()].filter((c) => c >= SAME_LV).reduce((a, b) => a + b, 0);
-    return sus ? `<div class="st-warn">⚠️ 有 ${sus} 人的離職日期是同一天，可能是補登時自動帶入，離職人數和離職率會不準。<button class="lnk" data-tab="data">到「資料」分頁一次補正 →</button></div>` : '';
+    const rh = all.filter(needRehd).length;
+    return (sus ? `<div class="st-warn">⚠️ 有 ${sus} 人的離職日期是同一天，可能是補登時自動帶入，離職人數和離職率會不準。<button class="lnk" data-tab="data">到「資料」分頁一次補正 →</button></div>` : '')
+      + (rh ? `<div class="st-warn">⚠️ 有 ${rh} 位回來上班的人還沒有這次的到職日（還是以前那段的），年資會算錯。<button class="lnk" data-fixrehd>補這次到職日 →</button></div>` : '');
   }
   function dataCheck(all, act, now) {
     const miss = [['性別', (p) => !sexOf(p)], ['生日', (p) => !KB.parse(p.b)], ['到職日', (p) => !KB.parse(p.hd)], ['手機或市話', (p) => !p.m && !p.tel], ['部門', (p) => !(p.d || '').trim()], ['職稱', (p) => !(p.t || '').trim()]]
@@ -1162,7 +1195,8 @@
     all.filter((p) => isLeft(p) && KB.parse(p.lv)).forEach((p) => { if (!lvG.has(p.lv)) lvG.set(p.lv, []); lvG.get(p.lv).push(p); });
     const sameLv = [...lvG].filter(([, ps]) => ps.length >= SAME_LV).sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? 1 : -1)).map(([d, ps]) => ({ d, ps }));
     const noLv = all.filter((p) => isLeft(p) && !KB.parse(p.lv));
-    return { miss, dup, old, noU, sameLv, noLv };
+    const rejoin = all.filter((p) => !isLeft(p) && lastStint(p)), rehd = rejoin.filter(needRehd);
+    return { miss, dup, old, noU, sameLv, noLv, rejoin, rehd };
   }
   function statsData(all, act, now) {
     const C = dataCheck(all, act, now);
@@ -1171,6 +1205,7 @@
       <p class="hint">點名字可以直接打開那個人，按「編輯」補上。</p>
       <h4 class="st-t">離職日期要確認</h4>${C.sameLv.length || C.noLv.length ? `${C.sameLv.map((g) => `<details class="dq"><summary><span>${esc(ymdTxt(g.d))} 同一天離職</span><b class="warn">${g.ps.length} 人</b></summary>${names(g.ps)}${isAdmin() ? `<p><button class="btn sm" data-fixlv="${esc(g.d)}">✏️ 一次補離職日</button></p>` : ''}</details>`).join('')}${C.noLv.length ? `<details class="dq"><summary><span>已離職但沒填離職日</span><b class="muted">${C.noLv.length} 人</b></summary>${names(C.noLv)}${isAdmin() ? '<p><button class="btn sm" data-fixlv="">✏️ 一次補離職日</button></p>' : ''}</details>` : ''}
       <p class="hint">${C.sameLv.length ? `很多人同一天離職，通常是補登舊員工時離職日自動帶成當天。請點名字→「編輯」改成實際離職日；真的不知道就把離職日清空。` : ''}沒填離職日的人不算進離職率和每年離職人數。</p>` : '<p class="hint">沒有問題。</p>'}
+      <h4 class="st-t">回來上班的人</h4>${C.rejoin.length ? `<details class="dq"${C.rehd.length ? ' open' : ''}><summary><span>${C.rehd.length ? '還沒有這次回來的到職日' : '以前離職、又回來上班'}</span><b class="${C.rehd.length ? 'warn' : 'ok'}">${C.rehd.length ? `${C.rehd.length} 人` : `✓ ${C.rejoin.length} 人都有填`}</b></summary>${names(C.rehd.length ? C.rehd : C.rejoin)}${isAdmin() ? '<p><button class="btn sm" data-fixrehd>📅 補這次到職日</button></p>' : ''}</details>` : '<p class="hint">沒有回來上班的人。</p>'}
       <h4 class="st-t">可能重複的資料</h4>${C.dup.length ? C.dup.map((g) => `<div class="dq-dup"><small>${esc(g.why)}</small>${g.ps.map((p) => `${nameBtn(p)}${isLeft(p) ? '<span class="muted">（已離職）</span>' : ''}`).join('、')}</div>`).join('') : '<p class="hint">沒有同名或同一支手機的資料。</p>'}
       <h4 class="st-t">超過 1 年沒更新</h4>${C.old.length ? tbl(['姓名', '部門', '最後修改'], C.old.map((p) => [nameBtn(p), esc(p.d || ''), esc(ymdTxt(p.u))])) : '<p class="hint">沒有超過 1 年沒更新的資料。</p>'}
       ${C.noU.length ? `<details class="dq"><summary><span>不知道最後修改時間</span><b class="muted">${C.noU.length} 人</b></summary><p class="hint" style="margin:6px 0">v1.33.0 以前建立、之後還沒改過的資料，改過一次就會開始記。</p>${names(C.noU)}</details>` : ''}`;
@@ -1334,7 +1369,7 @@
   const ATT_PROD = 'https://script.google.com/macros/s/AKfycbw9NeMYaL-oQ6yAVjGEJDZ_zbKB6zOxhyLisWECsz0707LQO4EvZCzSJOx2vCp0mU3C/exec';
   const attUrl = () => { if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) { try { const o = localStorage.getItem('kitchenforms-att-url'); if (o) return o; } catch (e) { /* */ } } return ATT_PROD; };
   const att = { busy: false, at: 0, err: '', last: null };
-  const ATT_LOGIC = '|3'; // 比對規則的版本：改了規則就換，裝置會馬上重新比對一次
+  const ATT_LOGIC = '|4'; // 比對規則的版本：改了規則就換，裝置會馬上重新比對一次
   const attOn = () => conf().att !== false;
   const nameKey = (s) => String(s || '').replace(/\s+/g, '');
   const ymdOk = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
@@ -1352,10 +1387,11 @@
   }
   function applyAtt(emps, shifts) {
     const T = ymdOf(new Date());
-    const first = {}, lastW = {}, latest = {}, days = {};
+    const first = {}, lastW = {}, latest = {}, days = {}, wdays = {};
     for (const s of shifts || []) {
       if (!s || s.isOff || !ymdOk(s.date)) continue;
       (days[s.empId] = days[s.empId] || []).push(s.date);
+      if ((s.segments || []).some((x) => x && x.in && x.out) && s.date <= T) (wdays[s.empId] = wdays[s.empId] || []).push(s.date);
       if (!first[s.empId] || s.date < first[s.empId]) first[s.empId] = s.date;
       if (!latest[s.empId] || s.date > latest[s.empId]) latest[s.empId] = s.date;
       if ((s.segments || []).some((x) => x && x.in && x.out) && s.date <= T && (!lastW[s.empId] || s.date > lastW[s.empId])) lastW[s.empId] = s.date;
@@ -1397,7 +1433,7 @@
       if (add) { put('p:' + p.id, { ...kv()['p:' + p.id], ps }); pastFix.push(p.n); changed = true; }
     });
     // 離職日之後第一天有排班／打卡的日子（出勤系統的到職日還是舊的時候，用這天當這次回來的到職日）
-    const firstAfter = (aid, d) => (days[aid] || []).filter((x) => x > d).sort()[0] || '';
+    const firstAfter = (aid, d) => (wdays[aid] || []).filter((x) => x > d).sort()[0] || (days[aid] || []).filter((x) => x > d).sort()[0] || '';
     // 在職／離職跟著出勤系統：link.out ＝ 記下的離職日（'-'＝沒填日期），link.own ＝ 這個離職是我們設的（管理者自己填的離職日不改）
     // 舊員工回來上班：出勤系統是在職，而且離職日之後又有到職日或排班／打卡 → 通訊錄恢復在職，到職日改成這次的
     const comeBack = (link, ev) => {
@@ -1476,7 +1512,8 @@
       if (active) {
         const p = kv()['p:' + link.p];
         const last = p && !isLeft(p) ? (p.ps || []).filter((x) => ymdOk(x.lv)).sort((a, b) => (a.lv < b.lv ? -1 : 1)).pop() : null;
-        if (last && (!ymdOk(p.hd) || p.hd <= last.lv)) {
+        // 還是以前那段的到職日，或是我們自動帶的（例如先用排班日，之後有實際打卡日）→ 改成這次回來實際上班的日子
+        if (last && (!ymdOk(p.hd) || p.hd <= last.lv || (link.hd && p.hd === link.hd && !(hd && hd > last.lv)))) {
           const nh = hd && hd > last.lv ? hd : firstAfter(e.id, last.lv);
           if (nh && nh !== p.hd) { put('p:' + link.p, { ...p, hd: nh }); link.hd = nh; rehd.push(`${p.n}（${nh}）`); changed = true; }
         }
