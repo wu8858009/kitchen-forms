@@ -389,7 +389,9 @@ def _update_loop():
     while True:
         if _update["ready"]:
             _notify_update()
-            time.sleep(600)  # 按了「稍後」：10 分鐘後再提醒
+            # 按了「稍後」：10 分鐘後再提醒；套用了（網頁更新不用重開）就馬上回到每分鐘檢查，不會卡 10 分鐘
+            _update_wake.wait(600)
+            _update_wake.clear()
             continue
         _update["last"] = time.time()
         try:
@@ -415,6 +417,7 @@ def _apply_update():
         ACTIVE_SITE[0] = Path(u["dir"])
         _update["ready"] = None
         _log(f"已套用新版網頁 v{u['version']}（不用重開）")
+        _update_wake.set()  # 叫醒檢查迴圈，接著照常每分鐘檢查
         try:  # 清掉更舊的下載
             for d in _site_root().iterdir():
                 if d.is_dir() and d != ACTIVE_SITE[0] and d != old:
