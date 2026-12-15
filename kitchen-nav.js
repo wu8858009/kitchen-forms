@@ -218,7 +218,7 @@
   //   有自己處理的系統（設 window.__kfPermLive，例如盤點）→ 送出 kf-perm 事件，畫面直接重畫
   //   資料跟角色有關的系統（薪資班表、通訊錄）→ 等你沒在打字、沒開視窗時，存好資料再重新載入
   if (mod && window.KitchenAuth && window.KitchenAuth.on) {
-    const permKey = () => { const s = window.KitchenAuth.get(), me = (s && s.me) || {}, p = me.perms || {}; return JSON.stringify([me.role, p[mod], mod === 'stock' ? !!p.stockEdit : 0]); };
+    const permKey = () => { const s = window.KitchenAuth.get(), me = (s && s.me) || {}, p = me.perms || {}; return JSON.stringify([me.role, p[mod], mod === 'stock' ? !!p.stockEdit : mod === 'contacts' ? !!p.contactsEdit : 0]); };
     let lastPerm = permKey(), permBusy = false;
     const busyNow = () => { const a = document.activeElement; return !!(document.querySelector('.modal-bg, dialog[open]') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !(a.type === 'search' && !a.value))); };
     window.KitchenAuth.watch(async () => {
