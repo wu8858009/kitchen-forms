@@ -1,12 +1,12 @@
 {
-  "version": "1.49.2",
-  "notes": "通訊錄：舊員工回來上班（出勤系統在職）自動恢復在職",
+  "version": "1.49.3",
+  "notes": "通訊錄：舊員工回來（出勤系統重新建檔也算）自動恢復在職，併回重複的聯絡人",
   "date": "2026-12-15",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.2/KitchenForms-1.49.2.exe",
-  "sha256": "e8285d52a49e237c9a50bccec3dd9495b6d3aa2046cbc4e1bea24e59039526e8",
-  "size": 27775485,
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.3/KitchenForms-1.49.3.exe",
+  "sha256": "e073d53ee22c51b2a3dd71e14d9dd3ee0f69f12c0d60bc87194bf2be479fbc32",
+  "size": 27775681,
   "core": "eaed60d6899fb4b1",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.2/KitchenForms-site-1.49.2.zip",
-  "siteSha256": "b3397ffe399b734e085f039c6450f12ba8cf4a6f27e93f48ea11b3d360a3971d",
-  "siteSize": 7021345
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.3/KitchenForms-site-1.49.3.zip",
+  "siteSha256": "b4c5c2efa177d1842f3b2b60635d77fcfab9295494df770a585a9d56d4c8075c",
+  "siteSize": 7021931
 }

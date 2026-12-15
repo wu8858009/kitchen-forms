@@ -1325,6 +1325,7 @@
   const ATT_PROD = 'https://script.google.com/macros/s/AKfycbw9NeMYaL-oQ6yAVjGEJDZ_zbKB6zOxhyLisWECsz0707LQO4EvZCzSJOx2vCp0mU3C/exec';
   const attUrl = () => { if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) { try { const o = localStorage.getItem('kitchenforms-att-url'); if (o) return o; } catch (e) { /* */ } } return ATT_PROD; };
   const att = { busy: false, at: 0, err: '', last: null };
+  const ATT_LOGIC = '|2'; // 比對規則的版本：改了規則就換，裝置會馬上重新比對一次
   const attOn = () => conf().att !== false;
   const nameKey = (s) => String(s || '').replace(/\s+/g, '');
   const ymdOk = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
@@ -1357,9 +1358,21 @@
     };
     const map = {};
     for (const [k, v] of Object.entries((kv()['cf:att'] || {}).m || {})) map[k] = { ...v };
-    const linked = new Set(Object.values(map).map((l) => l.p));
+    // 出勤系統裡在職的人；通訊錄的人 → 連到哪些出勤員工
+    const activeIds = new Set((emps || []).filter((e) => e && e.id && e.isActive !== false).map((e) => e.id));
+    const ownerOf = {};
+    for (const [aid, l] of Object.entries(map)) (ownerOf[l.p] = ownerOf[l.p] || []).push(aid);
+    // 用名字找通訊錄的人：沒連過的，或只連到「已離職／已刪掉」出勤員工的（舊員工回來，出勤系統常常是重新建一筆）；同名先挑已離職的
     const byName = new Map();
-    people().forEach((p) => { const k = nameKey(p.n); if (k && !byName.has(k) && !linked.has(p.id)) byName.set(k, p); });
+    people().forEach((p) => {
+      const k = nameKey(p.n);
+      if (!k || (ownerOf[p.id] || []).some((a) => activeIds.has(a))) return;
+      const cur = byName.get(k);
+      if (!cur || (isLeft(p) && !isLeft(cur))) byName.set(k, p);
+    });
+    const unlinkOld = (pid) => { for (const a of ownerOf[pid] || []) delete map[a]; ownerOf[pid] = []; };
+    // 我們自動加的、還沒人改過的聯絡人（只有姓名、到職日）
+    const isStub = (pid) => { const v = kv()['p:' + pid]; return !!v && Object.keys(v).every((k) => ['n', 'hd', 'hx', 'u'].includes(k)); };
     const added = [], filled = [], left = [], back = [];
     let changed = false, n = 0;
     // 在職／離職跟著出勤系統：link.out ＝ 記下的離職日（'-'＝沒填日期），link.own ＝ 這個離職是我們設的（管理者自己填的離職日不改）
@@ -1374,6 +1387,7 @@
       const p = kv()['p:' + link.p];
       if (!p) return false;
       if (!active) {
+        if (!link.out && isLeft(p)) { link.out = p.lv || '-'; return true; }
         let lv = rd || T;
         if (lv > T) lv = T;
         if (p.hd && lv < p.hd) lv = p.hd;
@@ -1385,9 +1399,9 @@
         if (link.own && rd && lv !== link.out && isLeft(p) && p.lv === link.out) { put('p:' + link.p, { ...p, lv }); link.out = lv; left.push(`${p.n}（${lv}）`); return true; }
         return false;
       }
-      const after = ev && isLeft(p) && (!p.lv || (ev.hd && ev.hd > p.lv) || (ev.last && ev.last > p.lv));
-      if (!link.out && !after) return false;
-      if (isLeft(p) && (after || (p.lv || '-') === link.out)) comeBack(link, ev || {});
+      // 出勤系統是在職、通訊錄是已離職 → 恢復在職（舊員工回來）
+      if (!link.out && !isLeft(p)) return false;
+      if (isLeft(p)) comeBack(link, ev || {});
       delete link.out; delete link.own;
       return true;
     };
@@ -1398,15 +1412,28 @@
       const hd = ymdOk(e.hireDate) ? e.hireDate : first[e.id] || '';
       const active = e.isActive !== false;
       let link = map[e.id];
+      if (link && active && isStub(link.p)) {
+        // 之前舊員工回來時被當成新人另外加了一筆：併回原本那筆舊資料（刪掉自動加的那筆）
+        const old = byName.get(nameKey(e.name));
+        if (old && old.id !== link.p && isLeft(old)) {
+          put('p:' + link.p, null);
+          unlinkOld(old.id);
+          link = map[e.id] = { p: old.id, hd: link.hd || '' };
+          byName.delete(nameKey(e.name));
+          changed = true;
+        }
+      }
       if (link) {
         const p = kv()['p:' + link.p];
         if (!p) continue; // 管理者在通訊錄刪掉了：不再加回
         // 出勤系統的到職日改了（例如照片讀到更早的上班日），而通訊錄還是我們帶入的那天 → 跟著改
         if (hd && hd !== (link.hd || '') && (!p.hd || (link.hd && p.hd === link.hd))) { put('p:' + link.p, { ...p, hd }); link.hd = hd; filled.push(p.n); changed = true; }
       } else {
-        const p = byName.get(nameKey(e.name));
+        let p = byName.get(nameKey(e.name));
+        if (p && (ownerOf[p.id] || []).length && !active) p = null; // 已經連到別的出勤員工：只有在職的才搶過來
         if (p) { // 通訊錄已經有這個名字：連起來，沒填到職日的補上
           byName.delete(nameKey(e.name));
+          unlinkOld(p.id);
           link = map[e.id] = { p: p.id, hd: '' }; // hd 只記「我們帶入的」，原本就有的到職日以後也不會被改
           if (!p.hd && hd) { put('p:' + p.id, { ...kv()['p:' + p.id], hd }); link.hd = hd; filled.push(p.n); }
           if (isLeft(p) && !active) link.out = p.lv || '-';
@@ -1420,7 +1447,7 @@
           continue;
         } else continue; // 出勤系統裡已離職、通訊錄也沒有的舊員工：不加
       }
-      if (syncState(link, active, active ? '' : rdOf(e), active ? { hd, last: latest[e.id] || '' } : null)) changed = true;
+      if (syncState(link, active, active ? '' : rdOf(e), active ? { hd } : null)) changed = true;
     }
     // 出勤系統把人整個刪掉了（排班表上不會再出現）：當作今天離職
     if ((emps || []).length) for (const [aid, link] of Object.entries(map)) if (!seen.has(aid) && kv()['p:' + link.p] && syncState(link, false, '')) changed = true;
@@ -1437,12 +1464,12 @@
     try {
       const r0 = await attCall('rev');
       let seen = ''; try { seen = localStorage.getItem('kitchenforms-att-rev') || ''; } catch (e) { /* */ }
-      if (!manual && seen && seen === String(r0.rev)) { att.at = Date.now(); att.err = ''; return null; }
+      if (!manual && seen && seen === String(r0.rev) + ATT_LOGIC) { att.at = Date.now(); att.err = ''; return null; }
       if (token()) await syncNow(); // 先拿到別台電腦剛加的人
       const d = await attCall('load');
       if (d.me && d.me.empId) throw { code: 'err', error: '這台登入的是員工帳號，只看得到自己，請用出勤系統的管理者帳號登入' };
       out = applyAtt(d.employees, d.shiftSchedule);
-      try { localStorage.setItem('kitchenforms-att-rev', String(d.rev)); } catch (e) { /* */ }
+      try { localStorage.setItem('kitchenforms-att-rev', String(d.rev) + ATT_LOGIC); } catch (e) { /* */ }
       att.at = Date.now(); att.err = ''; att.last = out;
       if (out.changed) {
         rerender();
