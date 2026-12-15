@@ -1,12 +1,12 @@
 {
-  "version": "1.49.7",
-  "notes": "通訊錄：回來上班的人可以補這次的實際到職日（實際打卡日優先，提醒還沒填的人）",
+  "version": "1.50.0",
+  "notes": "權限管理可以開「通訊錄修改」，有開的員工可以新增、編輯聯絡人",
   "date": "2026-12-15",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.7/KitchenForms-1.49.7.exe",
-  "sha256": "8f9656b9bdf9b7a0ba21b86acfe0dac8ff0b339497841e4f498daffadbb9838b",
-  "size": 27778402,
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.50.0/KitchenForms-1.50.0.exe",
+  "sha256": "81019e0f4acb62f9d7d504ce111448343fd95f1b253a2fd366d9891dfcb04fc5",
+  "size": 27778499,
   "core": "25aa9e174b089e00",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.7/KitchenForms-site-1.49.7.zip",
-  "siteSha256": "00d70a594be84ff4250f157ce883c8cb6948044ae8f40db1b016f8cf5ae90383",
-  "siteSize": 7024438
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.50.0/KitchenForms-site-1.50.0.zip",
+  "siteSha256": "1084ee9561380c58a11ef658b25801b09a044c3913049d9ff55d843078397272",
+  "siteSize": 7024756
 }
