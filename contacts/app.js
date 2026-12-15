@@ -233,8 +233,14 @@
       if (old.st !== 'left' && v.st === 'left') add('out', null, v.lv || '');
       if (old.st === 'left' && v.st !== 'left') add('back', null, old.hd || old.lv ? `${old.hd || ''}~${old.lv || ''}` : null);
     }
+    // 以前的在職期間（ps：[{hd, lv}]）：復職時把上一段的到職日、離職日存起來，不會被這次的覆蓋；編輯表單沒有這欄，沿用舊的
+    let ps = [...((v.ps || (old && old.ps)) || [])];
+    if (old && old.st === 'left' && v.st !== 'left' && (old.hd || old.lv) && !ps.some((x) => x.hd === (old.hd || '') && x.lv === (old.lv || ''))) ps.push({ hd: old.hd || '', lv: old.lv || '' });
+    ps = ps.sort((a, b) => ((a.hd || a.lv) < (b.hd || b.lv) ? -1 : 1)).slice(-20);
     const ymd0 = at.slice(0, 10);
-    return { ...v, hx: hx.slice(-60), u: ymd0 };
+    const out = { ...v, hx: hx.slice(-60), u: ymd0 };
+    if (ps.length) out.ps = ps; else delete out.ps;
+    return out;
   }
   const conf = () => kv()['cf:main'] || {};
   const people = () => Object.entries(kv()).filter(([k, v]) => k.startsWith('p:') && v && v.n).map(([k, v]) => ({ ...v, id: k.slice(2) }));
@@ -412,6 +418,7 @@
       ${row('Email', p.mail, cp(p.mail, 'Email') + (DESK ? '' : `<a class="ab" href="mailto:${esc(p.mail)}" title="寄信">✉️</a>`))}
       ${(() => { const t = KB.tenure(p.hd, isLeft(p) ? p.lv : ''); if (!t) return ''; const an = isLeft(p) ? null : KB.anniv(p.hd), pb = isLeft(p) ? null : KB.prob(p.hd, PROB());
         return `<div class="dt-row"><span class="k">到職</span><span class="v">${ymdTxt(p.hd)}${isLeft(p) && p.lv ? ` → ${ymdTxt(p.lv)}` : ''}<span class="bd-tags"><span class="tg ten">💼 ${t.future != null ? `${t.future} 天後到職` : `年資 ${t.text}`}</span>${an && an.days <= 7 ? `<span class="tg ${an.days === 0 ? 'today' : 'soon'}">🎉 ${an.days === 0 ? '今天' : an.days + ' 天後'}到職滿 ${an.years} 年</span>` : ''}${pb && pb.days >= 0 ? `<span class="tg ${pb.days <= 14 ? 'soon' : 'pb'}">⏳ 試用期到 ${ymdTxt(pb.end)}（${pb.days === 0 ? '今天' : '還有 ' + pb.days + ' 天'}）</span>` : ''}</span></span></div>`; })()}
+      ${(p.ps || []).length ? `<div class="dt-row"><span class="k">以前在職</span><span class="v">${p.ps.map((x) => `${x.hd ? ymdTxt(x.hd) : '?'} → ${x.lv ? ymdTxt(x.lv) : '?'}${KB.parse(x.hd) && KB.parse(x.lv) ? `<small class="muted">（${esc((KB.tenure(x.hd, x.lv) || {}).text || '')}）</small>` : ''}`).join('<br>')}</span></div>` : ''}
       ${(() => { const b = KB.info(p.b); if (!b) return ''; return `<div class="dt-row"><span class="k">生日</span><span class="v">${b.y}/${String(b.m).padStart(2, '0')}/${String(b.d).padStart(2, '0')}　<b>${b.age} 歲</b>
           <span class="bd-tags"><span class="tg">${b.starSym} ${b.star}</span><span class="tg">${b.animalEmo} 屬${b.animal}</span>${isLeft(p) ? '' : `<span class="tg ${b.days === 0 ? 'today' : b.days <= 7 ? 'soon' : ''}">${b.days === 0 ? '🎉 今天生日' : `🎂 還有 ${b.days} 天（滿 ${b.turn} 歲）`}</span>`}</span></span></div>`; })()}
       ${p.note ? `<div class="dt-row"><span class="k">備註</span><span class="v note">${esc(p.note)}</span></div>` : ''}
@@ -1024,9 +1031,11 @@
   const pct = (a, b) => (b > 0 ? `${((a / b) * 100).toFixed(1)}%` : '—');
   const fmtMon = (m) => { if (m == null) return '—'; m = Math.round(m); const y = Math.floor(m / 12), r = m % 12; return `${y ? y + ' 年' : ''}${y && r ? ' ' : ''}${r ? r + ' 個月' : ''}` || '不到 1 個月'; };
   // 某一天在職的人：沒填到職日當作一直都在；已離職但沒填離職日的不算
-  const activeAt = (all, D) => all.filter((p) => (!KB.parse(p.hd) || p.hd <= D) && (!isLeft(p) || (KB.parse(p.lv) ? p.lv > D : false)));
-  const leftIn = (all, A, B) => all.filter((p) => isLeft(p) && KB.parse(p.lv) && p.lv >= A && p.lv <= B);
-  const hiredIn = (all, A, B) => all.filter((p) => KB.parse(p.hd) && p.hd >= A && p.hd <= B);
+  const pastOf = (p) => (p.ps || []).filter((x) => KB.parse(x.hd) || KB.parse(x.lv));
+  const activeAt = (all, D) => all.filter((p) => ((!KB.parse(p.hd) || p.hd <= D) && (!isLeft(p) || (KB.parse(p.lv) ? p.lv > D : false)))
+    || pastOf(p).some((x) => (!KB.parse(x.hd) || x.hd <= D) && KB.parse(x.lv) && x.lv > D));
+  const leftIn = (all, A, B) => all.filter((p) => (isLeft(p) && KB.parse(p.lv) && p.lv >= A && p.lv <= B) || pastOf(p).some((x) => KB.parse(x.lv) && x.lv >= A && x.lv <= B));
+  const hiredIn = (all, A, B) => all.filter((p) => (KB.parse(p.hd) && p.hd >= A && p.hd <= B) || pastOf(p).some((x) => KB.parse(x.hd) && x.hd >= A && x.hd <= B));
   // 離職率＝期間離職人數 ÷ 平均在職人數（期初＋期末）÷ 2
   function turnover(all, A, B) {
     const a0 = KB.parse(A), prev = ymdOf(new Date(a0.y, a0.m - 1, a0.d - 1)), s0 = activeAt(all, prev).length, s1 = activeAt(all, B).length, n = leftIn(all, A, B).length;
