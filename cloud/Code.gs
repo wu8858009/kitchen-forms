@@ -19,8 +19,8 @@
 const SH_PEOPLE = '人員權限';
 const SH_DEV = '登入裝置';
 const SH_LOG = '操作紀錄', LOG_HEAD = ['時間', '人員', '系統', '動作', '內容'];
-const MODS = ['fridge', 'prep', 'dish', 'meal', 'sop', 'equip', 'energy', 'taxid', 'mileage', 'pay', 'contacts', 'journal', 'attend', 'stock', 'skpro', 'stockEdit'];
-const HEAD = ['姓名', '角色', '冰箱溫度', '備料交接', '菜品銷售', '員工餐', '廚房SOP', '設備管家', '水電瓦斯', '統編紀錄', '公里油資', '薪資班表', '通訊錄', '工作週誌', '出勤管理', '盤點', '新光保全', '盤點品項修改', '水電瓦斯權限', '水電瓦斯區域', '停用', 'PIN雜湊', '更新時間'];
+const MODS = ['fridge', 'prep', 'dish', 'meal', 'sop', 'equip', 'energy', 'taxid', 'mileage', 'pay', 'contacts', 'journal', 'attend', 'stock', 'skpro', 'stockEdit', 'contactsEdit'];
+const HEAD = ['姓名', '角色', '冰箱溫度', '備料交接', '菜品銷售', '員工餐', '廚房SOP', '設備管家', '水電瓦斯', '統編紀錄', '公里油資', '薪資班表', '通訊錄', '工作週誌', '出勤管理', '盤點', '新光保全', '盤點品項修改', '通訊錄修改', '水電瓦斯權限', '水電瓦斯區域', '停用', 'PIN雜湊', '更新時間'];
 // 水電瓦斯抄表每個人能看什麼：權限（查看／編輯／完整）＋區域（用「、」分開，空白＝全部區域）
 const EN_LV = { '查看': 'View', '編輯': 'Edit', '完整': 'Full' }, EN_LVN = { View: '查看', Edit: '編輯', Full: '完整' };
 function enRead_(lv, g) { return { lv: EN_LV[String(lv == null ? '' : lv).trim()] || 'Edit', g: String(g == null ? '' : g).split(/[、,，\n]+/).map((x) => x.trim()).filter(Boolean) }; }
@@ -306,7 +306,11 @@ function renamePayKeys_(from, to, by) {
 function ctSync_(me, q) {
   if (me.role !== 'admin' && !me.perms.contacts) return { ok: false, code: 'perm', error: '你沒有企業通訊錄的權限' };
   const ch = q.changes || {}, keys = Object.keys(ch).filter((k) => /^(cf|p):/.test(k));
-  if (keys.length && me.role !== 'admin') return { ok: false, code: 'perm', error: '只有管理者可以修改通訊錄' };
+  // 聯絡人（p:）：管理者或有「通訊錄修改」（contactsEdit）權限的人能改；公司與部門、出勤連動設定（cf:）只有管理者能改
+  if (keys.length && me.role !== 'admin') {
+    if (!me.perms.contactsEdit) return { ok: false, code: 'perm', error: '你沒有修改通訊錄的權限' };
+    if (keys.some((k) => !/^p:/.test(k))) return { ok: false, code: 'perm', error: '公司與部門設定只有管理者可以修改' };
+  }
   const sh = sheet_(SH_CT, PREP_HEAD), n = sh.getLastRow() - 1;
   const rows = n > 0 ? sh.getRange(2, 1, n, PREP_HEAD.length).getValues() : [];
   const idx = {};

@@ -123,6 +123,8 @@
   const authOn = () => !!(AUTH() && AUTH().on);
   const meName = () => { const s = AUTH() && AUTH().get(); return (s && s.me && s.me.name) || ''; };
   const isAdmin = () => !authOn() || AUTH().isAdmin();
+  // 可以新增、編輯聯絡人：管理者，或有「通訊錄修改」權限的人（公司與部門、出勤連動、獎金設定、匯出 Excel 還是只有管理者）
+  const canEdit = () => { if (isAdmin()) return true; const s = AUTH().get(); return !!(s && s.me && s.me.perms && s.me.perms.contactsEdit); };
   const token = () => { const A = AUTH(), s = A && A.get(); return s && s.token && A.url ? s.token : ''; };
 
   // ------------------------------------------------------------------ 雲端同步（鍵 → JSON；只上傳有改的鍵，只下載別人改過的鍵）
@@ -157,9 +159,10 @@
         return true;
       }
       const L = flat(), B = db._sync.base || {}, ch = {};
-      if (isAdmin()) {
-        for (const k of Object.keys(L)) if (L[k] !== B[k]) ch[k] = L[k];
-        for (const k of Object.keys(B)) if (!(k in L)) ch[k] = null;
+      if (canEdit()) {
+        const ok = (k) => isAdmin() || k.startsWith('p:');
+        for (const k of Object.keys(L)) if (L[k] !== B[k] && ok(k)) ch[k] = L[k];
+        for (const k of Object.keys(B)) if (!(k in L) && ok(k)) ch[k] = null;
       }
       const r = await A.call('ct_sync', { token: tk, since: db._sync.rev || 0, changes: ch });
       if (!r.ok) throw r;
@@ -197,7 +200,7 @@
     if (!tk || document.hidden || sync.busy) return;
     if (!db._sync || db._sync.who !== meName()) return syncNow();
     try {
-      if (isAdmin()) {
+      if (canEdit()) {
         const B = db._sync.base || {}, L = flat();
         if (Object.keys(L).some((k) => L[k] !== B[k]) || Object.keys(B).some((k) => !(k in L))) return syncNow();
       }
@@ -217,7 +220,7 @@
   // ------------------------------------------------------------------ 資料
   const kv = () => db.kv;
   function put(k, v) {
-    if (!isAdmin()) return;
+    if (!canEdit() || (!isAdmin() && !k.startsWith('p:'))) return;
     if (v == null) delete db.kv[k];
     else { if (k.startsWith('p:')) v = withHistory(db.kv[k], v); db.kv[k] = v; }
     save();
@@ -339,7 +342,7 @@
       anyPt || view.dept === '🙋' ? `<button class="chip pt ${view.dept === '🙋' ? 'on' : ''}" data-dept="🙋">🙋 短期打工 <b>${ptHit.length}</b></button>` : '',
       gone.length || view.dept === '🚪' ? `<button class="chip gone ${view.dept === '🚪' ? 'on' : ''}" data-dept="🚪">🚪 已離職 <b>${goneHit.length}</b></button>` : ''].join('');
     const adm = $('#adm');
-    adm.innerHTML = isAdmin() ? `<button class="btn pri" data-a="new">＋ 新增<span class="lg">聯絡人</span></button><button class="btn" data-a="import">⬆ 匯入</button><button class="btn" data-a="export">⬇ 匯出</button><button class="btn gear" data-a="stats" title="人數統計">📊<span class="lg"> 統計</span></button><button class="btn gear" data-a="settings" title="公司與部門">⚙️<span class="lg"> 公司與部門</span></button>`
+    adm.innerHTML = canEdit() ? `<button class="btn pri" data-a="new">＋ 新增<span class="lg">聯絡人</span></button><button class="btn" data-a="import">⬆ 匯入</button><button class="btn" data-a="export">⬇ 匯出</button><button class="btn gear" data-a="stats" title="人數統計">📊<span class="lg"> 統計</span></button>${isAdmin() ? '<button class="btn gear" data-a="settings" title="公司與部門">⚙️<span class="lg"> 公司與部門</span></button>' : ''}`
       : `<button class="btn" data-a="export">⬇ 存到手機通訊錄</button><button class="btn" data-a="stats">📊 人數統計</button>`;
     let list = view.dept === '🚪' ? goneHit : view.dept === '🙋' ? ptHit : hit;
     if (view.dept === '🚪' || view.dept === '🙋') { /* 已離職、短期打工 */ } else if (view.dept === '★') list = list.filter((p) => F.includes(p.id));
@@ -348,7 +351,7 @@
     else if (view.dept) list = list.filter((p) => ((p.d || '').trim() || NONE) === view.dept);
     let h;
     if (!all.length) {
-      h = `<div class="empty">📇 通訊錄還是空的。<br>${isAdmin() ? '按「＋ 新增聯絡人」一筆一筆加，或按「⬆ 匯入」從 Excel 貼上整份名單。' : token() ? '管理者還沒有建立通訊錄。' : '請先到首頁登入。'}</div>`;
+      h = `<div class="empty">📇 通訊錄還是空的。<br>${canEdit() ? '按「＋ 新增聯絡人」一筆一筆加，或按「⬆ 匯入」從 Excel 貼上整份名單。' : token() ? '管理者還沒有建立通訊錄。' : '請先到首頁登入。'}</div>`;
     } else if (!list.length) {
       h = `<div class="empty">${view.dept === '★' && !q ? '還沒有常用的聯絡人。<br>點開聯絡人按「☆ 加到常用」，以後在這裡和首頁一眼就找到。' : view.dept === '🎂' && !q ? `${MON()} 月沒有人生日。` : view.dept === '🚪' && !q ? '沒有已離職的人。' : view.dept === '🔔' && !q ? '最近沒有生日、到職週年或試用期到期的人。' : view.dept === '🙋' && !q ? '還沒有標記可以找來短期打工的人。<br>點開聯絡人 →「✏️ 編輯」→ 勾「🙋 可以找來短期打工」。' : `找不到「${esc(q)}」`}</div>`;
     } else {
@@ -418,13 +421,13 @@
       ${row('Email', p.mail, cp(p.mail, 'Email') + (DESK ? '' : `<a class="ab" href="mailto:${esc(p.mail)}" title="寄信">✉️</a>`))}
       ${(() => { const t = KB.tenure(p.hd, isLeft(p) ? p.lv : ''); if (!t) return ''; const an = isLeft(p) ? null : KB.anniv(p.hd), pb = isLeft(p) ? null : KB.prob(p.hd, PROB());
         return `<div class="dt-row"><span class="k">到職</span><span class="v">${ymdTxt(p.hd)}${isLeft(p) && p.lv ? ` → ${ymdTxt(p.lv)}` : ''}<span class="bd-tags"><span class="tg ten">💼 ${t.future != null ? `${t.future} 天後到職` : `年資 ${t.text}`}</span>${an && an.days <= 7 ? `<span class="tg ${an.days === 0 ? 'today' : 'soon'}">🎉 ${an.days === 0 ? '今天' : an.days + ' 天後'}到職滿 ${an.years} 年</span>` : ''}${pb && pb.days >= 0 ? `<span class="tg ${pb.days <= 14 ? 'soon' : 'pb'}">⏳ 試用期到 ${ymdTxt(pb.end)}（${pb.days === 0 ? '今天' : '還有 ' + pb.days + ' 天'}）</span>` : ''}</span></span></div>`; })()}
-      ${(p.ps || []).length ? `<div class="dt-row"><span class="k">以前在職</span><span class="v">${p.ps.map((x) => `${x.hd ? ymdTxt(x.hd) : '?'} → ${x.lv ? ymdTxt(x.lv) : '?'}${KB.parse(x.hd) && KB.parse(x.lv) ? `<small class="muted">（${esc((KB.tenure(x.hd, x.lv) || {}).text || '')}）</small>` : ''}`).join('<br>')}${needRehd(p) ? '<span class="bd-tags"><span class="tg soon">⚠ 還沒有這次回來的到職日</span></span>' : ''}</span><span class="acts">${isAdmin() && !isLeft(p) ? '<button class="btn sm" data-x="rehd">📅 補這次到職日</button>' : ''}</span></div>` : ''}
+      ${(p.ps || []).length ? `<div class="dt-row"><span class="k">以前在職</span><span class="v">${p.ps.map((x) => `${x.hd ? ymdTxt(x.hd) : '?'} → ${x.lv ? ymdTxt(x.lv) : '?'}${KB.parse(x.hd) && KB.parse(x.lv) ? `<small class="muted">（${esc((KB.tenure(x.hd, x.lv) || {}).text || '')}）</small>` : ''}`).join('<br>')}${needRehd(p) ? '<span class="bd-tags"><span class="tg soon">⚠ 還沒有這次回來的到職日</span></span>' : ''}</span><span class="acts">${canEdit() && !isLeft(p) ? '<button class="btn sm" data-x="rehd">📅 補這次到職日</button>' : ''}</span></div>` : ''}
       ${(() => { const b = KB.info(p.b); if (!b) return ''; return `<div class="dt-row"><span class="k">生日</span><span class="v">${b.y}/${String(b.m).padStart(2, '0')}/${String(b.d).padStart(2, '0')}　<b>${b.age} 歲</b>
           <span class="bd-tags"><span class="tg">${b.starSym} ${b.star}</span><span class="tg">${b.animalEmo} 屬${b.animal}</span>${isLeft(p) ? '' : `<span class="tg ${b.days === 0 ? 'today' : b.days <= 7 ? 'soon' : ''}">${b.days === 0 ? '🎉 今天生日' : `🎂 還有 ${b.days} 天（滿 ${b.turn} 歲）`}</span>`}</span></span></div>`; })()}
       ${p.note ? `<div class="dt-row"><span class="k">備註</span><span class="v note">${esc(p.note)}</span></div>` : ''}
       ${(p.hx || []).length ? `<details class="hx"><summary>🕘 異動紀錄（${p.hx.length}）</summary><ol>${[...p.hx].reverse().map(hxLine).join('')}</ol></details>` : ''}
       <div class="dt-foot"><button class="btn" data-x="fav">${isFav(id) ? '★ 取消常用' : '☆ 加到常用'}</button><button class="btn" data-x="vcf">📲 存到手機通訊錄</button>
-        <span class="sp"></span>${isAdmin() ? `<button class="btn" data-x="st">${isLeft(p) ? '↩ 恢復在職' : '🚪 設為離職'}</button><button class="btn" data-x="edit">✏️ 編輯</button>` : ''}<button class="btn" data-x="close">關閉</button></div>`);
+        <span class="sp"></span>${canEdit() ? `<button class="btn" data-x="st">${isLeft(p) ? '↩ 恢復在職' : '🚪 設為離職'}</button><button class="btn" data-x="edit">✏️ 編輯</button>` : ''}<button class="btn" data-x="close">關閉</button></div>`);
     bg.addEventListener('click', (e) => {
       const x = e.target.closest('[data-x]'); if (!x) return;
       if (x.dataset.x === 'fav') { const on = toggleFav(id); x.textContent = on ? '★ 取消常用' : '☆ 加到常用'; toast(on ? '已加到常用' : '已從常用移除'); paintList(); }
@@ -548,7 +551,7 @@
     ['line', 'LINE ID', 'text', '', 6, '其他'], ['mail', 'Email', 'email', '', 6], ['note', '備註', 'area', '', 6]];
   const SECS = { 基本資料: 'basic', 電話: 'tel', 短期打工: 'pt', 其他: 'etc' };
   function editPerson(id) {
-    if (!isAdmin()) return;
+    if (!canEdit()) return;
     const p = id ? people().find((x) => x.id === id) : null;
     const depts = deptOrder(people()).filter((d) => d !== NONE), stores = [...new Set(people().map((x) => x.s).filter(Boolean))];
     const f = (k) => (p ? p[k] ?? '' : k === 'd' && view.dept && view.dept !== '★' && view.dept !== NONE ? view.dept : '');
@@ -1201,11 +1204,11 @@
   function statsData(all, act, now) {
     const C = dataCheck(all, act, now);
     const names = (ps) => (ps.length ? `<p class="names">${ps.sort(byName).map(nameBtn).join('、')}</p>` : '');
-    return `<h4 class="st-t">資料缺漏（沒離職的 ${act.length} 人，含還沒到職）</h4>${C.miss.map((m) => `<details class="dq"${m.ps.length ? '' : ' disabled'}><summary><span>${m.l}</span><b class="${m.ps.length ? 'warn' : 'ok'}">${m.ps.length ? `${m.ps.length} 人沒填` : '✓ 都有填'}</b></summary>${names(m.ps)}${m.l === '性別' && m.ps.length && isAdmin() ? '<p><button class="btn sm" data-fixsex>✏️ 一次補性別</button></p>' : ''}</details>`).join('')}
+    return `<h4 class="st-t">資料缺漏（沒離職的 ${act.length} 人，含還沒到職）</h4>${C.miss.map((m) => `<details class="dq"${m.ps.length ? '' : ' disabled'}><summary><span>${m.l}</span><b class="${m.ps.length ? 'warn' : 'ok'}">${m.ps.length ? `${m.ps.length} 人沒填` : '✓ 都有填'}</b></summary>${names(m.ps)}${m.l === '性別' && m.ps.length && canEdit() ? '<p><button class="btn sm" data-fixsex>✏️ 一次補性別</button></p>' : ''}</details>`).join('')}
       <p class="hint">點名字可以直接打開那個人，按「編輯」補上。</p>
-      <h4 class="st-t">離職日期要確認</h4>${C.sameLv.length || C.noLv.length ? `${C.sameLv.map((g) => `<details class="dq"><summary><span>${esc(ymdTxt(g.d))} 同一天離職</span><b class="warn">${g.ps.length} 人</b></summary>${names(g.ps)}${isAdmin() ? `<p><button class="btn sm" data-fixlv="${esc(g.d)}">✏️ 一次補離職日</button></p>` : ''}</details>`).join('')}${C.noLv.length ? `<details class="dq"><summary><span>已離職但沒填離職日</span><b class="muted">${C.noLv.length} 人</b></summary>${names(C.noLv)}${isAdmin() ? '<p><button class="btn sm" data-fixlv="">✏️ 一次補離職日</button></p>' : ''}</details>` : ''}
+      <h4 class="st-t">離職日期要確認</h4>${C.sameLv.length || C.noLv.length ? `${C.sameLv.map((g) => `<details class="dq"><summary><span>${esc(ymdTxt(g.d))} 同一天離職</span><b class="warn">${g.ps.length} 人</b></summary>${names(g.ps)}${canEdit() ? `<p><button class="btn sm" data-fixlv="${esc(g.d)}">✏️ 一次補離職日</button></p>` : ''}</details>`).join('')}${C.noLv.length ? `<details class="dq"><summary><span>已離職但沒填離職日</span><b class="muted">${C.noLv.length} 人</b></summary>${names(C.noLv)}${canEdit() ? '<p><button class="btn sm" data-fixlv="">✏️ 一次補離職日</button></p>' : ''}</details>` : ''}
       <p class="hint">${C.sameLv.length ? `很多人同一天離職，通常是補登舊員工時離職日自動帶成當天。請點名字→「編輯」改成實際離職日；真的不知道就把離職日清空。` : ''}沒填離職日的人不算進離職率和每年離職人數。</p>` : '<p class="hint">沒有問題。</p>'}
-      <h4 class="st-t">回來上班的人</h4>${C.rejoin.length ? `<details class="dq"${C.rehd.length ? ' open' : ''}><summary><span>${C.rehd.length ? '還沒有這次回來的到職日' : '以前離職、又回來上班'}</span><b class="${C.rehd.length ? 'warn' : 'ok'}">${C.rehd.length ? `${C.rehd.length} 人` : `✓ ${C.rejoin.length} 人都有填`}</b></summary>${names(C.rehd.length ? C.rehd : C.rejoin)}${isAdmin() ? '<p><button class="btn sm" data-fixrehd>📅 補這次到職日</button></p>' : ''}</details>` : '<p class="hint">沒有回來上班的人。</p>'}
+      <h4 class="st-t">回來上班的人</h4>${C.rejoin.length ? `<details class="dq"${C.rehd.length ? ' open' : ''}><summary><span>${C.rehd.length ? '還沒有這次回來的到職日' : '以前離職、又回來上班'}</span><b class="${C.rehd.length ? 'warn' : 'ok'}">${C.rehd.length ? `${C.rehd.length} 人` : `✓ ${C.rejoin.length} 人都有填`}</b></summary>${names(C.rehd.length ? C.rehd : C.rejoin)}${canEdit() ? '<p><button class="btn sm" data-fixrehd>📅 補這次到職日</button></p>' : ''}</details>` : '<p class="hint">沒有回來上班的人。</p>'}
       <h4 class="st-t">可能重複的資料</h4>${C.dup.length ? C.dup.map((g) => `<div class="dq-dup"><small>${esc(g.why)}</small>${g.ps.map((p) => `${nameBtn(p)}${isLeft(p) ? '<span class="muted">（已離職）</span>' : ''}`).join('、')}</div>`).join('') : '<p class="hint">沒有同名或同一支手機的資料。</p>'}
       <h4 class="st-t">超過 1 年沒更新</h4>${C.old.length ? tbl(['姓名', '部門', '最後修改'], C.old.map((p) => [nameBtn(p), esc(p.d || ''), esc(ymdTxt(p.u))])) : '<p class="hint">沒有超過 1 年沒更新的資料。</p>'}
       ${C.noU.length ? `<details class="dq"><summary><span>不知道最後修改時間</span><b class="muted">${C.noU.length} 人</b></summary><p class="hint" style="margin:6px 0">v1.33.0 以前建立、之後還沒改過的資料，改過一次就會開始記。</p>${names(C.noU)}</details>` : ''}`;
@@ -1755,10 +1758,10 @@
       if (d && d.kv) db = d;
     } catch (e) { /* 第一次使用 */ }
     if (db._sync && db._sync.who && db._sync.who !== meName()) db = { kv: {} }; // 換人登入：重新從雲端拿
-    if (!isAdmin() && !db._sync) db = { kv: {} };
+    if (!canEdit() && !db._sync) db = { kv: {} };
     setStatus(syncLabel());
     paint();
-    if (/^#\/new/.test(location.hash) && isAdmin()) { history.replaceState(null, '', location.pathname + location.search); editPerson(); }
+    if (/^#\/new/.test(location.hash) && canEdit()) { history.replaceState(null, '', location.pathname + location.search); editPerson(); }
     else if (!/[?&]bg=/.test(location.search) && !matchMedia('(pointer: coarse)').matches) $('#q').focus();
     if (token()) syncNow().then(() => setTimeout(() => attLink(), 1500)); else setTimeout(() => attLink(), 1500);
   }
