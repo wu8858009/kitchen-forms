@@ -231,7 +231,7 @@
     else {
       ['d', 't', 's'].forEach((f) => { const a = (old[f] || '').trim(), b = (v[f] || '').trim(); if (a !== b) add(f, a, b); });
       if (old.st !== 'left' && v.st === 'left') add('out', null, v.lv || '');
-      if (old.st === 'left' && v.st !== 'left') add('back');
+      if (old.st === 'left' && v.st !== 'left') add('back', null, old.hd || old.lv ? `${old.hd || ''}~${old.lv || ''}` : null);
     }
     const ymd0 = at.slice(0, 10);
     return { ...v, hx: hx.slice(-60), u: ymd0 };
@@ -497,7 +497,7 @@
   const HX_F = { d: '部門', t: '職稱', s: '門市' };
   function hxLine(h) {
     const v = (x) => (x ? esc(x) : '<span class="muted">（空白）</span>');
-    const what = h.k === 'new' ? `新增到通訊錄${h.b ? '（' + esc(h.b) + '）' : ''}` : h.k === 'out' ? `🚪 離職${h.b ? '（' + esc(ymdTxt(h.b)) + '）' : ''}` : h.k === 'back' ? '↩ 恢復在職'
+    const what = h.k === 'new' ? `新增到通訊錄${h.b ? '（' + esc(h.b) + '）' : ''}` : h.k === 'out' ? `🚪 離職${h.b ? '（' + esc(ymdTxt(h.b)) + '）' : ''}` : h.k === 'back' ? `↩ 恢復在職${h.b ? '（前次在職 ' + esc(h.b.split('~').map((x) => (x ? ymdTxt(x) : '?')).join('～')) + '）' : ''}`
       : `${HX_F[h.k] || h.k}：${v(h.a)} → ${v(h.b)}`;
     return `<li><time>${esc(ymdTxt(h.at))}</time><span>${what}</span>${h.by ? `<small>${esc(h.by)}</small>` : ''}</li>`;
   }
@@ -1342,10 +1342,11 @@
   }
   function applyAtt(emps, shifts) {
     const T = ymdOf(new Date());
-    const first = {}, lastW = {};
+    const first = {}, lastW = {}, latest = {};
     for (const s of shifts || []) {
       if (!s || s.isOff || !ymdOk(s.date)) continue;
       if (!first[s.empId] || s.date < first[s.empId]) first[s.empId] = s.date;
+      if (!latest[s.empId] || s.date > latest[s.empId]) latest[s.empId] = s.date;
       if ((s.segments || []).some((x) => x && x.in && x.out) && s.date <= T && (!lastW[s.empId] || s.date > lastW[s.empId])) lastW[s.empId] = s.date;
     }
     // 出勤系統的離職日：跟出勤系統自己的算法一樣（離職日 → 停用前一天 → 最後一天上班）
@@ -1362,7 +1363,14 @@
     const added = [], filled = [], left = [], back = [];
     let changed = false, n = 0;
     // 在職／離職跟著出勤系統：link.out ＝ 記下的離職日（'-'＝沒填日期），link.own ＝ 這個離職是我們設的（管理者自己填的離職日不改）
-    const syncState = (link, active, rd) => {
+    // 舊員工回來上班：出勤系統是在職，而且離職日之後又有到職日或排班／打卡 → 通訊錄恢復在職，到職日改成這次的
+    const comeBack = (link, ev) => {
+      const p = kv()['p:' + link.p], o = { ...p };
+      delete o.st; delete o.lv;
+      if (ev.hd && p.lv && ev.hd > p.lv) { o.hd = ev.hd; link.hd = ev.hd; }
+      put('p:' + link.p, o); back.push(p.n);
+    };
+    const syncState = (link, active, rd, ev) => {
       const p = kv()['p:' + link.p];
       if (!p) return false;
       if (!active) {
@@ -1377,8 +1385,9 @@
         if (link.own && rd && lv !== link.out && isLeft(p) && p.lv === link.out) { put('p:' + link.p, { ...p, lv }); link.out = lv; left.push(`${p.n}（${lv}）`); return true; }
         return false;
       }
-      if (!link.out) return false;
-      if (isLeft(p) && (p.lv || '-') === link.out) { const o = { ...p }; delete o.st; delete o.lv; put('p:' + link.p, o); back.push(p.n); }
+      const after = ev && isLeft(p) && (!p.lv || (ev.hd && ev.hd > p.lv) || (ev.last && ev.last > p.lv));
+      if (!link.out && !after) return false;
+      if (isLeft(p) && (after || (p.lv || '-') === link.out)) comeBack(link, ev || {});
       delete link.out; delete link.own;
       return true;
     };
@@ -1411,7 +1420,7 @@
           continue;
         } else continue; // 出勤系統裡已離職、通訊錄也沒有的舊員工：不加
       }
-      if (syncState(link, active, active ? '' : rdOf(e))) changed = true;
+      if (syncState(link, active, active ? '' : rdOf(e), active ? { hd, last: latest[e.id] || '' } : null)) changed = true;
     }
     // 出勤系統把人整個刪掉了（排班表上不會再出現）：當作今天離職
     if ((emps || []).length) for (const [aid, link] of Object.entries(map)) if (!seen.has(aid) && kv()['p:' + link.p] && syncState(link, false, '')) changed = true;

@@ -1,12 +1,12 @@
 {
-  "version": "1.49.1",
-  "notes": "新光保全：編輯帳號時可以修改帳號名稱",
+  "version": "1.49.2",
+  "notes": "通訊錄：舊員工回來上班（出勤系統在職）自動恢復在職",
   "date": "2026-12-15",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.1/KitchenForms-1.49.1.exe",
-  "sha256": "7e9eb45a61366c52ba63b08864e392f9ce1d18db4e5fe98181ddd3620066bfa5",
-  "size": 27774132,
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.2/KitchenForms-1.49.2.exe",
+  "sha256": "e8285d52a49e237c9a50bccec3dd9495b6d3aa2046cbc4e1bea24e59039526e8",
+  "size": 27775485,
   "core": "eaed60d6899fb4b1",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.1/KitchenForms-site-1.49.1.zip",
-  "siteSha256": "082b0f6693f5800c5684775f57f9043cb0ee55c0d011e06da91149304b847bf3",
-  "siteSize": 7020964
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.2/KitchenForms-site-1.49.2.zip",
+  "siteSha256": "b3397ffe399b734e085f039c6450f12ba8cf4a6f27e93f48ea11b3d360a3971d",
+  "siteSize": 7021345
 }
