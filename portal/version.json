@@ -1,12 +1,12 @@
 {
-  "version": "1.49.5",
-  "notes": "電腦版：套用網頁更新後不會再卡 10 分鐘才檢查下一版",
+  "version": "1.49.6",
+  "notes": "通訊錄：補回之前復職的人的以前在職，到職日改成這次回來的日子",
   "date": "2026-12-15",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.5/KitchenForms-1.49.5.exe",
-  "sha256": "399171c94323f8b3882a6f6fdbcbc4cad47e3f596a70114765012e2389f85d78",
-  "size": 27775610,
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.6/KitchenForms-1.49.6.exe",
+  "sha256": "b29d080bdf49f920326d3c9d10e38309cbe0238dea3f73caeaf4f149bcd37963",
+  "size": 27776795,
   "core": "25aa9e174b089e00",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.5/KitchenForms-site-1.49.5.zip",
-  "siteSha256": "6cf77b50fe0851d1abb8f74c0a6cb46d2bf5f5d5c08394f6133af4d0b5b76c81",
-  "siteSize": 7022379
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.6/KitchenForms-site-1.49.6.zip",
+  "siteSha256": "d1d4492547517de8ec9119e74d17a250db5b12c6aeb9dbde6c5ba94555072a7f",
+  "siteSize": 7023181
 }
