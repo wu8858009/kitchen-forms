@@ -1,12 +1,12 @@
 {
-  "version": "1.49.4",
-  "notes": "通訊錄：復職時保留以前的到職日、離職日（以前在職）",
+  "version": "1.49.5",
+  "notes": "電腦版：套用網頁更新後不會再卡 10 分鐘才檢查下一版",
   "date": "2026-12-15",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.4/KitchenForms-1.49.4.exe",
-  "sha256": "07002828beab1b537769c33e5aa64d38a972819c97c56230f1b04b0ae55df2f2",
-  "size": 27775963,
-  "core": "eaed60d6899fb4b1",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.4/KitchenForms-site-1.49.4.zip",
-  "siteSha256": "3819f3525cd6deea0e6a66d627cabc8ad0df0531fdd42960a727a81e602b07ed",
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.5/KitchenForms-1.49.5.exe",
+  "sha256": "399171c94323f8b3882a6f6fdbcbc4cad47e3f596a70114765012e2389f85d78",
+  "size": 27775610,
+  "core": "25aa9e174b089e00",
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.49.5/KitchenForms-site-1.49.5.zip",
+  "siteSha256": "6cf77b50fe0851d1abb8f74c0a6cb46d2bf5f5d5c08394f6133af4d0b5b76c81",
   "siteSize": 7022379
 }
