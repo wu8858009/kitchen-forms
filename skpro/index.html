@@ -7197,6 +7197,7 @@ function openUserModal(id) {
   _userModalSelfLimited = !!(editing && me && editing.id === me.id && !meSuper);
   [...roleSel.options].forEach(o => { o.disabled = !meSuper && o.value !== 'viewer' && !_userModalSelfLimited; });
   if (_userModalSelfLimited) { roleSel.disabled = true; roleSel.title = '自己的角色和權限要請總管理員調整'; }
+  document.getElementById('u_username').disabled = _userModalSelfLimited;
   fillUserGroupSelect(editing ? editing.groupId : null);
   onUserGroupChange();
   onRoleChange(); // 根據角色灰掉整個區塊
@@ -7554,13 +7555,17 @@ async function saveUser() {
       const updated = await apiJson(`/users/${editingUserId}`, {
         method: 'PUT',
         body: JSON.stringify({
-          displayName, role, allowedPages, allowedStoreNos, groupId,
+          username, displayName, role, allowedPages, allowedStoreNos, groupId,
           expiresAt: expiresAt || null, loginTimeStart: timeStart || null, loginTimeEnd: timeEnd || null,
         }),
       });
       if (password) await apiJson(`/users/${editingUserId}/reset-password`, { method: 'POST', body: JSON.stringify({ newPassword: password }) });
 
       if (currentUser && currentUser.id === editingUserId) {
+        if (updated && updated.username && updated.username !== currentUser.username) {
+          setSession({ ...getCurrentUser(), username: updated.username });
+          try { if (localStorage.getItem('skpro_last_user')) localStorage.setItem('skpro_last_user', updated.username); } catch (e) {}
+        }
         if (CLOUD_URL) await refreshOwnPermissions(); // 套用群組時，實際權限以雲端算出來的為準
         else {
           setSession({ ...currentUser, displayName: updated.displayName, role: updated.role, allowedPages: updated.allowedPages, allowedStoreNos: updated.allowedStoreNos });
@@ -8308,7 +8313,7 @@ function deleteBlueprint(id) {
 // 每分鐘、以及切回這個畫面時查一次 version.json，有新版就：
 //   沒在編輯（沒開任何視窗）→ 直接重新載入；正在編輯 → 顯示提示條，按了才更新，避免打到一半的資料不見。
 // 重新載入用 ?v=新版號 的網址，才不會又拿到瀏覽器暫存的舊網頁。
-const BUILD_ID = '9f7dd4d80343';
+const BUILD_ID = '053feb178392';
 let _newBuild = null;
 // 正在編輯：開著新增／編輯視窗、看大圖，或游標停在輸入框（例如儀表板的「今日值班」）
 function isBusyEditing() {
