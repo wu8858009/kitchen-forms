@@ -74,7 +74,7 @@ THEME_TAG = (
     'try{if(!k&&String(u).indexOf("script.google.com")>=0&&o&&typeof o.body==="string"&&o.body.indexOf("\\"p\\":")>=0){'
     'p.then(function(r){r.clone().json().then(function(j){if(j&&j.s===401){window.__kfE401=1;window.dispatchEvent(new Event("kf-energy-401"));}})["catch"](function(){});})["catch"](function(){});}}catch(x){}'
     'return p;};}})();</script>\n'
-    '<link rel="stylesheet" href="../kitchen-theme.css?v=4">'
+    '<link rel="stylesheet" href="../kitchen-theme.css?v=5">'
 )
 
 
