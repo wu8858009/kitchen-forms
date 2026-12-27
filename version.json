@@ -1,12 +1,12 @@
 {
-  "version": "1.50.0",
-  "notes": "權限管理可以開「通訊錄修改」，有開的員工可以新增、編輯聯絡人",
-  "date": "2026-12-15",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.50.0/KitchenForms-1.50.0.exe",
-  "sha256": "81019e0f4acb62f9d7d504ce111448343fd95f1b253a2fd366d9891dfcb04fc5",
-  "size": 27778499,
+  "version": "1.51.0",
+  "notes": "備料交接日誌換成新版紙本：34 個品項、開早、員工餐、銷售異動、閉店檢查，列印表同步更新",
+  "date": "2026-12-27",
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.51.0/KitchenForms-1.51.0.exe",
+  "sha256": "83725261d93aef0462cb984a2f85d6d368cc45b29630bfca420f5fb36a32091b",
+  "size": 27780282,
   "core": "25aa9e174b089e00",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.50.0/KitchenForms-site-1.50.0.zip",
-  "siteSha256": "1084ee9561380c58a11ef658b25801b09a044c3913049d9ff55d843078397272",
-  "siteSize": 7024756
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.51.0/KitchenForms-site-1.51.0.zip",
+  "siteSha256": "ef64dcd3137d4bff2a9a8f470a812b4c0e4f854a3b179ff3dc2118cd9c6ee95a",
+  "siteSize": 7025980
 }

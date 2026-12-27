@@ -1,7 +1,7 @@
-/* 備料交接日誌 — 依紙本「碧水堂廚房交接表」：時程、站區分配、交接事項、預估銷售量（平日／假日）、早上／下午／晚上交接、值班主管簽名，可列印 A4 交接表 */
+/* 備料交接日誌 — 依紙本「碧潭碧水堂廚房交接日誌」：時段・站區・品項（平日／假日預估、備料量）、開早檢查、員工餐、叫貨驗收、銷售異動、閉店檢查、主管簽名，可列印 A4 */
 (() => {
   'use strict';
-  const VERSION = '2.4.2';
+  const VERSION = '3.0.0';
   const DESK = new URLSearchParams(location.search).has('desktop');
   const IS_MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
@@ -43,59 +43,93 @@
   const daysLabel = (days) => !days ? '每日' : days.length === 1 ? '週' + WD[+days] : [...days].map((c) => WD[+c]).join('');
   const ml = (s) => esc(s).trim().replace(/\s+/g, '<br>'); // 份量用空格分兩行（例：上午2 晚上1）
 
-  // ------------------------------------------------------------------ 預設內容（照紙本「碧水堂廚房交接表」抄錄）
+  // ------------------------------------------------------------------ 預設內容（照紙本「碧潭碧水堂廚房交接日誌」抄錄）
+  // id 都是固定的：好幾台裝置同時換成新表單時，雲端也只會有一份
+  const FORM_VER = 3, TITLE = '碧潭碧水堂廚房交接日誌';
   const SEED_STATIONS = [
-    { id: 'soup', name: '湯', blank: 0 },
-    { id: 'plate', name: '', blank: 1 },
-    { id: 'light', name: '輕食', blank: 0 },
-    { id: 'sea', name: '', blank: 3 },
+    { id: 'v3-soup', name: '湯', time: '11-20', blank: 0 },
+    { id: 'v3-semi', name: '半成品', time: '11-20', blank: 0 },
+    { id: 'v3-sea', name: '海鮮(當天退冰)', time: '11-20', blank: 0 },
+    { id: 'v3-plate', name: '菜盤(當天)', time: '17-20', blank: 0 },
   ];
-  // [站區, 品項, 單位, 平日, 假日]
+  // [站區, 品項, 平日, 假日（空白＝平假日合併一格）, 星期（空白＝每日；1＝週一）]
   const SEED_ITEMS = [
-    ['soup', '昆布', '桶', '上午2 晚上1', '上午3 晚上3'],
-    ['soup', '番茄', '桶', '上午2 晚上1', '上午2 晚上2'],
-    ['soup', '蒜味雞', '桶', '1', '2'],
-    ['soup', '麻辣', '桶', '1', '2'],
-    ['plate', '菜盤', '個', '40', '晚餐前80'],
-    ['plate', '醬料碟', '盤', '3', '下班前5'],
-    ['light', '豆干米血糕', '份', '5', '10'],
-    ['light', '炸天婦羅', '份', '6', '15'],
-    ['light', '麻辣臭豆腐', '份', '8', '15'],
-    ['light', '炸物拼盤', '份', '10', '20'],
-    ['sea', '海鮮盤', '份', '5', '10'],
+    ['v3-soup', '昆布湯', '3桶', '6桶'],
+    ['v3-soup', '麻辣燙', '1', '2'],
+    ['v3-soup', '蒜味雞', '1', '2'],
+    ['v3-soup', '番茄湯', '3', '4'],
+    ['v3-semi', '醬料碟', '3盤', '5盤'],
+    ['v3-semi', '豆干米血糕', '5份', '10份'],
+    ['v3-semi', '麻辣臭豆腐', '8份', '15份'],
+    ['v3-semi', '滷肉醬', '2包', '4包'],
+    ['v3-semi', '半-醃小黃瓜', '1倍', ''],
+    ['v3-semi', '炒酸菜', '1倍', ''],
+    ['v3-semi', '東泉美乃滋', '0.5倍', '0.5倍'],
+    ['v3-semi', '油封蒜', '1倍', '1倍'],
+    ['v3-semi', '包天婦羅', '50份', ''],
+    ['v3-semi', '五香椒鹽', '1包', ''],
+    ['v3-semi', '剪海帶(周一)', '2包', '', '1'],
+    ['v3-semi', '包湯粉(周一)', '30包', '', '1'],
+    ['v3-semi', '切香茅(周二)', '4包', '', '2'],
+    ['v3-semi', '醃雞胸肉(周三)', 'ALL', 'ALL', '3'],
+    ['v3-semi', '包薯條', '包(150G)', ''],
+    ['v3-sea', '退冰蝦子', '1盒', '2盒'],
+    ['v3-sea', '退冰鮑魚', '1包', '1包'],
+    ['v3-sea', '切鯛魚片', '1包', '2包'],
+    ['v3-sea', '切透抽', '2隻', '4隻'],
+    ['v3-plate', '擺菜盤', '40', '早80 晚80'],
+    ['v3-plate', '高麗菜', '10顆', '20顆'],
+    ['v3-plate', '青江菜', '4斤', '8斤'],
+    ['v3-plate', '紅蘿蔔', '2斤', '4斤'],
+    ['v3-plate', '紫洋蔥', '1斤', '2斤'],
+    ['v3-plate', '大黃瓜', '3斤', '6斤'],
+    ['v3-plate', '刻花香菇', '2斤', '4斤'],
+    ['v3-plate', '番茄', '2斤', '4斤'],
+    ['v3-plate', '南瓜', '2斤', '4斤'],
+    ['v3-plate', '黑木耳', '1斤', '2斤'],
+    ['v3-plate', '金針菇', '10包', '20包'],
   ];
-  const SEED_SCHED = [
-    ['10:30~11:30', '開檯'], ['11:30~14:00', '餐期出餐'], ['14:00~15:00', '備料'], ['15:00~16:00', '煮員工餐'],
-    ['16:00~17:00', '吃飯 檢視晚上餐期物料'], ['17:00~20:00', '餐期 與 備料'], ['20:00~21:00', '收檯'],
-  ];
-  const SEED_TASKS = ['18:00系統驗收貨單', '20:00前菜商叫貨完成'];
-  const ASSIGN = ['火鍋', '控台', '海鮮', '備料'];
-  const SHIFTS = [['am', '早上'], ['pm', '下午'], ['ev', '晚上']];
-  const assignKeys = () => (Array.isArray(db.assign) ? db.assign : ASSIGN).filter((k) => String(k).trim());
+  // 開早檢查：有單位的填數量，沒單位的打勾
+  const SEED_OPEN = [['煮飯', '鍋'], ['檢查湯', ''], ['檢查海鮮', ''], ['檢查滷肉', ''], ['檢查茶食', '']];
+  const SEED_TASKS = ['18:00系統叫貨/驗收貨單', '20:00前菜商叫貨完成'];
+  const SEED_CLOSE = ['設備電源關', '冰箱溫度檢查', '各區退冰', '備料完成度', '週清', '寫備料表', '叫貨/驗貨', '關瓦斯'];
+  // 上一版表單的品項換了名字：沿用同一個品項，以前填的記錄才接得上
+  const RENAMED = { 昆布湯: '昆布', 番茄湯: '番茄', 麻辣燙: '麻辣', 擺菜盤: '菜盤' };
 
   function seedForm(t) {
     return {
       stations: SEED_STATIONS.map((s, i) => ({ ...s, ord: i + 1, deleted: false, at: t })),
-      items: SEED_ITEMS.map(([st, name, unit, wd, hd], i) => ({ id: uid() + i, st, name, unit, wd, hd, days: '', ord: i + 1, deleted: false, at: t })),
-      sched: SEED_SCHED.map(([time, name], i) => ({ id: 's' + (i + 1), time, name })),
+      items: SEED_ITEMS.map(([st, name, wd, hd, days], i) => ({ id: 'v3-' + pad(i + 1), st, name, unit: '', wd, hd, days: days || '', ord: i + 1, deleted: false, at: t })),
+      open: SEED_OPEN.map(([name, unit], i) => ({ id: 'o' + (i + 1), name, unit })),
       tasks: SEED_TASKS.map((name, i) => ({ id: 't' + (i + 1), name })),
-      assign: ASSIGN.slice(), rev: { wd: '3萬', hd: '11萬' },
+      close: SEED_CLOSE.map((name, i) => ({ id: 'c' + (i + 1), name })),
     };
   }
   function seed() {
     const t = now();
-    return { ver: 2, title: '碧水堂廚房交接表', titleAt: t, ...seedForm(t), logs: {}, createdAt: t };
+    return { ver: FORM_VER, title: TITLE, titleAt: t, ...seedForm(t), logs: {}, createdAt: t };
   }
-  // 舊版（碧潭備料交接日誌）→ 換成新紙本；舊的品項標成刪除，以前每天的記錄保留
+  // 把整張表單換成紙本預設：原本的品項標成刪除，每天的記錄都保留
+  function applyForm() {
+    const t = now(), f = seedForm(t), old = (db.ver || 1) < FORM_VER;
+    const live = db.items.filter((i) => !i.deleted), used = new Set();
+    f.items.forEach((x) => {
+      const free = (n) => n && live.find((i) => i.name === n && !used.has(i.id));
+      const same = free(x.name) || (old && free(RENAMED[x.name]));
+      if (same) { x.id = same.id; used.add(same.id); }
+    });
+    for (const k of ['stations', 'items']) {
+      const ids = new Set(f[k].map((x) => x.id));
+      db[k] = db[k].filter((x) => !ids.has(x.id));
+      db[k].forEach((x) => { if (!x.deleted) { x.deleted = true; x.at = t; } });
+      db[k].push(...f[k]);
+    }
+    Object.assign(db, { open: f.open, tasks: f.tasks, close: f.close, ver: FORM_VER, title: TITLE, titleAt: t });
+  }
+  // 舊版表單 → 新紙本（只做一次）。有登入的裝置要先同步、確定雲端還是舊表單才換，免得蓋掉別人已經改過的新表單
   function migrate() {
-    if ((db.ver || 1) >= 2) return false;
-    const t = now(), f = seedForm(t);
-    db.stations.forEach((s) => { s.deleted = true; s.at = t; });
-    db.items.forEach((i) => { i.deleted = true; i.at = t; });
-    f.stations.forEach((s) => { if (db.stations.some((x) => x.id === s.id)) s.id += '2'; });
-    f.items.forEach((i) => { if (!f.stations.some((s) => s.id === i.st)) i.st += '2'; });
-    db.stations.push(...f.stations); db.items.push(...f.items);
-    Object.assign(db, { sched: f.sched, tasks: f.tasks, assign: f.assign, rev: f.rev, ver: 2, title: '碧水堂廚房交接表', titleAt: t });
+    if ((db.ver || 1) >= FORM_VER) return false;
+    applyForm();
     return true;
   }
 
@@ -231,7 +265,8 @@
       db = nd;
       sync.last = Date.now(); sync.err = '';
       await flush(true);
-      if (changed || adopted) rerender();
+      if (migrate()) { changed = true; await flush(); }
+      if (changed || adopted) { document.title = db.title || '備料交接日誌'; rerender(); }
       if (dirty) schedSync(1500);
       if (manual) toast(changed ? '已同步，下載了其他裝置的更新' : '已同步');
       return true;
@@ -278,15 +313,17 @@
   // 站區名稱可以空白（紙本有的區沒寫名稱），畫面上用品項名稱代替
   const stName = (s) => s.name || itemsOf(s.id).slice(0, 2).map((i) => i.name).join('・') || '未命名站區';
   const onDay = (it, d) => !it.days || it.days.includes(String(pd(d).getDay()));
-  const sched = () => db.sched || [];
+  const opens = () => db.open || [];
+  const closes = () => db.close || [];
   const tasks = () => db.tasks || [];
   function log(d, create) {
     let L = db.logs[d];
-    if (!L && create) L = db.logs[d] = { q: {}, sched: {}, tasks: {}, shift: {}, assign: {}, at: now() };
+    if (!L && create) L = db.logs[d] = { q: {}, open: {}, tasks: {}, close: {}, meal: {}, at: now() };
     return L;
   }
   const isHol = (d) => { const L = log(d); return L && L.hol != null ? L.hol : [0, 6].includes(pd(d).getDay()); };
-  const target = (it, hol) => (hol ? it.hd || it.wd : it.wd) || '';
+  const amt = (it, v) => (v ? v + (it.unit || '') : '');
+  const target = (it, hol) => amt(it, hol ? it.hd || it.wd : it.wd);
   const filled = (e) => !!(e && String(e.v || '').trim());
   function dayStats(d) {
     const L = log(d) || { q: {} };
@@ -297,8 +334,8 @@
       itemsOf(s.id).forEach((it) => { if (onDay(it, d)) { t++; if (filled(L.q[it.id])) n++; } });
       per[s.id] = { t, n }; total += t; done += n;
     });
-    const sc = sched().filter((x) => (L.sched || {})[x.id]).length, tk = tasks().filter((x) => (L.tasks || {})[x.id]).length;
-    return { total, done, per, signed: !!(L.sign || '').trim(), sched: [sc, sched().length], tasks: [tk, tasks().length] };
+    const cnt = (list, m) => [list.filter((x) => (typeof (m || {})[x.id] === 'string' ? m[x.id].trim() : (m || {})[x.id])).length, list.length];
+    return { total, done, per, signed: !!(L.sign || '').trim(), open: cnt(opens(), L.open), tasks: cnt(tasks(), L.tasks), close: cnt(closes(), L.close) };
   }
 
   // ------------------------------------------------------------------ 路由
@@ -337,22 +374,14 @@
       L.hol = next === auto ? null : next; L.at = now(); save(); route();
     });
   }
-  // 現在時間落在哪個時段（只有看今天時標示）
-  function nowSlot(x) {
-    const m = String(x.time).match(/(\d{1,2}):(\d\d)\s*[~～-]\s*(\d{1,2}):(\d\d)/);
-    if (!m) return false;
-    const d = new Date(), t = d.getHours() * 60 + d.getMinutes();
-    return t >= m[1] * 60 + +m[2] && t < m[3] * 60 + +m[4];
-  }
-
   // ------------------------------------------------------------------ 今日備料
   function itemRow(it, L, hol) {
     const e = L.q[it.id] || {};
     const tg = target(it, hol);
     return `<div class="it${filled(e) ? ' done' : ''}" data-id="${it.id}">
-      <div class="nm"><span class="nmt">${esc(it.name)}</span>${it.unit ? `<span class="unit-c">${esc(it.unit)}</span>` : ''}<small><em class="tg2">${hol ? '假日' : '平日'} ${esc(tg) || '—'}</em></small></div>
-      <span class="tg" title="${hol ? '假日' : '平日'}預估銷售量">${ml(tg) || '—'}</span>
-      <input class="q" data-f="v" value="${esc(e.v || '')}" placeholder="實際" aria-label="${esc(it.name)} 實際數量">
+      <div class="nm"><span class="nmt">${esc(it.name)}</span><small><em class="tg2">${hol ? '假日' : '平日'} ${esc(tg) || '—'}</em></small></div>
+      <span class="tg" title="${hol ? '假日' : '平日'}預估">${ml(tg) || '—'}</span>
+      <input class="q" data-f="v" value="${esc(e.v || '')}" placeholder="備料量" aria-label="${esc(it.name)} 備料量">
       <button class="ck" data-act="ck" title="完成（✓）">✓</button></div>`;
   }
   const chk = (on, act, id, html, cls = '') => `<button class="cl${on ? ' on' : ''}${cls}" data-act="${act}" data-id="${id}"><span class="bx">✓</span>${html}</button>`;
@@ -364,46 +393,61 @@
     return `<svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="${r}" class="rg-bg"/><circle cx="38" cy="38" r="${r}" class="rg-fg" stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 38 38)"/></svg>
       <div class="rg-t"><b>${pct(n, t)}<small>%</small></b><span>備料 ${n}/${t}</span></div>`;
   }
-  const SHIFT_ICON = { am: '🌅', pm: '☀️', ev: '🌙' };
+  // 這天用舊版表格寫的內容（現在的表單已經沒有這些欄位），只列出來看
+  function oldLog(L) {
+    const out = [];
+    Object.entries(L.q || {}).forEach(([id, e]) => { const it = db.items.find((x) => x.id === id); if (it && it.deleted && filled(e)) out.push(`${it.name}：${e.v}`); });
+    (db.sched || []).forEach((x) => { if ((L.sched || {})[x.id]) out.push(`${x.time} ${x.name} ✓`); });
+    Object.entries(L.assign || {}).forEach(([k, v]) => { if (String(v || '').trim()) out.push(`${k}：${v}`); });
+    [['am', '早上'], ['pm', '下午'], ['ev', '晚上']].forEach(([k, n]) => { const v = String((L.shift || {})[k] || '').trim(); if (v) out.push(`${n}交接：${v}`); });
+    return out;
+  }
   function viewDay(el) {
-    const d = cur.date, hol = isHol(d), L = log(d) || { q: {}, sched: {}, tasks: {}, shift: {}, assign: {} };
+    const d = cur.date, hol = isHol(d), L = log(d) || { q: {} };
     const S = dayStats(d), isToday = d === today(), dt = pd(d);
     const sts = stations().map((s, i) => {
-      const on = itemsOf(s.id).filter((x) => onDay(x, d)), p = S.per[s.id];
-      return `<section class="st${p.t && p.n >= p.t ? ' all' : ''}" data-st="${s.id}" style="--c:${PAL[i % PAL.length]}"><div class="st-h"><h2>${esc(stName(s))}</h2><span class="prog${p.n >= p.t ? ' ok' : ''}">${p.n}/${p.t}</span>
+      const its = itemsOf(s.id), on = its.filter((x) => onDay(x, d)), off = its.filter((x) => !onDay(x, d)), p = S.per[s.id];
+      return `<section class="st${p.t && p.n >= p.t ? ' all' : ''}" data-st="${s.id}" style="--c:${PAL[i % PAL.length]}"><div class="st-h"><h2>${esc(stName(s))}</h2>${s.time ? `<span class="stime">⏰ ${esc(s.time)}</span>` : ''}<span class="prog${p.n >= p.t ? ' ok' : ''}">${p.n}/${p.t}</span>
         <div class="bar-p"><i style="width:${pct(p.n, p.t)}%"></i></div></div>
-        ${on.map((it) => itemRow(it, L, hol)).join('') || '<p class="muted" style="padding:10px 16px;margin:0">這個站區沒有品項</p>'}</section>`;
+        ${on.map((it) => itemRow(it, L, hol)).join('') || '<p class="muted" style="padding:10px 16px;margin:0">這個站區沒有品項</p>'}
+        ${off.length ? `<p class="offday">今天不用做：${off.map((x) => esc(x.name)).join('、')}</p>` : ''}</section>`;
     }).join('');
-    const A = L.assign || {}, SC = L.sched || {}, TK = L.tasks || {}, SH = L.shift || {};
-    const rev = (db.rev || {})[hol ? 'hd' : 'wd'] || '';
+    const OP = L.open || {}, TK = L.tasks || {}, CL = L.close || {}, ML = L.meal || {}, old = oldLog(L);
+    const none = '<span class="muted">在「品項設定」可以新增</span>';
     el.innerHTML = `<div class="wrap">
       <div class="hero">
-        <div class="hero-l"><div class="h-t">${esc(db.title || '碧水堂廚房交接表')}</div>
+        <div class="hero-l"><div class="h-t">${esc(db.title || TITLE)}</div>
           <div class="h-d">${dt.getMonth() + 1}月${dt.getDate()}日<span>星期${WD[dt.getDay()]}${isToday ? '・今天' : ''}</span></div>
           <div class="h-k">
-            <div class="hk"><span>💰 預估營業額</span><b>${esc(rev) || '—'}</b></div>
-            <div class="hk"><span>⏰ 時程</span><b class="k-sch">${S.sched.join('/')}</b></div>
-            <div class="hk"><span>📌 交接事項</span><b class="k-tk">${S.tasks.join('/')}</b></div>
+            <div class="hk"><span>🌅 開早</span><b class="k-op">${S.open.join('/')}</b></div>
+            <div class="hk"><span>📌 叫貨驗收</span><b class="k-tk">${S.tasks.join('/')}</b></div>
+            <div class="hk"><span>🌙 閉店檢查</span><b class="k-cl">${S.close.join('/')}</b></div>
             <div class="hk${S.signed ? ' ok' : ''}" id="ksignbox"><span>✍️ 主管簽名</span><b id="ksign">${S.signed ? esc(L.sign) : '未簽'}</b></div>
           </div></div>
         <div class="ring${S.done >= S.total && S.total ? ' ok' : ''}" id="kring" title="備料完成">${ring(S.done, S.total)}</div>
       </div>
       ${dateBar('day')}
-      <div class="box"><h3><i class="ic">⏰</i>今日時程<span class="cnt k-sch">${S.sched.join('/')}</span></h3>
-        <div class="sched">${sched().map((x) => chk(SC[x.id], 'sch', x.id, `<b>${esc(x.time)}</b><span>${esc(x.name)}</span>${isToday && nowSlot(x) ? '<em class="nowtag">進行中</em>' : ''}`, isToday && nowSlot(x) ? ' now' : '')).join('') || '<span class="muted">在「品項設定」可以新增時段</span>'}</div></div>
-      <div class="bottom">
-        <div class="box"><h3><i class="ic">👥</i>站區分配<button class="btn sm" data-act="copyassign" title="帶入前一天的站區分配">↺ 帶入前一天</button></h3><div class="grid2">
-          ${assignKeys().map((k) => `<label>${esc(k)}</label><input data-assign="${esc(k)}" value="${esc(A[k] || '')}" placeholder="姓名">`).join('') || '<span class="muted">在「品項設定」可以新增站區分配的位置</span>'}</div></div>
-        <div class="box"><h3><i class="ic">📌</i>交接事項<span class="cnt k-tk">${S.tasks.join('/')}</span></h3>
-          <div class="tasks">${tasks().map((x) => chk(TK[x.id], 'task', x.id, `<span>${esc(x.name)}</span>`)).join('') || '<span class="muted">在「品項設定」可以新增交接事項</span>'}</div></div>
-      </div>
-      <h3 class="sec"><i class="ic">🍲</i>預估銷售量・備料<span class="cnt" id="kdone">${S.done}/${S.total}</span><span class="pill ${hol ? 'hd' : 'wd'} sm">${hol ? '假日' : '平日'}份量</span></h3>
+      <div class="box"><h3><i class="ic">🌅</i>開早<span class="cnt k-op">${S.open.join('/')}</span></h3>
+        <div class="sched">${opens().map((x) => (x.unit
+    ? `<label class="cl qty${String(OP[x.id] || '').trim() ? ' on' : ''}"><span class="bx">✓</span><span>${esc(x.name)}</span><input data-open="${x.id}" value="${esc(OP[x.id] || '')}" inputmode="decimal" aria-label="${esc(x.name)} 幾${esc(x.unit)}"><em>${esc(x.unit)}</em></label>`
+    : chk(OP[x.id], 'open', x.id, `<span>${esc(x.name)}</span>`))).join('') || none}</div></div>
+      <h3 class="sec"><i class="ic">🍲</i>備料<span class="cnt" id="kdone">${S.done}/${S.total}</span><span class="pill ${hol ? 'hd' : 'wd'} sm">${hol ? '假日' : '平日'}預估</span></h3>
       <div class="stations">${sts}</div>
-      <h3 class="sec"><i class="ic">📝</i>交接紀錄</h3>
+      <h3 class="sec"><i class="ic">📝</i>交接事項</h3>
       <div class="bottom shifts">
-        ${SHIFTS.map(([k, n]) => `<div class="box sh-${k}"><h3><i class="ic">${SHIFT_ICON[k]}</i>${n}交接</h3><textarea rows="3" data-shift="${k}" placeholder="${n}要交接的事情">${esc(SH[k] || '')}</textarea></div>`).join('')}
-        <div class="box sh-sign"><h3><i class="ic">✍️</i>值班主管簽名</h3><input class="sign" data-k="sign" value="${esc(L.sign || '')}" placeholder="簽名（輸入姓名）"></div>
-      </div></div>`;
+        <div class="box sh-pm"><h3><i class="ic">📌</i>叫貨・驗收<span class="cnt k-tk">${S.tasks.join('/')}</span></h3>
+          <div class="tasks">${tasks().map((x) => chk(TK[x.id], 'tasks', x.id, `<span>${esc(x.name)}</span>`)).join('') || none}</div></div>
+        <div class="box sh-am"><h3><i class="ic">🍚</i>員工餐</h3>
+          <div class="field"><label>早餐</label><textarea rows="1" data-meal="am" placeholder="早餐煮什麼">${esc(ML.am || '')}</textarea></div>
+          <div class="field" style="margin:0"><label>晚餐</label><textarea rows="4" data-meal="pm" placeholder="晚餐煮什麼（一行一道）">${esc(ML.pm || '')}</textarea></div></div>
+        <div class="box sh-sales"><h3><i class="ic">📈</i>銷售異動</h3><textarea rows="8" data-k="sales" placeholder="今天銷售有什麼變動、要交接的事情">${esc(L.sales || '')}</textarea></div>
+      </div>
+      <div class="bottom shifts">
+        <div class="box sh-ev"><h3><i class="ic">🌙</i>閉店檢查<span class="cnt k-cl">${S.close.join('/')}</span></h3>
+          <div class="sched two">${closes().map((x) => chk(CL[x.id], 'close', x.id, `<span>${esc(x.name)}</span>`)).join('') || none}</div></div>
+        <div class="box sh-sign"><h3><i class="ic">✍️</i>主管簽名</h3><input class="sign" data-k="sign" value="${esc(L.sign || '')}" placeholder="簽名（輸入姓名）"></div>
+      </div>
+      ${old.length ? `<div class="box oldlog" style="margin-top:14px"><h3><i class="ic">🗂️</i>這天用舊版表格寫的記錄</h3><ul>${old.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}</div>`;
     bindBar(el, 'day');
     const touch = () => { const LL = log(d, true); LL.at = now(); save(); return LL; };
     el.addEventListener('input', (e) => {
@@ -413,8 +457,10 @@
         const LL = touch(); const q = LL.q[row.dataset.id] || (LL.q[row.dataset.id] = {});
         q[t.dataset.f] = t.value; q.at = now();
         refreshRow(row);
-      } else if (t.dataset.shift) { const LL = touch(); (LL.shift || (LL.shift = {}))[t.dataset.shift] = t.value; }
-      else if (t.dataset.assign) { const LL = touch(); (LL.assign || (LL.assign = {}))[t.dataset.assign] = t.value; }
+      } else if (t.dataset.open) {
+        const LL = touch(); (LL.open || (LL.open = {}))[t.dataset.open] = t.value;
+        t.closest('.cl').classList.toggle('on', !!t.value.trim()); refreshKpi();
+      } else if (t.dataset.meal) { const LL = touch(); (LL.meal || (LL.meal = {}))[t.dataset.meal] = t.value; }
       else if (t.dataset.k) { touch()[t.dataset.k] = t.value; if (t.dataset.k === 'sign') refreshKpi(); }
     });
     el.addEventListener('click', (e) => {
@@ -426,16 +472,9 @@
         inp.value = filled({ v: inp.value }) ? '' : '✓';
         inp.dispatchEvent(new Event('input', { bubbles: true }));
       }
-      if (a === 'sch' || a === 'task') {
-        const LL = touch(), k = a === 'sch' ? 'sched' : 'tasks', m = LL[k] || (LL[k] = {});
+      if (a === 'open' || a === 'tasks' || a === 'close') {
+        const LL = touch(), m = LL[a] || (LL[a] = {});
         m[b.dataset.id] = !m[b.dataset.id]; b.classList.toggle('on', m[b.dataset.id]); refreshKpi();
-      }
-      if (a === 'copyassign') {
-        let p = addD(d, -1);
-        for (let i = 0; i < 14 && !(db.logs[p] && Object.values(db.logs[p].assign || {}).some((v) => v)); i++) p = addD(p, -1);
-        const src = db.logs[p] && db.logs[p].assign;
-        if (!src || !Object.values(src).some((v) => v)) return toast('前兩週都沒有站區分配可以帶入');
-        touch().assign = { ...src }; route(); toast(`已帶入 ${p.slice(5).replace('-', '/')} 的站區分配`);
       }
     });
   }
@@ -456,76 +495,64 @@
     });
     const L = log(cur.date) || {};
     const s = $('#ksign'); if (s) { s.textContent = S.signed ? L.sign : '未簽'; $('#ksignbox').classList.toggle('ok', S.signed); }
-    $$('.k-sch').forEach((x) => { x.textContent = S.sched.join('/'); });
-    $$('.k-tk').forEach((x) => { x.textContent = S.tasks.join('/'); });
+    [['.k-op', S.open], ['.k-tk', S.tasks], ['.k-cl', S.close]].forEach(([q, v]) => $$(q).forEach((x) => { x.textContent = v.join('/'); }));
   }
 
-  // ------------------------------------------------------------------ 紙本交接表（照「碧水堂廚房交接表」）
+  // ------------------------------------------------------------------ 紙本交接表（照「碧潭碧水堂廚房交接日誌」：左邊品項、右邊交接事項，同一張表格對齊）
   function sheetHtml(d, blank) {
     const L = log(d) || { q: {} };
     const hol = isHol(d), dt = pd(d);
-    const ck = (on) => (!blank && on ? '<span class="v">✓</span>' : '');
-    const V = (s) => (blank ? '' : esc(s || ''));
-    // 時程：每 6 個一區塊，三欄、每欄兩列（跟紙本一樣由上往下排）
-    const SC = sched(), SL = L.sched || {};
-    let sch = '';
-    for (let b = 0; b < Math.max(1, Math.ceil(SC.length / 6)); b++) {
-      for (let r = 0; r < 2; r++) {
-        if (b * 6 + r >= SC.length && r) break;
-        let tr = '';
-        for (let c = 0; c < 3; c++) {
-          const x = SC[b * 6 + c * 2 + r];
-          tr += x ? `<td class="tm">${esc(x.time)}</td><td class="sl">${esc(x.name)}</td><td>${ck(SL[x.id])}</td>` : '<td></td><td></td><td></td>';
-        }
-        sch += `<tr>${tr}</tr>`;
-      }
-    }
-    // 站區分配（左，兩個一列）＋交接事項（右）
-    const keys = assignKeys(), A = L.assign || {}, TK = tasks(), TL = L.tasks || {};
-    const nr = Math.ceil(keys.length / 2), R = Math.max(nr, TK.length + 1, 2);
-    let asg = '';
-    for (let r = 0; r < R; r++) {
-      const k1 = r < nr ? keys[r * 2] : null, k2 = r < nr ? keys[r * 2 + 1] : null;
-      const x = r ? TK[r - 1] : null;
-      asg += `<tr><td class="lab">${k1 ? esc(k1) + '：' : ''}</td><td class="v l">${k1 ? V(A[k1]) : ''}</td><td class="lab">${k2 ? esc(k2) + '：' : ''}</td><td class="v l">${k2 ? V(A[k2]) : ''}</td>
-        ${r ? `<td class="tk">${x ? `${ck(TL[x.id])}${esc(x.name)}` : ''}</td>` : '<td class="hd">交接事項</td>'}</tr>`;
-    }
-    // 預估銷售量（右邊早上／下午／晚上交接平分）
-    const rows = [];
-    stations().forEach((s) => {
-      const its = itemsOf(s.id), n = its.length + (+s.blank || 0);
-      if (!n) return;
-      for (let i = 0; i < n; i++) {
-        const it = its[i];
-        let r = i ? '' : `<td class="stn" rowspan="${n}">${esc(s.name)}</td>`;
+    const V = (x) => (blank ? '' : esc(x || ''));
+    const box = (on) => `<td class="bxc"><i class="bx">${!blank && on ? '✓' : ''}</i></td>`;
+    const lines = (x) => (blank ? [] : String(x || '').split('\n').map((y) => y.trim()).filter(Boolean));
+    // 右邊：開早 → 員工餐 → 叫貨驗收 → 銷售異動（撐滿）→ 閉店檢查
+    const OP = opens(), TK = tasks(), CLS = closes(), O = L.open || {}, T = L.tasks || {}, C = L.close || {}, M = L.meal || {};
+    const top = OP.map((x, i) => (i ? '' : `<td class="lab" rowspan="${OP.length}">開早</td>`)
+      + (x.unit ? `<td class="b l">${esc(x.name)}</td><td class="b r" colspan="2"><span class="v">${V(O[x.id])}</span> ${esc(x.unit)}</td>` : `<td class="b l" colspan="2">${esc(x.name)}</td>${box(O[x.id])}`));
+    const pm = lines(M.pm);
+    if (pm.length > 4) pm.splice(3, pm.length, pm.slice(3).join('、'));
+    top.push('<td class="hd" colspan="4">員工餐</td>', `<td class="lab">早餐</td><td class="l v" colspan="3">${esc(lines(M.am).join('、'))}</td>`);
+    for (let i = 0; i < 4; i++) top.push(`${i ? '' : '<td class="lab" rowspan="4">晚餐</td>'}<td class="l v" colspan="3">${esc(pm[i] || '')}</td>`);
+    TK.forEach((x) => top.push(`<td class="l" colspan="4">${esc(x.name).replace(/^(\d{1,2}:\d\d)/, '<b>$1</b>')}${!blank && T[x.id] ? ' <span class="v">✓</span>' : ''}</td>`));
+    top.push('<td class="hd" colspan="4">銷售異動</td>');
+    const end = CLS.length ? ['<td class="hd" colspan="4">閉店檢查</td>', ...CLS.map((x) => `<td colspan="3">${esc(x.name)}</td>${box(C[x.id])}`)] : [];
+    // 左邊：時段（相鄰同時段合併）、站區、品項
+    const G = stations().map((s) => ({ s, its: itemsOf(s.id) })).map((g) => ({ ...g, n: g.its.length + (+g.s.blank || 0) })).filter((g) => g.n);
+    if (!G.length) G.push({ s: { name: '', time: '' }, its: [], n: 1 });
+    const need = top.length + end.length + 3, have = G.reduce((a, g) => a + g.n, 0);
+    if (have < need) G[G.length - 1].n += need - have; // 品項太少時補空白行，右邊才放得下
+    const N = Math.max(have, need), left = [];
+    G.forEach((g, gi) => {
+      const t = g.s.time || '', first = !gi || (G[gi - 1].s.time || '') !== t;
+      let tn = 0;
+      if (first) for (let k = gi; k < G.length && (G[k].s.time || '') === t; k++) tn += G[k].n;
+      for (let i = 0; i < g.n; i++) {
+        const it = g.its[i];
+        let r = i ? '' : `${first ? `<td class="lab" rowspan="${tn}">${esc(t)}</td>` : ''}<td class="lab stn" rowspan="${g.n}">${esc(g.s.name).replace('(', '<br>(')}</td>`;
         if (it) {
-          const e = L.q[it.id] || {}, f = !blank && filled(e);
-          const got = f ? (String(e.v).trim() === '✓' ? '<span class="v"> ✓</span>' : `<span class="v got">${esc(e.v)}</span>`) : '';
-          r += `<td class="nm">${esc(it.name)}</td><td>${esc(it.unit || '')}</td><td class="q${!blank && !hol ? ' use' : ''}">${ml(it.wd)}${hol ? '' : got}</td><td class="q${!blank && hol ? ' use' : ''}">${ml(it.hd)}${hol ? got : ''}</td>`;
+          const e = L.q[it.id] || {}, P = (v) => esc(amt(it, v)).replace(/\s+/g, '');
+          r += `<td class="l">${esc(it.name)}</td>`
+            + (it.hd ? `<td class="r${!blank && !hol ? ' use' : ''}">${P(it.wd)}</td><td class="r${!blank && hol ? ' use' : ''}">${P(it.hd)}</td>` : `<td colspan="2">${P(it.wd)}</td>`)
+            + `<td class="v">${V(e.v)}</td>`;
         } else r += '<td></td><td></td><td></td><td></td>';
-        rows.push(r);
+        left.push(r);
       }
     });
-    const SH = L.shift || {}, tot = rows.length + 2, part = [Math.ceil(tot / 3), Math.ceil((tot - Math.ceil(tot / 3)) / 2)];
-    part.push(tot - part[0] - part[1]);
-    const shCell = (i) => `<td class="hand" rowspan="${part[i]}"><b>${SHIFTS[i][1]}：</b>${blank ? '' : `<span class="wr">${esc(SH[SHIFTS[i][0]] || '')}</span>`}</td>`;
-    const all = [`<td></td><td>品項</td><td>單位</td><td${!blank && !hol ? ' class="use"' : ''}>平日</td><td${!blank && hol ? ' class="use"' : ''}>假日</td>`,
-      `<td>站區</td><td>預估營業額</td><td></td><td>${esc((db.rev || {}).wd || '')}</td><td>${esc((db.rev || {}).hd || '')}</td>`, ...rows];
-    const body = all.map((r, i) => {
-      let x = r;
-      if (part[0] && i === 0) x += shCell(0);
-      if (part[1] && i === part[0]) x += shCell(1);
-      if (part[2] && i === part[0] + part[1]) x += shCell(2);
-      return `<tr>${x}</tr>`;
+    const S = N - top.length - end.length;
+    const body = left.map((l, i) => {
+      let r = '';
+      if (i < top.length) r = top[i];
+      else if (i === top.length) r = `<td class="hand" colspan="4" rowspan="${S}"><span class="wr">${V(L.sales)}</span></td>`;
+      else if (i >= top.length + S) r = end[i - top.length - S];
+      return `<tr>${l}${r}</tr>`;
     }).join('');
-    return `<div class="sheet${blank ? ' blank' : ''}">
-      <div class="sh-t"><b>${esc(db.title || '碧水堂廚房交接表')}</b><span>日期：<u>${blank ? '　' : dt.getMonth() + 1}</u> / <u>${blank ? '　' : dt.getDate()}</u>${blank ? '' : `（${WD[dt.getDay()]}）${hol ? '假日' : '平日'}`}</span></div>
-      <table class="sch"><colgroup><col style="width:92px"><col style="width:82px"><col style="width:34px"><col style="width:92px"><col style="width:84px"><col style="width:34px"><col style="width:92px"><col><col style="width:34px"></colgroup>${sch}</table>
-      <table class="asg"><colgroup><col style="width:70px"><col style="width:104px"><col style="width:56px"><col style="width:144px"><col></colgroup>${asg}</table>
-      <table class="main"><colgroup><col style="width:70px"><col style="width:104px"><col style="width:44px"><col style="width:80px"><col style="width:76px"><col></colgroup>
-        <tr class="h"><td colspan="3" class="nb"></td><td colspan="2" class="hd">預估銷售量</td><td class="nb"></td></tr>${body}
-        <tr><td colspan="5" class="nb"></td><td class="sg">值班主管簽名：<span class="v">${V(L.sign)}</span></td></tr></table>
-      <div class="grow"></div></div>`;
+    // 列高依總列數調整，整張剛好一頁 A4
+    const h = Math.max(17, Math.min(34, Math.floor((1040 - 46 - 32 - 42) / N))), fs = Math.min(16, Math.round(h * 0.58 * 2) / 2);
+    return `<div class="sheet${blank ? ' blank' : ''}" style="--h:${h}px;--fs:${fs}px">
+      <div class="sh-t"><b>${esc(db.title || TITLE)}</b><span>日期：<u>${blank ? '　' : dt.getMonth() + 1}</u>月<u>${blank ? '　' : dt.getDate()}</u>日${blank ? '' : `（${WD[dt.getDay()]}）`}</span></div>
+      <table class="main"><colgroup><col style="width:48px"><col style="width:58px"><col style="width:134px"><col style="width:74px"><col style="width:78px"><col style="width:70px"><col style="width:44px"><col><col style="width:62px"><col style="width:46px"></colgroup>
+        <tr class="h"><td>時段</td><td colspan="2">品項</td><td${!blank && !hol ? ' class="use"' : ''}>平日預估</td><td${!blank && hol ? ' class="use"' : ''}>假日預估</td><td>備料量</td><td colspan="4">交接事項</td></tr>${body}
+        <tr class="sg"><td colspan="2">主管簽名</td><td colspan="8" class="l v">${V(L.sign)}</td></tr></table></div>`;
   }
   const sheetPages = (d, blank) => [sheetHtml(d, blank)];
   // 這一天所在那週的週一～週日
@@ -634,55 +661,52 @@
   }
 
   // ------------------------------------------------------------------ 品項設定
-  function listEditor(key, title, hint, addLabel, timeCol) {
+  // extra：名稱旁邊多一格（例：開早的「單位」）[欄位, 提示文字]
+  function listEditor(key, title, hint, addLabel, extra) {
     const L = db[key] || [];
     return `<h3 class="sec" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">${title}<button class="btn sm pri" data-act="lsadd" data-ls="${key}">＋ ${addLabel}</button></h3>
       <p class="muted" style="margin-top:0">${hint}</p>
       <div class="box"><div class="lslist">${L.map((x, i) => `<div class="ls" data-ls="${key}" data-i="${i}">
-        ${timeCol ? `<input class="t" data-lf="time" value="${esc(x.time)}" placeholder="10:30~11:30" aria-label="時間">` : ''}
         <input data-lf="name" value="${esc(x.name)}" aria-label="名稱">
+        ${extra ? `<input class="t" data-lf="${extra[0]}" value="${esc(x[extra[0]] || '')}" placeholder="${extra[1]}" aria-label="${extra[1]}">` : ''}
         <button class="btn sm" data-act="lsup" ${i ? '' : 'disabled'} title="往前移">↑</button>
         <button class="btn sm danger" data-act="lsdel" title="刪除">✕</button></div>`).join('') || '<span class="muted">沒有項目</span>'}</div></div>`;
   }
+  const daysOpt = (it) => [['', '每日'], ...[1, 2, 3, 4, 5, 6, 0].map((n) => [String(n), '週' + WD[n]]), ...((it.days || '').length > 1 ? [[it.days, daysLabel(it.days)]] : [])]
+    .map(([v, n]) => `<option value="${v}"${v === (it.days || '') ? ' selected' : ''}>${n}</option>`).join('');
   function viewItems(el) {
     const rows = stations().map((s) => {
       const its = itemsOf(s.id);
       return `<tr class="sth"><td colspan="7">${esc(stName(s))}（${its.length} 項）<button class="btn sm" data-act="add" data-st="${s.id}" style="margin-left:10px">＋ 新增品項</button></td></tr>`
         + its.map((it, i) => `<tr data-id="${it.id}">
           <td class="c-name" data-l="品項"><input data-f="name" value="${esc(it.name)}"></td>
-          <td class="c-unit" data-l="單位" style="width:70px"><input data-f="unit" value="${esc(it.unit || '')}"></td>
-          <td class="c-wd" data-l="平日" style="width:130px"><input data-f="wd" value="${esc(it.wd)}"></td>
-          <td class="c-hd" data-l="假日" style="width:130px"><input data-f="hd" value="${esc(it.hd)}"></td>
+          <td class="c-wd" data-l="平日" style="width:130px"><input data-f="wd" value="${esc(amt(it, it.wd))}"></td>
+          <td class="c-hd" data-l="假日" style="width:130px"><input data-f="hd" value="${esc(amt(it, it.hd))}" placeholder="同平日"></td>
+          <td class="c-days" data-l="哪天做" style="width:92px"><select data-f="days">${daysOpt(it)}</select></td>
           <td class="c-st" data-l="站區" style="width:120px"><select data-f="st">${stations().map((x) => `<option value="${x.id}"${x.id === it.st ? ' selected' : ''}>${esc(stName(x))}</option>`).join('')}
             <option disabled>──────</option><option value="@add">＋ 新增站區…</option><option value="@ren">✎ 修改「${esc(stName(stById(it.st) || {}))}」名稱…</option><option value="@del">✕ 刪除「${esc(stName(stById(it.st) || {}))}」站區…</option></select></td>
           <td class="c-ord" style="width:64px;white-space:nowrap"><button class="btn sm" data-act="up" ${i ? '' : 'disabled'}>↑</button><button class="btn sm" data-act="down" ${i < its.length - 1 ? '' : 'disabled'}>↓</button></td>
           <td class="c-del" style="width:40px"><button class="btn sm danger" data-act="del" title="刪除">✕</button></td></tr>`).join('');
     }).join('');
-    const R = db.rev || {};
     el.innerHTML = `<div class="wrap">
-      <p class="muted" style="margin-top:0">直接點欄位修改，會自動儲存。份量要分兩行（例：上午2 晚上1）就用空格隔開。假日欄留白時沿用平日份量。</p>
-      <div class="tbl-wrap"><table class="items-t"><thead><tr><th>品項</th><th>單位</th><th>平日</th><th>假日</th><th>站區</th><th>排序</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-      <h3 class="sec">預估營業額</h3>
-      <div class="box"><div class="grid2"><label>平日</label><input data-rev="wd" value="${esc(R.wd || '')}"><label>假日</label><input data-rev="hd" value="${esc(R.hd || '')}"></div></div>
+      <p class="muted" style="margin-top:0">直接點欄位修改，會自動儲存。份量連單位一起寫（例：3桶）。假日欄留白＝平日、假日同一個份量，列印時合併成一格。「哪天做」選星期幾，其他天就不會列在今日備料。</p>
+      <div class="tbl-wrap"><table class="items-t"><thead><tr><th>品項</th><th>平日預估</th><th>假日預估</th><th>哪天做</th><th>站區</th><th>排序</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
       <h3 class="sec" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">站區<button class="btn sm pri" data-act="addst">＋ 新增站區</button></h3>
-      <p class="muted" style="margin-top:0">站區名稱可以留空白（跟紙本一樣不印名稱）。「多留空白行」是列印時在這個站區下面多印幾行空白，給現場手寫。</p>
+      <p class="muted" style="margin-top:0">時段一樣的相鄰站區，列印時會合併成同一格。「多留空白行」是列印時在這個站區下面多印幾行空白，給現場手寫。</p>
       <div class="bottom" style="margin-top:0">${stations().map((s, i, arr) => `<div class="box" data-sid="${s.id}">
         <h3>${esc(stName(s))}<span class="muted" style="font-size:13px;font-weight:normal">${itemsOf(s.id).length} 項</span>
           <span style="margin-left:auto;display:flex;gap:4px"><button class="btn sm" data-act="stup" ${i ? '' : 'disabled'} title="往前移">↑</button><button class="btn sm" data-act="stdown" ${i < arr.length - 1 ? '' : 'disabled'} title="往後移">↓</button><button class="btn sm danger" data-act="stdel" title="刪除站區">✕ 刪除</button></span></h3>
         <div class="field"><label>站區名稱</label><input data-s="name" value="${esc(s.name)}" placeholder="（空白）"></div>
+        <div class="field"><label>時段</label><input data-s="time" value="${esc(s.time || '')}" placeholder="例：11-20"></div>
         <div class="field"><label>列印時多留空白行</label><select data-s="blank">${[0, 1, 2, 3, 4, 5].map((n) => `<option value="${n}"${(+s.blank || 0) === n ? ' selected' : ''}>${n ? n + ' 行' : '不留'}</option>`).join('')}</select></div></div>`).join('') || '<p class="muted">還沒有站區，按「＋ 新增站區」。</p>'}</div>
-      ${listEditor('sched', '時程', '交接表最上面的時段，每天可以打勾。', '新增時段', true)}
-      ${listEditor('tasks', '交接事項', '每天固定要完成的交接事項，每天可以打勾。', '新增事項', false)}
-      <h3 class="sec" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">站區分配的位置<button class="btn sm pri" data-act="addas">＋ 新增位置</button></h3>
-      <p class="muted" style="margin-top:0">每天要填人的位置（例：火鍋、控台、海鮮、備料）。交接表上兩個一列。</p>
-      <div class="box"><div class="aslist">${assignKeys().map((k, i) => `<span class="as" data-ai="${i}"><input data-as="${i}" value="${esc(k)}" aria-label="位置名稱"><button class="btn sm danger" data-act="asdel" title="刪除這個位置">✕</button></span>`).join('') || '<span class="muted">沒有位置</span>'}</div></div></div>`;
+      ${listEditor('open', '開早', '每天開早要做的事。有填單位的（例：鍋）填數量，沒填單位的打勾。', '新增開早事項', ['unit', '單位（可空白）'])}
+      ${listEditor('tasks', '叫貨・驗收', '每天固定時間要完成的事，每天可以打勾。', '新增事項')}
+      ${listEditor('close', '閉店檢查', '每天閉店前要檢查的事，每天可以打勾。', '新增檢查項目')}</div>`;
     const itemOf = (row) => db.items.find((x) => x.id === row.dataset.id);
     el.addEventListener('input', (e) => {
       const t = e.target, row = t.closest('tr[data-id]');
-      if (row && t.dataset.f && t.tagName === 'INPUT') { const it = itemOf(row); it[t.dataset.f] = t.value.trim(); it.at = now(); save(); return; }
-      if (t.dataset.rev) { (db.rev || (db.rev = {}))[t.dataset.rev] = t.value.trim(); save(); return; }
+      if (row && t.dataset.f && t.tagName === 'INPUT') { const it = itemOf(row); if (it.unit && t.dataset.f !== 'name') { it.wd = amt(it, it.wd); it.hd = amt(it, it.hd); it.unit = ''; } it[t.dataset.f] = t.value.trim(); it.at = now(); save(); return; }
       if (t.dataset.lf) { const ls = t.closest('[data-ls]'); db[ls.dataset.ls][+ls.dataset.i][t.dataset.lf] = t.value.trim(); save(); return; }
-      if (t.dataset.as !== undefined) { db.assign = assignKeys().slice(); db.assign[+t.dataset.as] = t.value.trim(); save(); return; }
       const box = t.closest('[data-sid]');
       if (box && t.dataset.s && t.tagName !== 'SELECT') { const s = stById(box.dataset.sid); s[t.dataset.s] = t.value.trim(); s.at = now(); save(); }
     });
@@ -695,7 +719,7 @@
         const name = await askText('新增站區（這個品項會移到新站區）', '', '新增');
         if (!name) return;
         const sts = stations();
-        const s = { id: uid(), name, blank: 0, ord: (sts.length ? sts[sts.length - 1].ord : 0) + 1, deleted: false, at: now() };
+        const s = { id: uid(), name, time: (st && st.time) || '', blank: 0, ord: (sts.length ? sts[sts.length - 1].ord : 0) + 1, deleted: false, at: now() };
         db.stations.push(s);
         it.st = s.id; it.ord = 1; it.at = now();
         save(); route(); toast(`已新增站區「${name}」`);
@@ -717,9 +741,9 @@
       const t = e.target, row = t.closest('tr[data-id]');
       if (row && t.dataset.f === 'st' && t.value.startsWith('@')) { stationMenu(t, itemOf(row)); return; }
       if (row && t.dataset.f === 'st') { const it = itemOf(row); it.st = t.value; it.ord = Math.max(0, ...itemsOf(t.value).map((x) => x.ord)) + 1; it.at = now(); save(); route(); }
+      if (row && t.dataset.f === 'days') { const it = itemOf(row); it.days = t.value; it.at = now(); save(); }
       const box = t.closest('[data-sid]');
       if (box && t.dataset.s === 'blank') { const s = stById(box.dataset.sid); s.blank = +t.value; s.at = now(); save(); }
-      if (t.dataset.as !== undefined) route();
       if (box && t.dataset.s === 'name') route();
     });
     el.addEventListener('click', (e) => {
@@ -730,21 +754,21 @@
       const ls = b.closest('.ls');
       if (a === 'lsadd') {
         const k = b.dataset.ls, list = db[k] || (db[k] = []);
-        list.push(k === 'sched' ? { id: uid(), time: '', name: '新時段' } : { id: uid(), name: '新事項' });
+        list.push(k === 'open' ? { id: uid(), name: '新事項', unit: '' } : { id: uid(), name: '新事項' });
         save(); route();
-        const ins = $$(`.ls[data-ls=${k}] input[data-lf=${k === 'sched' ? 'time' : 'name'}]`); const inp = ins[ins.length - 1]; if (inp) { inp.focus(); inp.select(); }
+        const ins = $$(`.ls[data-ls=${k}] input[data-lf=name]`); const inp = ins[ins.length - 1]; if (inp) { inp.focus(); inp.select(); }
         return;
       }
       if ((a === 'lsdel' || a === 'lsup') && ls) {
         const list = db[ls.dataset.ls], i = +ls.dataset.i;
-        if (a === 'lsdel') { if (!confirm(`刪除「${list[i].time ? list[i].time + ' ' : ''}${list[i].name}」？`)) return; list.splice(i, 1); }
+        if (a === 'lsdel') { if (!confirm(`刪除「${list[i].name}」？`)) return; list.splice(i, 1); }
         else if (i) [list[i - 1], list[i]] = [list[i], list[i - 1]];
         save(); route(); return;
       }
       if (a === 'addst') {
         const sts = stations();
         const id = uid();
-        db.stations.push({ id, name: '新站區', blank: 0, ord: (sts.length ? sts[sts.length - 1].ord : 0) + 1, deleted: false, at: now() });
+        db.stations.push({ id, name: '新站區', time: sts.length ? sts[sts.length - 1].time || '' : '', blank: 0, ord: (sts.length ? sts[sts.length - 1].ord : 0) + 1, deleted: false, at: now() });
         save(); route();
         const inp = $(`[data-sid="${id}"] input[data-s=name]`); if (inp) { inp.scrollIntoView({ block: 'center' }); inp.focus(); inp.select(); }
         return;
@@ -761,19 +785,9 @@
         if (sts[j]) { sts.forEach((x, k) => { x.ord = k + 1; }); [st.ord, sts[j].ord] = [sts[j].ord, st.ord]; st.at = sts[j].at = now(); save(); route(); }
         return;
       }
-      if (a === 'addas') {
-        db.assign = assignKeys().concat('新位置'); save(); route();
-        const ins = $$('input[data-as]'); const inp = ins[ins.length - 1]; if (inp) { inp.focus(); inp.select(); }
-        return;
-      }
-      if (a === 'asdel') {
-        const i = +b.closest('[data-ai]').dataset.ai, keys = assignKeys();
-        if (!confirm(`刪除站區分配的位置「${keys[i]}」？`)) return;
-        keys.splice(i, 1); db.assign = keys; save(); route(); return;
-      }
       if (a === 'add') {
         const its = itemsOf(b.dataset.st), last = its[its.length - 1];
-        db.items.push({ id: uid(), st: b.dataset.st, name: '新品項', unit: last ? last.unit : '', wd: '', hd: '', days: '', ord: (last ? last.ord : 0) + 1, deleted: false, at: now() });
+        db.items.push({ id: uid(), st: b.dataset.st, name: '新品項', unit: '', wd: '', hd: '', days: '', ord: (last ? last.ord : 0) + 1, deleted: false, at: now() });
         save(); route();
         const inp = $$('tr[data-id] input[data-f=name]').filter((x) => x.value === '新品項').pop(); if (inp) { inp.focus(); inp.select(); }
       }
@@ -846,13 +860,8 @@
         };
         f.click();
       }
-      if (a === 'reset' && confirm('品項、站區、時程、交接事項、站區分配的位置和預估營業額都還原成紙本預設？（每天的記錄會保留，但自己新增的品項會被刪除）')) {
-        const t = now(), f = seedForm(t);
-        db.stations.forEach((s) => { s.deleted = true; s.at = t; });
-        db.items.forEach((i) => { i.deleted = true; i.at = t; });
-        db.stations = db.stations.filter((s) => !f.stations.some((x) => x.id === s.id));
-        db.stations.push(...f.stations); db.items.push(...f.items);
-        Object.assign(db, { sched: f.sched, tasks: f.tasks, assign: f.assign, rev: f.rev });
+      if (a === 'reset' && confirm('標題、品項、站區、開早、叫貨驗收、閉店檢查都還原成紙本預設？（每天的記錄會保留，但自己新增的品項會被刪除）')) {
+        applyForm();
         save(); toast('已還原'); route();
       }
     });
@@ -891,7 +900,8 @@
     try { db = raw ? JSON.parse(raw) : null; } catch (e) { db = null; }
     if (!db || !Array.isArray(db.items)) { db = seed(); await flush(); }
     db.logs = db.logs || {};
-    if (migrate()) await flush();
+    // 有登入：等同步完再換（syncNow 裡），這台沒登入：先換；之後登入時以雲端的表單為準
+    if (!token() && migrate()) { delete db._sync; await flush(); }
     $('#shop').textContent = '備料交接日誌';
     document.title = db.title || '備料交接日誌';
     route();
