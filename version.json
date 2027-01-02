@@ -1,12 +1,12 @@
 {
-  "version": "1.51.0",
-  "notes": "備料交接日誌換成新版紙本：34 個品項、開早、員工餐、銷售異動、閉店檢查，列印表同步更新",
-  "date": "2026-12-27",
-  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.51.0/KitchenForms-1.51.0.exe",
-  "sha256": "83725261d93aef0462cb984a2f85d6d368cc45b29630bfca420f5fb36a32091b",
-  "size": 27780282,
+  "version": "1.52.0",
+  "notes": "手機可以裝到主畫面：安裝提示、iPhone／Android／LINE 步驟教學、電腦版 QR 碼",
+  "date": "2027-01-02",
+  "exe": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.52.0/KitchenForms-1.52.0.exe",
+  "sha256": "ab7ca25156f6b00fe6589b065d4e767bb65768e78511133af67fe8019f233250",
+  "size": 27783603,
   "core": "25aa9e174b089e00",
-  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.51.0/KitchenForms-site-1.51.0.zip",
-  "siteSha256": "ef64dcd3137d4bff2a9a8f470a812b4c0e4f854a3b179ff3dc2118cd9c6ee95a",
-  "siteSize": 7025980
+  "site": "https://github.com/wu8858009/kitchen-forms/releases/download/v1.52.0/KitchenForms-site-1.52.0.zip",
+  "siteSha256": "2e1bd3d4aa8dee9ad79ae5b569997e87f65dcce494b6122828803a8cc487fafe",
+  "siteSize": 7030144
 }
