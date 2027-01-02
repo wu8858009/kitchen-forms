@@ -1,7 +1,7 @@
 {
   "name": "廚房專用表格系統",
   "short_name": "廚房表格",
-  "description": "冰箱溫度記錄、菜品銷售紀錄、員工餐預算的統一入口",
+  "description": "廚房各種表格與管理系統的統一入口",
   "lang": "zh-Hant",
   "start_url": "./index.html",
   "scope": "./",

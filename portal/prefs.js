@@ -133,6 +133,9 @@
       <div class="pf-r"><span>主題</span>${seg('theme', th, [['dark', '🌙 深色'], ['light', '☀️ 淺色'], ['auto', '🖥️ 跟著裝置']])}</div>
       ${DESK || TOUCH ? `<div class="pf-r"><span>字體大小</span>${seg('fs', fs, [[1, '標準'], [1.12, '大'], [1.25, '特大']])}</div>` : '<div class="pf-r"><span>字體大小</span><span class="pf-note" style="margin:0">電腦瀏覽器請按 <b>Ctrl ＋</b>／<b>Ctrl −</b> 放大縮小（<b>Ctrl 0</b> 恢復）</span></div>'}
       <p class="pf-note">只改這台${DESK ? '電腦' : '裝置'}，所有系統一起套用。</p>
+      <p class="pf-t">手機 App</p>
+      <div class="pf-b"><button type="button" class="auth-btn sec" data-p="install">📱 安裝到手機主畫面</button></div>
+      <p class="pf-note">免費，不用 App Store。${DESK || !TOUCH ? '會顯示 QR 碼給手機掃描。' : ''}</p>
       <p class="pf-t">資料備份與還原</p>
       <div class="pf-b"><button type="button" class="auth-btn sec" data-p="backup">💾 備份全部資料</button><button type="button" class="auth-btn sec" data-p="restore">📂 從備份還原</button></div>
       <p class="pf-note">${DESK ? '把這台電腦所有系統的資料（含每日自動備份、照片）存成一個 zip 檔，可以放隨身碟或雲端硬碟；換電腦時在新電腦按「從備份還原」。' : '把這個瀏覽器裡所有系統的資料存成一個檔案。手機版的資料只在這支手機，換手機或清除瀏覽器資料前記得先備份。'}</p>
@@ -148,6 +151,7 @@
         return;
       }
       const p = e.target.closest('[data-p]');
+      if (p && p.dataset.p === 'install' && window.KitchenInstall) { bg.remove(); window.KitchenInstall.open(); return; }
       if (p && p.dataset.p === 'backup') backup(p);
       if (p && p.dataset.p === 'restore') restore(p);
     });

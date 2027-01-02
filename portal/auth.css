@@ -335,3 +335,28 @@ html:not(.kf-light) .lg-w { color: var(--muted); }
 .pf .pf-b .auth-btn { width: auto; flex: 1; min-width: 150px; margin-top: 0; font-size: 15px; padding: 11px; }
 .auth-btn.sec { background: #e8eef7; color: #0b1a33; }
 html:not(.kf-light) .auth-btn.sec { background: #16223a; color: #e6edf7; border: 1px solid #22314b; }
+
+/* 安裝到手機主畫面（install.js） */
+.in-bar { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 12px); z-index: 72; max-width: 460px; margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px;
+  background: #fff; color: #0f172a; border: 1px solid #dbe3ee; box-shadow: 0 12px 36px rgba(0, 0, 0, .32); }
+.in-bar img { width: 42px; height: 42px; border-radius: 10px; flex: none; }
+.in-bar div { flex: 1; min-width: 0; }
+.in-bar b { display: block; font-size: 15px; }
+.in-bar small { display: block; font-size: 12.5px; color: #64748b; }
+.in-bar button { border: 0; font: inherit; cursor: pointer; }
+.in-go { background: #f97316; color: #fff; font-weight: 700; border-radius: 10px; padding: 10px 14px; white-space: nowrap; }
+.in-x { background: none; color: #64748b; width: 40px; height: 40px; font-size: 16px; margin-right: -6px; }
+html.has-install #app, html.has-install .auth-screen { padding-bottom: calc(env(safe-area-inset-bottom) + 92px); }
+html:not(.kf-light) .in-bar { background: #16223a; color: #e6edf7; border-color: #2a3a57; }
+html:not(.kf-light) .in-bar small, html:not(.kf-light) .in-x { color: #94a3b8; }
+.in-steps { list-style: none; counter-reset: s; margin: 10px 0; padding: 0; display: grid; gap: 10px; }
+.in-steps li { counter-increment: s; display: flex; gap: 11px; align-items: flex-start; font-size: 15.5px; line-height: 1.55; }
+.in-steps li::before { content: counter(s); flex: none; width: 26px; height: 26px; border-radius: 50%; background: #f97316; color: #fff; font-weight: 700; font-size: 14px; display: grid; place-items: center; }
+.in-steps small { display: block; font-size: 12.5px; color: var(--muted); }
+.in-sh { width: 22px; height: 22px; vertical-align: -5px; color: #3b82f6; }
+.in-qr { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.in-qr img { width: 168px; height: 168px; background: #fff; border-radius: 12px; }
+.in-qr p { flex: 1; min-width: 180px; margin: 0; line-height: 1.7; }
+.in-qr code { font-size: 13px; overflow-wrap: anywhere; }
+.in-ok { font-size: 16px; }
+@media print { .in-bar { display: none; } }
